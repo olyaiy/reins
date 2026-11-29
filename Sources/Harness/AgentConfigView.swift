@@ -12,9 +12,22 @@ struct AgentConfigView: View {
     @ViewState private var sent: SentPayload?
 
     var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Agent config")
+                    .font(.system(size: 14, weight: .semibold))
+                Spacer()
+            }
+            .padding(.leading, model.sidebarVisible ? 26 : 84)
+            .frame(height: 50)
+            form
+        }
+    }
+
+    private var form: some View {
         @Bindable var preferences = model.preferences
 
-        Form {
+        return Form {
             if let chat = model.currentChat, chat.agent != preferences.agent {
                 Section {
                     HStack {
@@ -91,7 +104,7 @@ struct AgentConfigView: View {
             sentSection
         }
         .formStyle(.grouped)
-        .navigationTitle("Agent Config")
+        .scrollContentBackground(.hidden)
         .task {
             skills = HarnessInstall.skills()
             extensions = HarnessInstall.extensions()
@@ -186,15 +199,6 @@ struct SettingsView: View {
                 }
             } footer: {
                 Text("Leave the executable empty to find it automatically. Both apply to new chats.")
-            }
-
-            Section {
-                Picker("Appearance", selection: $preferences.appearance) {
-                    ForEach(Preferences.Appearance.allCases) { appearance in
-                        Text(appearance.rawValue.capitalized).tag(appearance)
-                    }
-                }
-                .pickerStyle(.segmented)
             }
         }
         .formStyle(.grouped)

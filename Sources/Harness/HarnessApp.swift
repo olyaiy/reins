@@ -11,9 +11,12 @@ struct HarnessApp: App {
         WindowGroup {
             ContentView()
                 .environment(model)
-                .frame(minWidth: 720, minHeight: 480)
+                .frame(minWidth: 760, minHeight: 500)
+                .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1280, height: 820)
+        .windowStyle(.hiddenTitleBar)
+        .windowBackgroundDragBehavior(.enabled)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("New Chat") { model.newChat() }
@@ -22,8 +25,10 @@ struct HarnessApp: App {
             CommandGroup(replacing: .sidebar) {
                 Button("Toggle Sidebar") { model.toggleSidebar() }
                     .keyboardShortcut("s", modifiers: .control)
+                Button("Toggle Browser") { model.togglePanel() }
+                    .keyboardShortcut("\\")
                 Button("Search Chats") { model.startSearch() }
-                    .keyboardShortcut("f")
+                    .keyboardShortcut("k")
                 Button("Agent Config") { model.route = .agentConfig }
                     .keyboardShortcut(",", modifiers: [.command, .shift])
             }
@@ -32,6 +37,7 @@ struct HarnessApp: App {
         Settings {
             SettingsView()
                 .environment(model)
+                .preferredColorScheme(.dark)
         }
     }
 }
@@ -47,11 +53,14 @@ enum Route: Hashable {
 @Observable
 final class AppModel {
     let preferences = Preferences()
+    let browser = BrowserModel()
     private(set) var chats: [ChatSession] = []
     var route: Route = .agentConfig {
         didSet { if case .chat(let id) = route { lastChatID = id } }
     }
-    var sidebarVisibility = NavigationSplitViewVisibility.all
+    var sidebarVisible = true
+    var panelOpen = false
+    var panelWidth: CGFloat = 560
     var isSearching = false
     var searchText = ""
     private var lastChatID: ChatSession.ID?
@@ -68,12 +77,17 @@ final class AppModel {
 
     init() {
         newChat()
-        // Lets scripts and tests open the app with a first message.
-        if let prompt = ProcessInfo.processInfo.environment["HARNESS_INITIAL_PROMPT"] {
+        let environment = ProcessInfo.processInfo.environment
+        // Hooks that let scripts open the app in a given state.
+        if let prompt = environment["HARNESS_INITIAL_PROMPT"] {
             chats.first?.send(prompt)
         }
-        if ProcessInfo.processInfo.environment["HARNESS_INITIAL_PAGE"] == "agent-config" {
+        if environment["HARNESS_INITIAL_PAGE"] == "agent-config" {
             route = .agentConfig
+        }
+        if let address = environment["HARNESS_OPEN_BROWSER"] {
+            panelOpen = true
+            browser.load(address)
         }
     }
 
@@ -107,13 +121,15 @@ final class AppModel {
     }
 
     func toggleSidebar() {
-        withAnimation {
-            sidebarVisibility = sidebarVisibility == .detailOnly ? .all : .detailOnly
-        }
+        withAnimation(.snappy(duration: 0.25)) { sidebarVisible.toggle() }
+    }
+
+    func togglePanel() {
+        withAnimation(.snappy(duration: 0.25)) { panelOpen.toggle() }
     }
 
     func startSearch() {
-        sidebarVisibility = .all
+        withAnimation(.snappy(duration: 0.25)) { sidebarVisible = true }
         isSearching = true
     }
 }
@@ -122,22 +138,15 @@ final class AppModel {
 @MainActor
 @Observable
 final class Preferences {
-    enum Appearance: String, Codable, CaseIterable, Identifiable {
-        case system, light, dark
-        var id: Self { self }
-    }
-
     private struct Stored: Codable {
         var agent = AgentConfig()
         var executablePath = ""
         var workingDirectory = ""
-        var appearance = Appearance.system
     }
 
     var agent: AgentConfig { didSet { save() } }
     var executablePath: String { didSet { save() } }
     var workingDirectory: String { didSet { save() } }
-    var appearance: Appearance { didSet { save(); applyAppearance() } }
 
     private static let key = "preferences"
 
@@ -147,24 +156,10 @@ final class Preferences {
         agent = stored.agent
         executablePath = stored.executablePath
         workingDirectory = stored.workingDirectory
-        appearance = stored.appearance
-    }
-
-    func applyAppearance() {
-        switch appearance {
-        case .system: NSApp?.appearance = nil
-        case .light: NSApp?.appearance = NSAppearance(named: .aqua)
-        case .dark: NSApp?.appearance = NSAppearance(named: .darkAqua)
-        }
     }
 
     private func save() {
-        let stored = Stored(
-            agent: agent,
-            executablePath: executablePath,
-            workingDirectory: workingDirectory,
-            appearance: appearance
-        )
+        let stored = Stored(agent: agent, executablePath: executablePath, workingDirectory: workingDirectory)
         UserDefaults.standard.set(try? JSONEncoder().encode(stored), forKey: Self.key)
     }
 }
