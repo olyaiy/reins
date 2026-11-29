@@ -56,14 +56,14 @@ struct ChatWell: View {
     }
 
     private var composer: some View {
-        Composer(chat: chat, pickerOpen: $pickerOpen, opensUpward: !chat.messages.isEmpty)
+        Composer(chat: chat, pickerOpen: $pickerOpen, large: chat.messages.isEmpty)
             .frame(maxWidth: columnWidth + 40)
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
             .padding(.top, 6)
     }
 
-    /// A new chat puts the composer in the middle, with what will be sent above it.
+    /// A new chat gets a big composer, a little above the middle of the well.
     private var emptyState: some View {
         VStack(spacing: 14) {
             Spacer()
@@ -71,10 +71,6 @@ struct ChatWell: View {
                 Label(reason, systemImage: "exclamationmark.triangle")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.danger)
-            } else {
-                Text(setupLine)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.tertiary)
             }
             composer
             Spacer()
@@ -84,14 +80,6 @@ struct ChatWell: View {
         .background {
             if pickerOpen { Color.black.opacity(0.001).onTapGesture { pickerOpen = false } }
         }
-    }
-
-    private var setupLine: String {
-        let tools = chat.agent.enabledTools.isEmpty
-            ? "no tools"
-            : AgentConfig.builtInTools.filter(chat.agent.enabledTools.contains).joined(separator: ", ")
-        let prompt = chat.agent.systemPrompt == AgentConfig().systemPrompt ? "one-line prompt" : "custom prompt"
-        return "\(tools)  ·  \(prompt)  ·  ⌘K to search chats"
     }
 
     private static func milliseconds(_ duration: Duration) -> Int64 {
@@ -254,43 +242,50 @@ private struct Composer: View {
     @Environment(AppModel.self) private var model
     let chat: ChatSession
     @Binding var pickerOpen: Bool
-    /// False when the composer sits mid-window and there is more room below.
-    var opensUpward = true
+    /// The empty-chat composer: taller, with controls along its bottom edge.
+    /// It sits mid-window, so the picker opens below it instead of above.
+    var large = false
+    private var opensUpward: Bool { !large }
     @ViewState private var draft = ""
     @ViewState private var composerHeight: CGFloat = 44
     @FocusState private var focused: Bool
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 6) {
-            Menu {
-                Button("Show Browser") { if !model.panelOpen { model.togglePanel() } }
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(Theme.secondary)
-                    .frame(width: 32, height: 32)
-                    .contentShape(.rect)
+        Group {
+            if large {
+                VStack(alignment: .leading, spacing: 4) {
+                    field
+                        .font(.system(size: 16))
+                        .lineLimit(3...12)
+                        .padding(.horizontal, 8)
+                        .padding(.top, 8)
+                    HStack(spacing: 6) {
+                        addMenu
+                        Spacer(minLength: 0)
+                        ModelPickerButton(chat: chat, isOpen: $pickerOpen)
+                        actionButton
+                    }
+                }
+                .padding(10)
+                .background(Theme.raised, in: .rect(cornerRadius: Radius.control + 10, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radius.control + 10, style: .continuous)
+                        .strokeBorder(Color.white.opacity(focused ? 0.10 : 0.05))
+                )
+            } else {
+                HStack(alignment: .bottom, spacing: 6) {
+                    addMenu
+                    field
+                        .font(.system(size: 15))
+                        .lineLimit(1...10)
+                        .padding(.vertical, 7)
+                    ModelPickerButton(chat: chat, isOpen: $pickerOpen)
+                    actionButton
+                }
+                .padding(6)
+                .background(Theme.raised, in: .rect(cornerRadius: Radius.composer, style: .continuous))
             }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityLabel("Add")
-
-            TextField(placeholder, text: $draft, axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(.system(size: 15))
-                .lineLimit(1...10)
-                .focused($focused)
-                .onSubmit(send)
-                .padding(.vertical, 7)
-
-            ModelPickerButton(chat: chat, isOpen: $pickerOpen)
-
-            actionButton
         }
-        .padding(6)
-        .background(Theme.raised, in: .rect(cornerRadius: Radius.composer, style: .continuous))
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
         .overlay(alignment: opensUpward ? .bottomTrailing : .topTrailing) {
             if pickerOpen {
@@ -308,16 +303,41 @@ private struct Composer: View {
                         chat.setThinkingLevel(level)
                         model.preferences.agent.thinking = level
                     },
+                    connect: { _ in model.route = .settings },
                     close: { pickerOpen = false }
                 )
                     // 8 pt clear of the composer, right edges aligned.
-                    .offset(x: -38, y: opensUpward ? -(composerHeight + 6) : composerHeight + 6)
+                    .offset(x: large ? -48 : -38, y: opensUpward ? -(composerHeight + 6) : composerHeight + 6)
                     .transition(.scale(scale: 0.97, anchor: opensUpward ? .bottomTrailing : .topTrailing).combined(with: .opacity))
             }
         }
         .animation(.snappy(duration: 0.16), value: pickerOpen)
         .onAppear { focused = true }
         .onChange(of: pickerOpen) { _, open in if !open { focused = true } }
+    }
+
+    private var field: some View {
+        TextField(placeholder, text: $draft, axis: .vertical)
+            .textFieldStyle(.plain)
+            .focused($focused)
+            .onSubmit(send)
+    }
+
+    private var addMenu: some View {
+        Menu {
+            Button("Show Browser") { if !model.panelOpen { model.togglePanel() } }
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+                .frame(width: 32, height: 32)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Add")
     }
 
     private var placeholder: String {

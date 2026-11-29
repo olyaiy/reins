@@ -31,6 +31,11 @@ public struct PiModel: Hashable, Identifiable, Sendable {
     public var name: String
     public var reasoning: Bool
     public var contextWindow: Int?
+    /// Input kinds the model accepts, such as "text" and "image".
+    public var input: [String]
+    /// US dollars per million tokens, as Pi's catalog lists them.
+    public var costInput: Double?
+    public var costOutput: Double?
 
     /// The "provider/id" form the command line accepts.
     public var id: String { "\(provider)/\(modelID)" }
@@ -43,6 +48,10 @@ public struct PiModel: Hashable, Identifiable, Sendable {
         self.name = object["name"] as? String ?? id
         self.reasoning = object["reasoning"] as? Bool ?? false
         self.contextWindow = object["contextWindow"] as? Int
+        self.input = object["input"] as? [String] ?? ["text"]
+        let cost = object["cost"] as? [String: Any]
+        self.costInput = (cost?["input"] as? NSNumber)?.doubleValue
+        self.costOutput = (cost?["output"] as? NSNumber)?.doubleValue
     }
 }
 

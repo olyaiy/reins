@@ -153,9 +153,8 @@ struct ProviderMark: View {
 
 // MARK: - Panel
 
-/// Floats beside the composer. The newest model of each family, with a
-/// line on what it's for; older versions behind "More models"; search and
-/// arrow keys throughout; thinking level at the foot.
+/// Providers down a rail, models for the chosen one beside it. "All" shows
+/// the newest model of every family; search always looks across everything.
 struct ModelPanel: View {
     let models: [PiModel]
     let current: PiModel?
@@ -163,57 +162,47 @@ struct ModelPanel: View {
     var thinkingLevel = ""
     let pickModel: (PiModel) -> Void
     var pickThinking: (String) -> Void = { _ in }
+    /// Offers providers that aren't connected yet; nil hides them.
+    var connect: ((String) -> Void)?
     let close: () -> Void
+
     @ViewState private var query = ""
+    @ViewState private var provider: String?
     @ViewState private var highlighted: String?
     @ViewState private var showOlder = false
     @FocusState private var searchFocused: Bool
 
     var body: some View {
-        let catalog = ModelCatalog(models: models, current: current)
-        let rows = visibleRows(catalog)
+        let rows = visibleRows()
 
         VStack(alignment: .leading, spacing: 0) {
             search
                 .padding(.horizontal, 6)
                 .padding(.top, 6)
 
-            ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
-                        if query.isEmpty {
-                            ForEach(catalog.latest) { entry in row(entry, detailed: true) }
-                            if !catalog.older.isEmpty {
-                                moreToggle(count: catalog.older.count)
-                                if showOlder {
-                                    ForEach(catalog.older) { entry in row(entry, detailed: false) }
-                                }
-                            }
-                        } else if rows.isEmpty {
-                            Text("No models match “\(query)”")
-                                .font(.system(size: 13))
-                                .foregroundStyle(Theme.secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 12)
-                        } else {
-                            ForEach(rows) { entry in row(entry, detailed: entry.summary != nil) }
+            HStack(alignment: .top, spacing: 0) {
+                rail
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 2) {
+                            content(rows)
                         }
+                        .padding(6)
                     }
-                    .padding(6)
-                }
-                .scrollIndicators(.never)
-                .frame(maxHeight: 420)
-                .fixedSize(horizontal: false, vertical: true)
-                .onChange(of: highlighted) { _, id in
-                    if let id { withAnimation(.linear(duration: 0.08)) { proxy.scrollTo(id) } }
+                    .scrollIndicators(.never)
+                    .onChange(of: highlighted) { _, id in
+                        if let id { withAnimation(.linear(duration: 0.08)) { proxy.scrollTo(id) } }
+                    }
                 }
             }
+            .frame(height: 340)
+            .padding(.top, 6)
 
             if thinkingLevels.count > 1 {
                 thinking
             }
         }
-        .frame(width: 312)
+        .frame(width: 460)
         .background(Theme.panel, in: .rect(cornerRadius: Radius.well, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
@@ -222,18 +211,24 @@ struct ModelPanel: View {
         .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
         .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
         .onAppear {
-            highlighted = current?.id ?? catalog.latest.first?.id
+            highlighted = current?.id ?? visibleRows().first?.id
             searchFocused = true
         }
-        .onChange(of: query) { _, _ in highlighted = visibleRows(catalog).first?.id }
+        .onChange(of: query) { _, _ in highlighted = visibleRows().first?.id }
+        .onChange(of: provider) { _, _ in
+            showOlder = false
+            highlighted = visibleRows().first?.id
+        }
     }
+
+    // MARK: Parts
 
     private var search: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.tertiary)
-            TextField("Search models", text: $query)
+            TextField("Search all models", text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .focused($searchFocused)
@@ -247,32 +242,157 @@ struct ModelPanel: View {
         .background(Theme.raised, in: .rect(cornerRadius: Radius.row, style: .continuous))
     }
 
-    private func row(_ entry: ModelCatalog.Entry, detailed: Bool) -> some View {
+    private var rail: some View {
+        VStack(spacing: 4) {
+            RailButton(isSelected: provider == nil, help: "All providers") {
+                Image(systemName: "square.grid.2x2")
+                    .font(.system(size: 14, weight: .medium))
+            } action: { provider = nil }
+
+            Theme.hairline.frame(width: 20, height: 1).padding(.vertical, 2)
+
+            ForEach(connectedProviders, id: \.self) { id in
+                RailButton(isSelected: provider == id, help: Provider.named(id).name) {
+                    ProviderLogo(provider: id, size: 18)
+                } action: { provider = id }
+            }
+            if connect != nil {
+                ForEach(otherProviders, id: \.self) { id in
+                    RailButton(isSelected: provider == id, dimmed: true, help: "\(Provider.named(id).name), not connected") {
+                        ProviderLogo(provider: id, size: 18)
+                    } action: { provider = id }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 2)
+        .frame(width: 52)
+    }
+
+    @ViewBuilder private func content(_ rows: [ModelCatalog.Entry]) -> some View {
+        if !query.isEmpty {
+            if rows.isEmpty {
+                note("No models match “\(query)”")
+            } else {
+                ForEach(rows) { entry in row(entry, detailed: true, showLogo: true) }
+            }
+        } else if let provider, !connectedProviders.contains(provider) {
+            connectPrompt(provider)
+        } else {
+            let catalog = catalog(for: provider)
+            header
+            ForEach(catalog.latest) { entry in row(entry, detailed: true, showLogo: provider == nil) }
+            if !catalog.older.isEmpty {
+                moreToggle(count: catalog.older.count)
+                if showOlder {
+                    ForEach(catalog.older) { entry in row(entry, detailed: false, showLogo: provider == nil) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var header: some View {
+        HStack(spacing: 8) {
+            if let provider {
+                ProviderLogo(provider: provider, size: 13)
+                Text(Provider.named(provider).name)
+                    .font(.system(size: 12, weight: .semibold))
+            } else {
+                Text("Newest from each family")
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            Spacer()
+            Text("per 1M tokens")
+                .font(.system(size: 11))
+                .foregroundStyle(Theme.tertiary)
+        }
+        .foregroundStyle(Theme.nav)
+        .padding(.horizontal, 10)
+        .padding(.top, 2)
+        .padding(.bottom, 4)
+    }
+
+    private func connectPrompt(_ id: String) -> some View {
+        let info = Provider.named(id)
+        return VStack(alignment: .leading, spacing: 12) {
+            ProviderMark(provider: id, size: 40)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Connect \(info.name)").font(.system(size: 14, weight: .semibold))
+                Text(info.blurb.isEmpty ? "Add an API key to use its models." : "\(info.blurb). Add an API key to use them.")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.secondary)
+            }
+            Button {
+                connect?(id)
+                close()
+            } label: {
+                Text("Connect in Settings")
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.window)
+                    .padding(.horizontal, 12)
+                    .frame(height: 30)
+                    .background(Theme.text, in: .rect(cornerRadius: Radius.row, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(14)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 12)
+    }
+
+    private func row(_ entry: ModelCatalog.Entry, detailed: Bool, showLogo: Bool) -> some View {
         let isCurrent = entry.model == current
         let isHighlighted = entry.id == highlighted
         return Button {
             pick(entry.model)
         } label: {
             HStack(spacing: 10) {
-                ProviderMark(provider: entry.model.provider, size: detailed ? 26 : 18)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(entry.title)
-                        .font(.system(size: 13, weight: detailed ? .medium : .regular))
+                if showLogo {
+                    ProviderLogo(provider: entry.model.provider, size: 15)
                         .foregroundStyle(Theme.text)
-                    if detailed {
-                        Text(entry.summary ?? fallbackSummary(entry.model))
+                        .frame(width: 18)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(entry.title)
+                            .font(.system(size: 13, weight: detailed ? .medium : .regular))
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(1)
+                        if detailed && entry.model.input.contains("image") {
+                            Image(systemName: "eye")
+                                .font(.system(size: 10))
+                                .foregroundStyle(Theme.tertiary)
+                                .help("Reads images")
+                        }
+                    }
+                    if detailed, let summary = entry.summary {
+                        Text(summary)
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.tertiary)
+                            .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 8)
+                if let price = Self.price(entry.model) {
+                    Text(price)
+                        .font(.system(size: 11.5))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.tertiary)
+                }
                 Image(systemName: "checkmark")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Theme.text)
                     .opacity(isCurrent ? 1 : 0)
+                    .frame(width: 12)
             }
-            .padding(.horizontal, 8)
-            .frame(height: detailed ? 44 : 30)
+            .padding(.horizontal, 10)
+            .frame(height: detailed && entry.summary != nil ? 44 : 32)
             .background(isHighlighted ? Theme.selected : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
             .contentShape(.rect)
         }
@@ -288,9 +408,9 @@ struct ModelPanel: View {
             withAnimation(.snappy(duration: 0.2)) { showOlder.toggle() }
         } label: {
             HStack(spacing: 6) {
-                Text(showOlder ? "Fewer models" : "More models")
-                Text("\(count)")
-                    .foregroundStyle(Theme.tertiary)
+                Image(systemName: "archivebox")
+                    .font(.system(size: 11))
+                Text(showOlder ? "Hide older models" : "\(count) older models")
                 Spacer()
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .bold))
@@ -299,7 +419,7 @@ struct ModelPanel: View {
             .font(.system(size: 12.5))
             .foregroundStyle(Theme.secondary)
             .padding(.horizontal, 10)
-            .frame(height: 30)
+            .frame(height: 32)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -315,54 +435,57 @@ struct ModelPanel: View {
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.secondary)
             Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                ForEach(thinkingLevels, id: \.self) { level in
-                    let isOn = level == thinkingLevel
-                    Button {
-                        withAnimation(.snappy(duration: 0.15)) { pickThinking(level) }
-                    } label: {
-                        Text(level.capitalized)
-                            .font(.system(size: 11.5, weight: isOn ? .semibold : .regular))
-                            .foregroundStyle(isOn ? Theme.text : Theme.tertiary)
-                            .padding(.horizontal, 8)
-                            .frame(height: 22)
-                            .background(isOn ? Theme.controlHover : .clear, in: .rect(cornerRadius: 6, style: .continuous))
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(isOn ? .isSelected : [])
-                }
+            ThinkingSegments(levels: thinkingLevels, selected: thinkingLevel) { level in
+                withAnimation(.snappy(duration: 0.15)) { pickThinking(level) }
             }
-            .padding(2)
-            .background(Theme.raised, in: .rect(cornerRadius: Radius.row, style: .continuous))
         }
         .padding(.horizontal, 12)
         .frame(height: 44)
         .background(Color.white.opacity(0.025))
     }
 
-    // MARK: Behaviour
+    // MARK: Data
 
-    private func visibleRows(_ catalog: ModelCatalog) -> [ModelCatalog.Entry] {
-        let all = catalog.latest + catalog.older
+    private var connectedProviders: [String] {
+        var seen: [String] = []
+        for option in models where !seen.contains(option.provider) { seen.append(option.provider) }
+        return seen
+    }
+
+    private var otherProviders: [String] {
+        let connected = Set(connectedProviders)
+        return ["openai", "google", "openrouter"].filter { !connected.contains($0) }
+    }
+
+    private func catalog(for provider: String?) -> ModelCatalog {
+        let scoped = provider.map { id in models.filter { $0.provider == id } } ?? models
+        return ModelCatalog(models: scoped, current: current)
+    }
+
+    private func visibleRows() -> [ModelCatalog.Entry] {
         let q = query.trimmingCharacters(in: .whitespaces)
-        guard !q.isEmpty else { return catalog.latest + (showOlder ? catalog.older : []) }
-        return all.filter {
-            $0.title.localizedCaseInsensitiveContains(q)
-                || $0.model.modelID.localizedCaseInsensitiveContains(q)
-                || ProviderBadge.displayName($0.model.provider).localizedCaseInsensitiveContains(q)
+        if !q.isEmpty {
+            let all = catalog(for: nil)
+            return (all.latest + all.older).filter {
+                $0.title.localizedCaseInsensitiveContains(q)
+                    || $0.model.modelID.localizedCaseInsensitiveContains(q)
+                    || ProviderBadge.displayName($0.model.provider).localizedCaseInsensitiveContains(q)
+            }
         }
+        if let provider, !connectedProviders.contains(provider) { return [] }
+        let scoped = catalog(for: provider)
+        return scoped.latest + (showOlder ? scoped.older : [])
     }
 
     private func move(_ step: Int) {
-        let rows = visibleRows(ModelCatalog(models: models, current: current))
+        let rows = visibleRows()
         guard !rows.isEmpty else { return }
         let index = rows.firstIndex { $0.id == highlighted } ?? -step
         highlighted = rows[min(max(index + step, 0), rows.count - 1)].id
     }
 
     private func pickHighlighted() {
-        let rows = visibleRows(ModelCatalog(models: models, current: current))
+        let rows = visibleRows()
         if let entry = rows.first(where: { $0.id == highlighted }) ?? rows.first { pick(entry.model) }
     }
 
@@ -371,23 +494,55 @@ struct ModelPanel: View {
         close()
     }
 
-    /// Provider and context size, for families without a written summary.
-    private func fallbackSummary(_ model: PiModel) -> String {
-        let provider = ProviderBadge.displayName(model.provider)
-        guard let window = model.contextWindow else { return provider }
-        let size = window >= 1_000_000 ? "\(window / 1_000_000)M" : "\(window / 1000)K"
-        return "\(provider) · \(size) context"
-    }
-
     private func helpText(_ model: PiModel) -> String {
         var parts = [model.modelID]
         if let window = model.contextWindow {
             parts.append(window >= 1_000_000 ? "\(window / 1_000_000)M context" : "\(window / 1000)K context")
         }
+        if let price = Self.price(model) { parts.append("\(price) per 1M tokens in · out") }
         return parts.joined(separator: " · ")
+    }
+
+    /// "$4 · $20": input and output price per million tokens.
+    static func price(_ model: PiModel) -> String? {
+        guard let input = model.costInput, let output = model.costOutput else { return nil }
+        func format(_ value: Double) -> String {
+            value >= 1 ? "$\(value.formatted(.number.precision(.fractionLength(0...2))))"
+                : "$\(value.formatted(.number.precision(.fractionLength(2))))"
+        }
+        return "\(format(input)) · \(format(output))"
     }
 
     static func shortName(_ model: PiModel) -> String {
         ModelCatalog.short(ModelCatalog.clean(model.name))
+    }
+}
+
+/// A square button in the provider rail.
+private struct RailButton<Label: View>: View {
+    let isSelected: Bool
+    var dimmed = false
+    let help: String
+    @ViewBuilder var label: () -> Label
+    let action: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            label()
+                .foregroundStyle(isSelected ? Theme.text : Theme.secondary)
+                .opacity(dimmed && !isSelected ? 0.45 : 1)
+                .frame(width: 36, height: 36)
+                .background(
+                    isSelected ? Theme.selected : hovered ? Theme.hover : .clear,
+                    in: .rect(cornerRadius: Radius.control, style: .continuous)
+                )
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(help)
+        .accessibilityLabel(help)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
