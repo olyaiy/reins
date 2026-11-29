@@ -8,16 +8,12 @@ struct ChatWell: View {
     @Environment(AppModel.self) private var model
     let chat: ChatSession
     @ViewState private var pickerOpen = false
+    @ViewState private var wellHeight: CGFloat = 800
 
     var body: some View {
         VStack(spacing: 0) {
             WellHeader(title: chat.title) {
-                if let ttft = chat.timeToFirstToken {
-                    Text("first token \(Self.milliseconds(ttft)) ms")
-                        .font(.system(size: 11.5))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.tertiary)
-                }
+                EmptyView()
             } trailing: {
                 IconButton(
                     systemImage: "sidebar.right",
@@ -32,6 +28,8 @@ struct ChatWell: View {
                 composer
             }
         }
+        .coordinateSpace(.named("well"))
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wellHeight = $0 }
     }
 
     private var transcript: some View {
@@ -56,7 +54,7 @@ struct ChatWell: View {
     }
 
     private var composer: some View {
-        Composer(chat: chat, pickerOpen: $pickerOpen, large: chat.messages.isEmpty)
+        Composer(chat: chat, pickerOpen: $pickerOpen, large: chat.messages.isEmpty, wellHeight: wellHeight)
             .frame(maxWidth: columnWidth + 40)
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
@@ -71,6 +69,9 @@ struct ChatWell: View {
                 Label(reason, systemImage: "exclamationmark.triangle")
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.danger)
+            } else {
+                Greeting()
+                    .padding(.bottom, 10)
             }
             composer
             Spacer()
@@ -245,7 +246,13 @@ private struct Composer: View {
     /// The empty-chat composer: taller, with controls along its bottom edge.
     /// It sits mid-window, so the picker opens below it instead of above.
     var large = false
-    private var opensUpward: Bool { !large }
+    var wellHeight: CGFloat = 800
+    @ViewState private var frameInWell: CGRect = .zero
+    /// Opens towards whichever side of the composer has more room.
+    private var opensUpward: Bool { frameInWell.minY > wellHeight - frameInWell.maxY }
+    private var roomForPanel: CGFloat {
+        (opensUpward ? frameInWell.minY : wellHeight - frameInWell.maxY) - 18
+    }
     @ViewState private var draft = ""
     @ViewState private var composerHeight: CGFloat = 44
     @FocusState private var focused: Bool
@@ -287,6 +294,7 @@ private struct Composer: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("well")) } action: { frameInWell = $0 }
         .overlay(alignment: opensUpward ? .bottomTrailing : .topTrailing) {
             if pickerOpen {
                 ModelPanel(
@@ -303,7 +311,13 @@ private struct Composer: View {
                         chat.setThinkingLevel(level)
                         model.preferences.agent.thinking = level
                     },
-                    connect: { _ in model.route = .settings },
+                    connect: { provider, key in
+                        try ProviderAccounts.connect(provider, apiKey: key)
+                        // An untouched chat restarts so the new models show up at once.
+                        if chat.messages.isEmpty { model.reloadAgent() }
+                    },
+                    options: AnyView(ChatOptions(chat: chat)),
+                    maxHeight: roomForPanel,
                     close: { pickerOpen = false }
                 )
                     // 8 pt clear of the composer, right edges aligned.
@@ -385,5 +399,85 @@ private struct Composer: View {
         guard !trimmedDraft.isEmpty else { return }
         chat.send(draft)
         draft = ""
+    }
+}
+
+/// Per-chat agent settings Pi supports, shown under the thinking control.
+private struct ChatOptions: View {
+    @Bindable var chat: ChatSession
+
+    var body: some View {
+        VStack(spacing: 2) {
+            row("Messages sent while it works", "arrow.turn.down.right") {
+                ThinkingSegments(
+                    levels: ["steer", "queue"],
+                    selected: chat.queueWhileRunning ? "queue" : "steer"
+                ) { chat.queueWhileRunning = $0 == "queue" }
+                .help("Steer redirects the current reply; Queue sends it when the reply finishes")
+            }
+            row("Compact long chats", "rectangle.compress.vertical") {
+                Toggle("", isOn: Binding(get: { chat.autoCompaction }, set: { chat.setAutoCompaction($0) }))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .labelsHidden()
+            }
+            row("Retry when the provider is busy", "arrow.clockwise") {
+                Toggle("", isOn: Binding(get: { chat.autoRetry }, set: { chat.setAutoRetry($0) }))
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .labelsHidden()
+            }
+        }
+    }
+
+    private func row<Control: View>(_ title: String, _ icon: String, @ViewBuilder control: () -> Control) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.system(size: 11.5))
+                .foregroundStyle(Theme.tertiary)
+                .frame(width: 16)
+            Text(title)
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.secondary)
+            Spacer(minLength: 8)
+            control()
+        }
+        .frame(height: 32)
+    }
+}
+
+/// A short, friendly line above the new-chat composer. It changes every
+/// few seconds with a soft cross-fade, starting on a random line.
+private struct Greeting: View {
+    static let lines = [
+        "What are we making today?",
+        "Bring me a messy idea.",
+        "Start rough. We'll sand it down.",
+        "Got a hunch? Let's chase it.",
+        "Half a thought is plenty.",
+        "Paste the tangle, I'll find the thread.",
+        "Where should we start?",
+        "Tiny question or big plan, both welcome.",
+    ]
+
+    @ViewState private var index = Int.random(in: 0..<Greeting.lines.count)
+
+    var body: some View {
+        Text(Self.lines[index])
+            .font(.system(size: 30, weight: .semibold))
+            .tracking(-0.4)
+            .foregroundStyle(Theme.text)
+            .id(index)
+            .transition(.opacity.combined(with: .offset(y: 4)))
+            .frame(height: 40)
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(7))
+                    withAnimation(.easeInOut(duration: 0.45)) {
+                        index = (index + 1) % Self.lines.count
+                    }
+                }
+            }
+            .accessibilityAddTraits(.isHeader)
     }
 }

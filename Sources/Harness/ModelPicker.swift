@@ -162,14 +162,22 @@ struct ModelPanel: View {
     var thinkingLevel = ""
     let pickModel: (PiModel) -> Void
     var pickThinking: (String) -> Void = { _ in }
-    /// Offers providers that aren't connected yet; nil hides them.
-    var connect: ((String) -> Void)?
+    /// Saves an API key for a provider that isn't connected yet; nil hides those providers.
+    var connect: ((_ provider: String, _ apiKey: String) throws -> Void)?
+    /// Extra per-chat settings shown under the thinking control.
+    var options: AnyView?
+    /// Height available for the whole panel; the list shrinks to fit.
+    var maxHeight: CGFloat = 480
     let close: () -> Void
 
     @ViewState private var query = ""
     @ViewState private var provider: String?
     @ViewState private var highlighted: String?
     @ViewState private var showOlder = false
+    @ViewState private var showOptions = false
+    @ViewState private var apiKey = ""
+    @ViewState private var connectError: String?
+    @ViewState private var justConnected: String?
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -195,11 +203,12 @@ struct ModelPanel: View {
                     }
                 }
             }
-            .frame(height: 340)
+            .frame(height: listHeight)
+            .clipped()
             .padding(.top, 6)
 
-            if thinkingLevels.count > 1 {
-                thinking
+            if thinkingLevels.count > 1 || options != nil {
+                footer
             }
         }
         .frame(width: 460)
@@ -217,8 +226,16 @@ struct ModelPanel: View {
         .onChange(of: query) { _, _ in highlighted = visibleRows().first?.id }
         .onChange(of: provider) { _, _ in
             showOlder = false
+            apiKey = ""
+            connectError = nil
             highlighted = visibleRows().first?.id
         }
+    }
+
+    /// Search, footer and options take fixed room; the list gets the rest.
+    private var listHeight: CGFloat {
+        let fixed: CGFloat = 46 + (thinkingLevels.count > 1 || options != nil ? 44 : 0) + (showOptions ? 106 : 0)
+        return min(340, max(180, maxHeight - fixed))
     }
 
     // MARK: Parts
@@ -243,6 +260,12 @@ struct ModelPanel: View {
     }
 
     private var rail: some View {
+        ScrollView { railItems }
+            .scrollIndicators(.never)
+            .frame(width: 52)
+    }
+
+    private var railItems: some View {
         VStack(spacing: 4) {
             RailButton(isSelected: provider == nil, help: "All providers") {
                 Image(systemName: "square.grid.2x2")
@@ -263,7 +286,6 @@ struct ModelPanel: View {
                     } action: { provider = id }
                 }
             }
-            Spacer(minLength: 0)
         }
         .padding(.vertical, 2)
         .frame(width: 52)
@@ -316,26 +338,66 @@ struct ModelPanel: View {
         let info = Provider.named(id)
         return VStack(alignment: .leading, spacing: 12) {
             ProviderMark(provider: id, size: 40)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Connect \(info.name)").font(.system(size: 14, weight: .semibold))
-                Text(info.blurb.isEmpty ? "Add an API key to use its models." : "\(info.blurb). Add an API key to use them.")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.secondary)
+            if justConnected == id {
+                VStack(alignment: .leading, spacing: 3) {
+                    Label("\(info.name) is connected", systemImage: "checkmark.circle.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color(hex: 0x8FCB9B))
+                    Text("Its models appear in new chats. Press ⌘N to start one.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.secondary)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Connect \(info.name)").font(.system(size: 14, weight: .semibold))
+                    Text("Paste an API key to use \(info.blurb.isEmpty ? "its models" : info.blurb.lowercased().hasSuffix("models") ? info.blurb : "its models") here.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.secondary)
+                }
+                HStack(spacing: 6) {
+                    SecureField("API key", text: $apiKey)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13, design: .monospaced))
+                        .padding(.horizontal, 10)
+                        .frame(height: 32)
+                        .background(Theme.raised, in: .rect(cornerRadius: Radius.row, style: .continuous))
+                        .onSubmit { save(id) }
+                    Button { save(id) } label: {
+                        Text("Connect")
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(Theme.window)
+                            .padding(.horizontal, 12)
+                            .frame(height: 32)
+                            .background(Theme.text, in: .rect(cornerRadius: Radius.row, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if let connectError {
+                    Text(connectError)
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.danger)
+                } else {
+                    Text("Kept in your login keychain.")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.tertiary)
+                }
             }
-            Button {
-                connect?(id)
-                close()
-            } label: {
-                Text("Connect in Settings")
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(Theme.window)
-                    .padding(.horizontal, 12)
-                    .frame(height: 30)
-                    .background(Theme.text, in: .rect(cornerRadius: Radius.row, style: .continuous))
-            }
-            .buttonStyle(.plain)
         }
         .padding(14)
+    }
+
+    private func save(_ id: String) {
+        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty else { return }
+        do {
+            try connect?(id, key)
+            apiKey = ""
+            connectError = nil
+            justConnected = id
+        } catch {
+            connectError = error.localizedDescription
+        }
     }
 
     private func note(_ text: String) -> some View {
@@ -426,22 +488,89 @@ struct ModelPanel: View {
         .padding(.top, 2)
     }
 
-    private var thinking: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "brain")
-                .font(.system(size: 12))
-                .foregroundStyle(Theme.tertiary)
-            Text("Thinking")
-                .font(.system(size: 12.5))
-                .foregroundStyle(Theme.secondary)
-            Spacer(minLength: 0)
+    private var footer: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                if thinkingLevels.count > 1 {
+                    Image(systemName: "brain")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.tertiary)
+                    Text("Thinking")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.secondary)
+                    Spacer(minLength: 0)
+                    thinkingControl
+                } else {
+                    Spacer(minLength: 0)
+                }
+                if options != nil {
+                    Button {
+                        withAnimation(.snappy(duration: 0.18)) { showOptions.toggle() }
+                    } label: {
+                        Image(systemName: "slider.horizontal.3")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(showOptions ? Theme.text : Theme.secondary)
+                            .frame(width: 28, height: 28)
+                            .background(showOptions ? Theme.selected : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Chat options")
+                    .accessibilityLabel("Chat options")
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+
+            if showOptions, let options {
+                options
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 10)
+                    .transition(.opacity)
+            }
+        }
+        .background(Color.white.opacity(0.025))
+    }
+
+    /// Segments while the levels fit; a menu when a model offers many.
+    @ViewBuilder private var thinkingControl: some View {
+        if thinkingLevels.count <= 5 {
             ThinkingSegments(levels: thinkingLevels, selected: thinkingLevel) { level in
                 withAnimation(.snappy(duration: 0.15)) { pickThinking(level) }
             }
+        } else {
+            Menu {
+                ForEach(thinkingLevels, id: \.self) { level in
+                    Button {
+                        pickThinking(level)
+                    } label: {
+                        if level == thinkingLevel { Label(Self.levelName(level), systemImage: "checkmark") }
+                        else { Text(Self.levelName(level)) }
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(Self.levelName(thinkingLevel))
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+                }
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(Theme.text)
+                .padding(.horizontal, 10)
+                .frame(height: 26)
+                .background(Theme.raised, in: .rect(cornerRadius: Radius.row, style: .continuous))
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
         }
-        .padding(.horizontal, 12)
-        .frame(height: 44)
-        .background(Color.white.opacity(0.025))
+    }
+
+    static func levelName(_ level: String) -> String {
+        switch level {
+        case "xhigh": "Extra high"
+        default: level.capitalized
+        }
     }
 
     // MARK: Data

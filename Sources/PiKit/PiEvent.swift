@@ -61,6 +61,7 @@ public struct SessionState: Sendable {
     public var thinkingLevel: String?
     public var sessionFile: String?
     public var sessionName: String?
+    public var autoCompaction: Bool?
 }
 
 extension PiEvent {
@@ -117,7 +118,8 @@ extension PiEvent {
                         model: PiModel(data["model"] as? [String: Any]),
                         thinkingLevel: data["thinkingLevel"] as? String,
                         sessionFile: data["sessionFile"] as? String,
-                        sessionName: data["sessionName"] as? String
+                        sessionName: data["sessionName"] as? String,
+                        autoCompaction: data["autoCompactionEnabled"] as? Bool
                     ))
                 }
             case "get_available_models":

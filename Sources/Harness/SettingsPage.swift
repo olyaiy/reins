@@ -352,7 +352,7 @@ struct ThinkingSegments: View {
             ForEach(levels, id: \.self) { level in
                 let isOn = level == selected
                 Button { pick(level) } label: {
-                    Text(level.capitalized)
+                    Text(level == "xhigh" ? "X-High" : level.capitalized)
                         .font(.system(size: 12, weight: isOn ? .semibold : .regular))
                         .foregroundStyle(isOn ? Theme.text : Theme.tertiary)
                         .padding(.horizontal, 10)

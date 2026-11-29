@@ -78,6 +78,13 @@ public final class ChatSession: Identifiable {
     public private(set) var thinkingLevel = ""
     public private(set) var thinkingLevels: [String] = []
     public private(set) var sessionFile: String?
+    /// Pi summarises older messages when the context window is nearly full.
+    public private(set) var autoCompaction = true
+    /// Pi retries on overload, rate limits and server errors.
+    public private(set) var autoRetry = true
+    /// What a message sent while the agent is working does: redirect the
+    /// current run, or wait and go after it.
+    public var queueWhileRunning = false
     /// Time from pressing send to the first visible token of the last reply.
     public private(set) var timeToFirstToken: Duration?
 
@@ -115,8 +122,8 @@ public final class ChatSession: Identifiable {
 
         var command: [String: Any] = ["type": "prompt", "message": prompt]
         if isRunning {
-            // Mid-run messages redirect the agent instead of being rejected.
-            command["streamingBehavior"] = "steer"
+            // Mid-run messages either redirect the run or wait for it to finish.
+            command["streamingBehavior"] = queueWhileRunning ? "followUp" : "steer"
         } else {
             isRunning = true
             sentAt = .now
@@ -137,6 +144,16 @@ public final class ChatSession: Identifiable {
     public func setThinkingLevel(_ level: String) {
         thinkingLevel = level
         pi?.send(["type": "set_thinking_level", "level": level])
+    }
+
+    public func setAutoCompaction(_ enabled: Bool) {
+        autoCompaction = enabled
+        pi?.send(["type": "set_auto_compaction", "enabled": enabled])
+    }
+
+    public func setAutoRetry(_ enabled: Bool) {
+        autoRetry = enabled
+        pi?.send(["type": "set_auto_retry", "enabled": enabled])
     }
 
     public func rename(_ name: String) {
@@ -199,6 +216,7 @@ public final class ChatSession: Identifiable {
                     model = state.model ?? model
                     thinkingLevel = state.thinkingLevel ?? thinkingLevel
                     sessionFile = state.sessionFile
+                    autoCompaction = state.autoCompaction ?? autoCompaction
                 case .models(let models):
                     availableModels = models
                 case .model(let newModel):
