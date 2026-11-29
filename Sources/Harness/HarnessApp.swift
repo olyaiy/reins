@@ -225,11 +225,20 @@ final class Preferences {
         var workingDirectory = ""
         /// Optional so settings saved before favourites existed still load.
         var favouriteModels: [String]?
+        var recentModels: [String]?
     }
 
     var agent: AgentConfig { didSet { save() } }
     /// Model ids ("provider/id") starred in the picker, in the order starred.
     var favouriteModels: [String] { didSet { save() } }
+    /// Models picked in chats, most recent first.
+    var recentModels: [String] { didSet { save() } }
+
+    func noteRecent(_ id: String) {
+        var list = recentModels.filter { $0 != id }
+        list.insert(id, at: 0)
+        recentModels = Array(list.prefix(8))
+    }
 
     func toggleFavourite(_ id: String) {
         if let index = favouriteModels.firstIndex(of: id) {
@@ -250,6 +259,7 @@ final class Preferences {
         executablePath = stored.executablePath
         workingDirectory = stored.workingDirectory
         favouriteModels = stored.favouriteModels ?? []
+        recentModels = stored.recentModels ?? []
     }
 
     private func save() {
@@ -257,7 +267,8 @@ final class Preferences {
             agent: agent,
             executablePath: executablePath,
             workingDirectory: workingDirectory,
-            favouriteModels: favouriteModels
+            favouriteModels: favouriteModels,
+            recentModels: recentModels
         )
         UserDefaults.standard.set(try? JSONEncoder().encode(stored), forKey: Self.key)
     }

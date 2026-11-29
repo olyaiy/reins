@@ -346,6 +346,7 @@ private struct Composer: View {
                         chat.setModel(option)
                         // New chats start on the model picked last.
                         model.preferences.agent.defaultModel = option.id
+                        model.preferences.noteRecent(option.id)
                     },
                     pickThinking: { level in
                         chat.setThinkingLevel(level)
@@ -359,6 +360,7 @@ private struct Composer: View {
                     options: AnyView(ChatOptions(chat: chat)),
                     maxHeight: roomForPanel,
                     favourites: model.preferences.favouriteModels,
+                    recents: model.preferences.recentModels,
                     toggleFavourite: { model.preferences.toggleFavourite($0.id) },
                     close: { pickerOpen = false }
                 )

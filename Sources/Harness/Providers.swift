@@ -20,6 +20,12 @@ struct Provider: Identifiable, Hashable {
         Provider(id: "mistral", name: "Mistral", blurb: "Mistral models"),
         Provider(id: "groq", name: "Groq", blurb: "Fast open models"),
         Provider(id: "xai", name: "xAI", blurb: "Grok models"),
+        Provider(id: "moonshotai", name: "Moonshot", blurb: "Kimi models"),
+        Provider(id: "zai", name: "Z.ai", blurb: "GLM models"),
+        Provider(id: "fireworks", name: "Fireworks", blurb: "Fast open models"),
+        Provider(id: "together", name: "Together AI", blurb: "Open models"),
+        Provider(id: "huggingface", name: "Hugging Face", blurb: "Open models"),
+        Provider(id: "cerebras", name: "Cerebras", blurb: "Very fast open models"),
     ]
 
     static func named(_ id: String) -> Provider {

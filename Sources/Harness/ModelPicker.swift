@@ -175,6 +175,8 @@ struct ModelPanel: View {
     var maxHeight: CGFloat = 480
     /// Starred model ids, in the order they were starred.
     var favourites: [String] = []
+    /// Model ids used lately, newest first; shown under the favourites.
+    var recents: [String] = []
     var toggleFavourite: ((PiModel) -> Void)?
     let close: () -> Void
 
@@ -229,7 +231,9 @@ struct ModelPanel: View {
         .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
         .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
         .onAppear {
-            if !favourites.isEmpty { provider = Self.favouritesKey }
+            if toggleFavourite != nil, !favouriteEntries.isEmpty || !recentEntries.isEmpty {
+                provider = Self.favouritesKey
+            }
             highlighted = current?.id ?? visibleRows().first?.id
             searchFocused = true
         }
@@ -311,10 +315,16 @@ struct ModelPanel: View {
                 ForEach(rows) { entry in row(entry, detailed: true, showLogo: true) }
             }
         } else if provider == Self.favouritesKey {
-            if rows.isEmpty {
+            let starred = favouriteEntries
+            let recent = recentEntries
+            if starred.isEmpty {
                 note("Star a model to keep it here.")
             } else {
-                ForEach(rows) { entry in row(entry, detailed: true, showLogo: true) }
+                ForEach(starred) { entry in row(entry, detailed: true, showLogo: true) }
+            }
+            if !recent.isEmpty {
+                sectionLabel("Recent", icon: "clock")
+                ForEach(recent) { entry in row(entry, detailed: true, showLogo: true) }
             }
         } else if let provider, !connectedProviders.contains(provider) {
             connectPrompt(provider)
@@ -415,6 +425,40 @@ struct ModelPanel: View {
         } catch {
             connectError = error.localizedDescription
         }
+    }
+
+    private var allEntries: [ModelCatalog.Entry] {
+        let all = catalog(for: nil)
+        return all.latest + all.older
+    }
+
+    private var favouriteEntries: [ModelCatalog.Entry] {
+        let entries = allEntries
+        return favourites.compactMap { id in entries.first { $0.id == id } }
+    }
+
+    /// Up to five recently used models that aren't starred, starting with
+    /// the one this chat is on.
+    private var recentEntries: [ModelCatalog.Entry] {
+        let entries = allEntries
+        var ids = recents
+        if let current { ids.insert(current.id, at: 0) }
+        var seen = Set(favourites)
+        return ids.compactMap { id -> ModelCatalog.Entry? in
+            guard seen.insert(id).inserted else { return nil }
+            return entries.first { $0.id == id }
+        }
+        .prefix(5)
+        .map { $0 }
+    }
+
+    private func sectionLabel(_ text: String, icon: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundStyle(Theme.tertiary)
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
     }
 
     private func note(_ text: String) -> some View {
@@ -563,7 +607,7 @@ struct ModelPanel: View {
 
     private var otherProviders: [String] {
         let connected = Set(connectedProviders)
-        return ["openai", "google", "openrouter"].filter { !connected.contains($0) }
+        return Provider.known.map(\.id).filter { !connected.contains($0) }
     }
 
     private func catalog(for provider: String?) -> ModelCatalog {
@@ -582,9 +626,7 @@ struct ModelPanel: View {
             }
         }
         if provider == Self.favouritesKey {
-            let all = catalog(for: nil)
-            let entries = all.latest + all.older
-            return favourites.compactMap { id in entries.first { $0.id == id } }
+            return favouriteEntries + recentEntries
         }
         if let provider, !connectedProviders.contains(provider) { return [] }
         let scoped = catalog(for: provider)
