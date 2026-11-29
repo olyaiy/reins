@@ -8,8 +8,55 @@ public struct ChatMessage: Identifiable, Sendable {
     public var role: Role
     public var text: String
     public var isStreaming = false
-    /// Inline markdown, rendered once when the message is final.
-    public var rendered: AttributedString?
+    /// Parsed once when the message is final; empty while streaming.
+    public var blocks: [MessageBlock] = []
+}
+
+/// A final message split into prose and fenced code.
+public enum MessageBlock: Sendable {
+    case text(AttributedString)
+    case code(language: String, code: String)
+
+    /// Splits on ``` fences; prose gets inline markdown (bold, italics, links, `code`).
+    static func parse(_ source: String) -> [MessageBlock] {
+        var blocks: [MessageBlock] = []
+        var prose: [Substring] = []
+        var code: [Substring] = []
+        var language: String?
+
+        func flushProse() {
+            let text = prose.joined(separator: "\n").trimmingCharacters(in: .newlines)
+            prose.removeAll()
+            guard !text.isEmpty else { return }
+            let attributed = (try? AttributedString(
+                markdown: text,
+                options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+            )) ?? AttributedString(text)
+            blocks.append(.text(attributed))
+        }
+
+        for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") {
+                if let lang = language {
+                    blocks.append(.code(language: lang, code: code.joined(separator: "\n")))
+                    code.removeAll()
+                    language = nil
+                } else {
+                    flushProse()
+                    language = String(trimmed.dropFirst(3)).trimmingCharacters(in: .whitespaces)
+                }
+            } else if language != nil {
+                code.append(line)
+            } else {
+                prose.append(line)
+            }
+        }
+        // An unclosed fence still shows as code.
+        if let lang = language { blocks.append(.code(language: lang, code: code.joined(separator: "\n"))) }
+        flushProse()
+        return blocks
+    }
 }
 
 /// One chat: owns a Pi process and the transcript the UI shows.
@@ -132,10 +179,10 @@ public final class ChatSession: Identifiable {
                     } else {
                         messages[last].text = text
                         messages[last].isStreaming = false
-                        messages[last].rendered = Self.render(text)
+                        messages[last].blocks = MessageBlock.parse(text)
                     }
                 } else if !text.isEmpty {
-                    messages.append(ChatMessage(role: .assistant, text: text, rendered: Self.render(text)))
+                    messages.append(ChatMessage(role: .assistant, text: text, blocks: MessageBlock.parse(text)))
                 }
                 if let error { messages.append(ChatMessage(role: .error, text: error)) }
 
@@ -192,15 +239,9 @@ public final class ChatSession: Identifiable {
                 messages.remove(at: last)
             } else {
                 messages[last].isStreaming = false
-                messages[last].rendered = Self.render(messages[last].text)
+                messages[last].blocks = MessageBlock.parse(messages[last].text)
             }
         }
     }
 
-    private static func render(_ text: String) -> AttributedString? {
-        try? AttributedString(
-            markdown: text,
-            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        )
-    }
 }

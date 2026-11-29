@@ -13,13 +13,7 @@ struct AgentConfigView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Agent config")
-                    .font(.system(size: 14, weight: .semibold))
-                Spacer()
-            }
-            .padding(.leading, model.sidebarVisible ? 26 : 84)
-            .frame(height: 50)
+            WellHeader(title: "Agent config") { EmptyView() } trailing: { EmptyView() }
             form
         }
     }

@@ -28,7 +28,7 @@ struct ContentView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.well, in: .rect(cornerRadius: Theme.wellRadius, style: .continuous))
+                .background(Theme.well, in: .rect(cornerRadius: Radius.well, style: .continuous))
 
                 if model.panelOpen {
                     resizeHandle
@@ -172,7 +172,7 @@ private struct Sidebar: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 32)
-        .background(Theme.selected, in: .rect(cornerRadius: 8))
+        .background(Theme.selected, in: .rect(cornerRadius: Radius.row, style: .continuous))
         .onAppear { searchFocused = true }
     }
 
@@ -227,7 +227,7 @@ private struct SidebarItemLabel: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 32)
-        .background(isSelected ? Theme.selected : hovered ? Theme.hover : .clear, in: .rect(cornerRadius: 8))
+        .background(isSelected ? Theme.selected : hovered ? Theme.hover : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
         .contentShape(.rect)
         .onHover { hovered = $0 }
     }
@@ -271,7 +271,7 @@ private struct ChatRow: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 30)
-        .background(isSelected ? Theme.selected : hovered ? Theme.hover : .clear, in: .rect(cornerRadius: 8))
+        .background(isSelected ? Theme.selected : hovered ? Theme.hover : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
         .contentShape(.rect)
         .onHover { hovered = $0 }
         .onTapGesture(perform: open)

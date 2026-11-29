@@ -1,3 +1,4 @@
+import AppKit
 import PiKit
 import SwiftUI
 
@@ -6,65 +7,91 @@ private let columnWidth: CGFloat = 740
 struct ChatWell: View {
     @Environment(AppModel.self) private var model
     let chat: ChatSession
+    @ViewState private var pickerOpen = false
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 22) {
-                    ForEach(chat.messages) { message in
-                        MessageRow(message: message)
-                    }
+            WellHeader(title: chat.title) {
+                if let ttft = chat.timeToFirstToken {
+                    Text("first token \(Self.milliseconds(ttft)) ms")
+                        .font(.system(size: 11.5))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.tertiary)
                 }
-                .padding(.horizontal, 28)
-                .padding(.vertical, 18)
-                .frame(maxWidth: columnWidth)
-                .frame(maxWidth: .infinity)
-            }
-            .defaultScrollAnchor(.bottom)
-            .scrollIndicators(.automatic)
-            .overlay {
-                if case .failed(let reason) = chat.status {
-                    ContentUnavailableView(
-                        "The agent isn't running",
-                        systemImage: "exclamationmark.triangle",
-                        description: Text(reason)
-                    )
-                }
+            } trailing: {
+                IconButton(
+                    systemImage: "sidebar.right",
+                    label: model.panelOpen ? "Hide browser (⌘\\)" : "Show browser (⌘\\)"
+                ) { model.togglePanel() }
             }
 
-            Composer(chat: chat)
-                .frame(maxWidth: columnWidth + 40)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 14)
-                .padding(.top, 6)
+            if chat.messages.isEmpty {
+                emptyState
+            } else {
+                transcript
+                composer
+            }
         }
     }
 
-    private var header: some View {
-        HStack(spacing: 10) {
-            Text(chat.title)
-                .font(.system(size: 14, weight: .semibold))
-                .lineLimit(1)
-            if let ttft = chat.timeToFirstToken {
-                Text("first token \(Self.milliseconds(ttft)) ms")
-                    .font(.system(size: 11.5))
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.tertiary)
+    private var transcript: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 24) {
+                ForEach(chat.messages) { message in
+                    MessageRow(message: message)
+                }
             }
-            Spacer(minLength: 0)
-            IconButton(
-                systemImage: model.panelOpen ? "sidebar.right" : "globe",
-                label: model.panelOpen ? "Hide browser (⌘\\)" : "Open browser (⌘\\)"
-            ) {
-                model.togglePanel()
+            .padding(.horizontal, 28)
+            .padding(.vertical, 18)
+            .frame(maxWidth: columnWidth)
+            .frame(maxWidth: .infinity)
+        }
+        .defaultScrollAnchor(.bottom)
+        .overlay {
+            if pickerOpen {
+                // Clicking anywhere above the composer closes the picker.
+                Color.black.opacity(0.001).onTapGesture { pickerOpen = false }
             }
         }
-        // Leave room for the traffic lights when the sidebar is hidden.
-        .padding(.leading, model.sidebarVisible ? 26 : 84)
-        .padding(.trailing, 12)
-        .frame(height: 50)
+    }
+
+    private var composer: some View {
+        Composer(chat: chat, pickerOpen: $pickerOpen, opensUpward: !chat.messages.isEmpty)
+            .frame(maxWidth: columnWidth + 40)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 14)
+            .padding(.top, 6)
+    }
+
+    /// A new chat puts the composer in the middle, with what will be sent above it.
+    private var emptyState: some View {
+        VStack(spacing: 14) {
+            Spacer()
+            if case .failed(let reason) = chat.status {
+                Label(reason, systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.danger)
+            } else {
+                Text(setupLine)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.tertiary)
+            }
+            composer
+            Spacer()
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
+        .background {
+            if pickerOpen { Color.black.opacity(0.001).onTapGesture { pickerOpen = false } }
+        }
+    }
+
+    private var setupLine: String {
+        let tools = chat.agent.enabledTools.isEmpty
+            ? "no tools"
+            : AgentConfig.builtInTools.filter(chat.agent.enabledTools.contains).joined(separator: ", ")
+        let prompt = chat.agent.systemPrompt == AgentConfig().systemPrompt ? "one-line prompt" : "custom prompt"
+        return "\(tools)  ·  \(prompt)  ·  ⌘K to search chats"
     }
 
     private static func milliseconds(_ duration: Duration) -> Int64 {
@@ -72,8 +99,35 @@ struct ChatWell: View {
     }
 }
 
+/// The 50 pt row at the top of a well. When the sidebar is hidden it makes
+/// room for the traffic lights and offers a button to bring the sidebar back.
+struct WellHeader<Detail: View, Trailing: View>: View {
+    @Environment(AppModel.self) private var model
+    let title: String
+    @ViewBuilder var detail: () -> Detail
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if !model.sidebarVisible {
+                IconButton(systemImage: "sidebar.left", label: "Show sidebar (⌃S)") { model.toggleSidebar() }
+            }
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(1)
+            detail()
+            Spacer(minLength: 0)
+            trailing()
+        }
+        .padding(.leading, model.sidebarVisible ? 22 : 76)
+        .padding(.trailing, 10)
+        .frame(height: 50)
+    }
+}
+
 private struct MessageRow: View {
     let message: ChatMessage
+    @ViewState private var hovered = false
 
     var body: some View {
         switch message.role {
@@ -82,13 +136,13 @@ private struct MessageRow: View {
                 .font(.system(size: 15))
                 .lineSpacing(3)
                 .textSelection(.enabled)
-                .padding(.horizontal, 15)
-                .padding(.vertical, 10)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
                 .background(
                     Theme.bubble,
                     in: UnevenRoundedRectangle(
-                        topLeadingRadius: 18, bottomLeadingRadius: 18,
-                        bottomTrailingRadius: 6, topTrailingRadius: 18,
+                        topLeadingRadius: Radius.well, bottomLeadingRadius: Radius.well,
+                        bottomTrailingRadius: Radius.mark, topTrailingRadius: Radius.well,
                         style: .continuous
                     )
                 )
@@ -96,25 +150,38 @@ private struct MessageRow: View {
                 .padding(.leading, 90)
 
         case .assistant:
-            Group {
+            VStack(alignment: .leading, spacing: 12) {
                 if message.text.isEmpty {
                     Circle()
                         .fill(Theme.live)
                         .frame(width: 8, height: 8)
                         .padding(.vertical, 6)
                         .accessibilityLabel("Waiting for the first token")
-                } else if let rendered = message.rendered {
-                    Text(rendered)
-                } else {
-                    // Plain text while streaming: no markdown parse per token.
+                } else if message.blocks.isEmpty {
+                    // Plain text while streaming: no parsing per token.
                     Text("\(Text(message.text))\(Text(" ▍").foregroundStyle(Theme.live))")
+                        .modifier(ProseStyle())
+                } else {
+                    ForEach(Array(message.blocks.enumerated()), id: \.offset) { _, block in
+                        switch block {
+                        case .text(let text):
+                            Text(text).modifier(ProseStyle())
+                        case .code(let language, let code):
+                            CodeBlock(language: language, code: code)
+                        }
+                    }
+                    HStack(spacing: 2) {
+                        IconButton(systemImage: "doc.on.doc", label: "Copy reply", size: 26) {
+                            copyToPasteboard(message.text)
+                        }
+                    }
+                    .opacity(hovered ? 1 : 0)
+                    .padding(.top, -4)
                 }
             }
-            .font(.system(size: 15))
-            .foregroundStyle(Theme.body)
-            .lineSpacing(4)
-            .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .onHover { hovered = $0 }
 
         case .error:
             Label(message.text, systemImage: "exclamationmark.triangle")
@@ -126,22 +193,83 @@ private struct MessageRow: View {
     }
 }
 
+private struct ProseStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 15))
+            .foregroundStyle(Theme.body)
+            .lineSpacing(4)
+            .textSelection(.enabled)
+            .tint(Theme.text)
+    }
+}
+
+private struct CodeBlock: View {
+    let language: String
+    let code: String
+    @ViewState private var copied = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(language.isEmpty ? "code" : language)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.tertiary)
+                Spacer()
+                Button {
+                    copyToPasteboard(code)
+                    copied = true
+                } label: {
+                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.secondary)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+
+            ScrollView(.horizontal) {
+                Text(code)
+                    .font(.system(size: 12.5, design: .monospaced))
+                    .foregroundStyle(Theme.body)
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 12)
+            }
+            .scrollIndicators(.never)
+        }
+        .background(Color(hex: 0x161615), in: .rect(cornerRadius: Radius.control, style: .continuous))
+    }
+}
+
+@MainActor
+private func copyToPasteboard(_ text: String) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+}
+
 private struct Composer: View {
     @Environment(AppModel.self) private var model
     let chat: ChatSession
+    @Binding var pickerOpen: Bool
+    /// False when the composer sits mid-window and there is more room below.
+    var opensUpward = true
     @ViewState private var draft = ""
+    @ViewState private var composerHeight: CGFloat = 44
     @FocusState private var focused: Bool
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 6) {
             Menu {
-                Button("Open Browser") { if !model.panelOpen { model.togglePanel() } }
+                Button("Show Browser") { if !model.panelOpen { model.togglePanel() } }
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Theme.secondary)
                     .frame(width: 32, height: 32)
-                    .contentShape(.circle)
+                    .contentShape(.rect)
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -156,31 +284,40 @@ private struct Composer: View {
                 .focused($focused)
                 .onSubmit(send)
                 .padding(.vertical, 7)
-                .padding(.horizontal, 2)
 
-            ModelPicker(chat: chat)
-                .padding(.bottom, 2)
+            ModelPickerButton(chat: chat, isOpen: $pickerOpen)
 
             actionButton
         }
         .padding(6)
-        .background(Theme.raised, in: .rect(cornerRadius: 22, style: .continuous))
+        .background(Theme.raised, in: .rect(cornerRadius: Radius.composer, style: .continuous))
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
+        .overlay(alignment: opensUpward ? .bottomTrailing : .topTrailing) {
+            if pickerOpen {
+                ModelPanel(chat: chat) { pickerOpen = false }
+                    // 8 pt clear of the composer, right edges aligned.
+                    .offset(y: opensUpward ? -(composerHeight + 8) : composerHeight + 8)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.snappy(duration: 0.16), value: pickerOpen)
         .onAppear { focused = true }
+        .onChange(of: pickerOpen) { _, open in if !open { focused = true } }
     }
 
     private var placeholder: String {
         if chat.isRunning { return "Steer the run" }
-        return chat.messages.isEmpty ? "Message \(chat.model.map(ModelPicker.shortName) ?? "the agent")" : "Reply"
+        return chat.messages.isEmpty ? "Message \(chat.model.map(ModelPanel.shortName) ?? "the agent")" : "Reply"
     }
 
     @ViewBuilder private var actionButton: some View {
         if chat.isRunning && trimmedDraft.isEmpty {
             Button(action: chat.stop) {
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                     .fill(Theme.window)
                     .frame(width: 11, height: 11)
                     .frame(width: 32, height: 32)
-                    .background(Theme.text, in: .circle)
+                    .background(Theme.text, in: .rect(cornerRadius: Radius.control, style: .continuous))
             }
             .buttonStyle(.plain)
             .help("Stop (⌘.)")
@@ -192,7 +329,10 @@ private struct Composer: View {
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(trimmedDraft.isEmpty ? Theme.tertiary : Theme.window)
                     .frame(width: 32, height: 32)
-                    .background(trimmedDraft.isEmpty ? Theme.chip : Theme.text, in: .circle)
+                    .background(
+                        trimmedDraft.isEmpty ? Theme.control : Theme.text,
+                        in: .rect(cornerRadius: Radius.control, style: .continuous)
+                    )
             }
             .buttonStyle(.plain)
             .disabled(trimmedDraft.isEmpty)

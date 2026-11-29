@@ -30,6 +30,7 @@ public struct PiModel: Hashable, Identifiable, Sendable {
     public var modelID: String
     public var name: String
     public var reasoning: Bool
+    public var contextWindow: Int?
 
     /// The "provider/id" form the command line accepts.
     public var id: String { "\(provider)/\(modelID)" }
@@ -41,6 +42,7 @@ public struct PiModel: Hashable, Identifiable, Sendable {
         self.modelID = id
         self.name = object["name"] as? String ?? id
         self.reasoning = object["reasoning"] as? Bool ?? false
+        self.contextWindow = object["contextWindow"] as? Int
     }
 }
 

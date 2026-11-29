@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// The "two wells" palette: a near-black window, two slightly lighter
-/// rounded surfaces, and one warm yellow that only ever means "live".
+/// The "two wells" palette: a near-black window, slightly lighter rounded
+/// surfaces, and one warm yellow that only ever means "live".
 enum Theme {
     static let window = Color(hex: 0x141413)
     static let well = Color(hex: 0x1D1C1B)
-    static let raised = Color(hex: 0x282725)
-    static let bubble = Color(hex: 0x2C2B29)
-    static let chip = Color(hex: 0x33322F)
-    static let popover = Color(hex: 0x232220)
+    static let raised = Color(hex: 0x272624)
+    static let control = Color(hex: 0x32312E)
+    static let controlHover = Color(hex: 0x3B3A37)
+    static let bubble = Color(hex: 0x2B2A28)
+    static let panel = Color(hex: 0x232220)
 
     static let text = Color(hex: 0xECE9E3)
     static let body = Color(hex: 0xE4E0D9)
@@ -21,8 +22,22 @@ enum Theme {
 
     static let hover = Color.white.opacity(0.05)
     static let selected = Color.white.opacity(0.08)
+    static let hairline = Color.white.opacity(0.06)
+}
 
-    static let wellRadius: CGFloat = 14
+/// One radius scale for the whole app. Nested shapes are concentric: an
+/// inner radius is the outer radius minus the padding between them.
+enum Radius {
+    /// The chat and browser wells, and floating panels.
+    static let well: CGFloat = 14
+    /// The composer, which holds 32 pt controls with 6 pt of padding.
+    static let composer: CGFloat = 16
+    /// Buttons, fields and chips inside the composer or a panel.
+    static let control: CGFloat = 10
+    /// List rows: sidebar items, menu rows.
+    static let row: CGFloat = 8
+    /// Provider badges and other small marks.
+    static let mark: CGFloat = 5
 }
 
 extension Color {
@@ -35,22 +50,18 @@ extension Color {
     }
 }
 
-/// A round letter mark that identifies a model provider at a glance.
+/// A small lettered square that identifies a model provider at a glance.
 struct ProviderBadge: View {
     let provider: String
     var size: CGFloat = 16
 
     var body: some View {
         Text(String(Self.displayName(provider).prefix(1)))
-            .font(.system(size: size * 0.56, weight: .bold))
-            .foregroundStyle(foreground)
+            .font(.system(size: size * 0.58, weight: .bold, design: .rounded))
+            .foregroundStyle(provider.hasPrefix("vercel") ? Theme.window : .white)
             .frame(width: size, height: size)
-            .background(Self.color(provider), in: .circle)
+            .background(Self.color(provider), in: .rect(cornerRadius: size * 0.3, style: .continuous))
             .accessibilityHidden(true)
-    }
-
-    private var foreground: Color {
-        provider.hasPrefix("vercel") ? Color(hex: 0x141413) : .white
     }
 
     static func color(_ provider: String) -> Color {
@@ -79,7 +90,7 @@ struct ProviderBadge: View {
     }
 }
 
-/// A circular icon-only button used across the wells.
+/// A square icon button with the control radius.
 struct IconButton: View {
     let systemImage: String
     let label: String
@@ -93,8 +104,8 @@ struct IconButton: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(hovered ? Theme.text : Theme.secondary)
                 .frame(width: size, height: size)
-                .background(hovered ? Color.white.opacity(0.07) : .clear, in: .circle)
-                .contentShape(.circle)
+                .background(hovered ? Theme.selected : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }

@@ -75,8 +75,11 @@ final class AppModel {
         chats.lazy.map(\.availableModels).first { !$0.isEmpty } ?? []
     }
 
+    @ObservationIgnored private var keyMonitor: Any?
+
     init() {
         newChat()
+        installShortcuts()
         let environment = ProcessInfo.processInfo.environment
         // Hooks that let scripts open the app in a given state.
         if let prompt = environment["HARNESS_INITIAL_PROMPT"] {
@@ -117,6 +120,18 @@ final class AppModel {
         chats.removeAll { $0.id == chat.id }
         if route == .chat(chat.id) {
             if let next = chats.first { route = .chat(next.id) } else { newChat() }
+        }
+    }
+
+    /// Control-S must work even while a text field has focus, where the menu
+    /// key equivalent doesn't always reach the menu. A local monitor sees the
+    /// key first and consumes it, so the toggle runs exactly once.
+    private func installShortcuts() {
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            guard flags == .control, event.charactersIgnoringModifiers?.lowercased() == "s" else { return event }
+            MainActor.assumeIsolated { self?.toggleSidebar() }
+            return nil
         }
     }
 

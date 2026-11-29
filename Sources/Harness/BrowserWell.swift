@@ -99,7 +99,7 @@ struct BrowserWell: View {
                     }
                     .padding(.horizontal, 10)
                     .frame(height: 28)
-                    .background(addressFocused ? Theme.raised : .clear, in: .capsule)
+                    .background(addressFocused ? Theme.raised : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
                 if browser.hasPage {
                     IconButton(
                         systemImage: browser.isLoading ? "xmark" : "arrow.clockwise",
@@ -126,10 +126,10 @@ struct BrowserWell: View {
                     }
                 }
             }
-            .clipShape(.rect(cornerRadius: 10, style: .continuous))
+            .clipShape(.rect(cornerRadius: Radius.well - 8, style: .continuous))
             .padding([.horizontal, .bottom], 8)
         }
-        .background(Theme.well, in: .rect(cornerRadius: Theme.wellRadius, style: .continuous))
+        .background(Theme.well, in: .rect(cornerRadius: Radius.well, style: .continuous))
         .onAppear {
             editing = browser.address
             if !browser.hasPage { addressFocused = true }
