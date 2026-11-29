@@ -1,0 +1,206 @@
+import Foundation
+import Observation
+
+public struct ChatMessage: Identifiable, Sendable {
+    public enum Role: Sendable { case user, assistant, error }
+
+    public let id = UUID()
+    public var role: Role
+    public var text: String
+    public var isStreaming = false
+    /// Inline markdown, rendered once when the message is final.
+    public var rendered: AttributedString?
+}
+
+/// One chat: owns a Pi process and the transcript the UI shows.
+@MainActor
+@Observable
+public final class ChatSession: Identifiable {
+    public enum Status: Equatable, Sendable { case ready, failed(String) }
+
+    public nonisolated let id = UUID()
+    /// The configuration this chat was started with; it does not change afterwards.
+    public let agent: AgentConfig
+
+    public private(set) var messages: [ChatMessage] = []
+    public private(set) var title = "New chat"
+    public private(set) var isRunning = false
+    public private(set) var status: Status = .ready
+    public private(set) var model: PiModel?
+    public private(set) var availableModels: [PiModel] = []
+    public private(set) var thinkingLevel = ""
+    public private(set) var thinkingLevels: [String] = []
+    public private(set) var sessionFile: String?
+    /// Time from pressing send to the first visible token of the last reply.
+    public private(set) var timeToFirstToken: Duration?
+
+    @ObservationIgnored private var pi: PiProcess?
+    @ObservationIgnored private var sentAt: ContinuousClock.Instant?
+    @ObservationIgnored private var hasCustomTitle = false
+
+    /// Spawns Pi immediately, so startup is paid before the first prompt.
+    public init(options: PiProcess.Options = PiProcess.Options()) {
+        agent = options.agent
+        do {
+            let pi = try PiProcess(options: options)
+            self.pi = pi
+            pi.send(["type": "get_state"])
+            pi.send(["type": "get_available_models"])
+            pi.send(["type": "get_available_thinking_levels"])
+            Task { [weak self] in
+                for await batch in pi.events {
+                    guard let self else { break }
+                    self.handle(batch)
+                }
+            }
+        } catch {
+            status = .failed(error.localizedDescription)
+        }
+    }
+
+    public func send(_ text: String) {
+        let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !prompt.isEmpty, let pi else { return }
+
+        if messages.isEmpty, !hasCustomTitle { title = String(prompt.prefix(48)) }
+        messages.append(ChatMessage(role: .user, text: prompt))
+
+        var command: [String: Any] = ["type": "prompt", "message": prompt]
+        if isRunning {
+            // Mid-run messages redirect the agent instead of being rejected.
+            command["streamingBehavior"] = "steer"
+        } else {
+            isRunning = true
+            sentAt = .now
+            timeToFirstToken = nil
+            messages.append(ChatMessage(role: .assistant, text: "", isStreaming: true))
+        }
+        pi.send(command)
+    }
+
+    public func stop() {
+        pi?.send(["type": "abort"])
+    }
+
+    public func setModel(_ model: PiModel) {
+        pi?.send(["type": "set_model", "provider": model.provider, "modelId": model.modelID])
+    }
+
+    public func setThinkingLevel(_ level: String) {
+        thinkingLevel = level
+        pi?.send(["type": "set_thinking_level", "level": level])
+    }
+
+    public func rename(_ name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        title = name
+        hasCustomTitle = true
+        pi?.send(["type": "set_session_name", "name": name])
+    }
+
+    public func close() {
+        pi?.shutdown()
+        pi = nil
+    }
+
+    private func handle(_ batch: [PiEvent]) {
+        // Fold every text delta in the batch into one transcript mutation.
+        var pendingText = ""
+
+        func flush() {
+            guard !pendingText.isEmpty else { return }
+            if let sentAt, timeToFirstToken == nil { timeToFirstToken = .now - sentAt }
+            if let last = messages.indices.last, messages[last].isStreaming {
+                messages[last].text += pendingText
+            } else {
+                messages.append(ChatMessage(role: .assistant, text: pendingText, isStreaming: true))
+            }
+            pendingText = ""
+        }
+
+        for event in batch {
+            switch event {
+            case .textDelta(let delta):
+                pendingText += delta
+
+            case .assistantMessage(let text, _, let error):
+                flush()
+                if let last = messages.indices.last, messages[last].isStreaming {
+                    if text.isEmpty {
+                        messages.remove(at: last)
+                    } else {
+                        messages[last].text = text
+                        messages[last].isStreaming = false
+                        messages[last].rendered = Self.render(text)
+                    }
+                } else if !text.isEmpty {
+                    messages.append(ChatMessage(role: .assistant, text: text, rendered: Self.render(text)))
+                }
+                if let error { messages.append(ChatMessage(role: .error, text: error)) }
+
+            case .agentSettled:
+                flush()
+                finishRun()
+                // The session file exists once the first request has been made.
+                if sessionFile == nil { pi?.send(["type": "get_state"]) }
+
+            case .response(let command, let success, let error, let payload):
+                switch payload {
+                case .state(let state):
+                    model = state.model ?? model
+                    thinkingLevel = state.thinkingLevel ?? thinkingLevel
+                    sessionFile = state.sessionFile
+                case .models(let models):
+                    availableModels = models
+                case .model(let newModel):
+                    model = newModel
+                    // Each model supports its own set of thinking levels.
+                    pi?.send(["type": "get_available_thinking_levels"])
+                    pi?.send(["type": "get_state"])
+                case .thinkingLevels(let levels):
+                    thinkingLevels = levels
+                case .none:
+                    if !success {
+                        flush()
+                        messages.append(ChatMessage(role: .error, text: error ?? "\(command) failed"))
+                        if command == "prompt" { finishRun() }
+                    }
+                }
+
+            case .thinkingLevelChanged(let level):
+                thinkingLevel = level
+
+            case .exited(let code):
+                flush()
+                finishRun()
+                if pi != nil { status = .failed("The agent process exited (code \(code)).") }
+                pi = nil
+
+            case .agentStart, .thinkingDelta, .toolCall:
+                break
+            }
+        }
+        flush()
+    }
+
+    private func finishRun() {
+        isRunning = false
+        sentAt = nil
+        if let last = messages.indices.last, messages[last].isStreaming {
+            if messages[last].text.isEmpty {
+                messages.remove(at: last)
+            } else {
+                messages[last].isStreaming = false
+                messages[last].rendered = Self.render(messages[last].text)
+            }
+        }
+    }
+
+    private static func render(_ text: String) -> AttributedString? {
+        try? AttributedString(
+            markdown: text,
+            options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        )
+    }
+}
