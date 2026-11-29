@@ -210,7 +210,7 @@ private struct Sidebar: View {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundStyle(Theme.tertiary)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
             .accessibilityLabel("End search")
         }
         .padding(.horizontal, 10)
@@ -241,7 +241,7 @@ private struct SidebarItem: View {
         Button(action: action) {
             SidebarItemLabel(icon: icon, title: title, shortcut: shortcut, isSelected: isSelected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
     }
 }
 

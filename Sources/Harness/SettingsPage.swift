@@ -75,7 +75,7 @@ private struct SettingsNavRow: View {
             .background(isSelected ? Theme.selected : hovered ? Theme.hover : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .onHover { hovered = $0 }
     }
 }
@@ -132,10 +132,11 @@ private struct ModelsSettings: View {
                 defaultModelButton
             }
             SettingRow(title: "Thinking", subtitle: "Used when the model supports it") {
-                ThinkingSegments(
+                ThinkingSlider(
                     levels: ["off", "low", "medium", "high", "max"],
                     selected: model.preferences.agent.thinking.isEmpty ? "high" : model.preferences.agent.thinking
                 ) { model.preferences.agent.thinking = $0 }
+                .frame(width: 280)
             }
 
             SectionTitle(text: "Providers")
@@ -223,7 +224,7 @@ private struct ModelsSettings: View {
             .background(Theme.raised, in: .rect(cornerRadius: Radius.control, style: .continuous))
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .overlay(alignment: .topTrailing) {
             if pickerOpen {
                 ModelPanel(models: models, current: current, pickModel: { picked in
@@ -243,6 +244,7 @@ private struct ProviderRow: View {
     let modelCount: Int
     let connect: () -> Void
     let signOut: () -> Void
+    @ViewState private var hovered = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -286,11 +288,13 @@ private struct ProviderRow: View {
                         .frame(height: 30)
                         .background(Theme.text, in: .rect(cornerRadius: Radius.row, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
             }
         }
         .padding(.horizontal, 10)
         .frame(height: 56)
+        .hoverFill(hovered)
+        .onHover { hovered = $0 }
     }
 }
 
@@ -360,7 +364,7 @@ struct ThinkingSegments: View {
                         .background(isOn ? Theme.controlHover : .clear, in: .rect(cornerRadius: 6, style: .continuous))
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
@@ -392,7 +396,7 @@ private struct GeneralSettings: View {
                 subtitle: preferences.workingDirectory.isEmpty ? "Your home folder" : preferences.workingDirectory
             ) {
                 Button("Choose…", action: chooseFolder)
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                     .font(.system(size: 12.5, weight: .medium))
                     .padding(.horizontal, 12)
                     .frame(height: 30)

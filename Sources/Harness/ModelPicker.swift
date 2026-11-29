@@ -123,7 +123,7 @@ struct ModelPickerButton: View {
             .background(hovered || isOpen ? Theme.selected : .clear, in: .rect(cornerRadius: Radius.control, style: .continuous))
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .fixedSize()
         .onHover { hovered = $0 }
         .animation(.snappy(duration: 0.18), value: isOpen)
@@ -190,6 +190,7 @@ struct ModelPanel: View {
 
             HStack(alignment: .top, spacing: 0) {
                 rail
+                Theme.hairline.frame(width: 1).padding(.vertical, 4)
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 2) {
@@ -211,7 +212,7 @@ struct ModelPanel: View {
                 footer
             }
         }
-        .frame(width: 460)
+        .frame(width: 600)
         .background(Theme.panel, in: .rect(cornerRadius: Radius.well, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
@@ -234,7 +235,7 @@ struct ModelPanel: View {
 
     /// Search, footer and options take fixed room; the list gets the rest.
     private var listHeight: CGFloat {
-        let fixed: CGFloat = 46 + (thinkingLevels.count > 1 || options != nil ? 44 : 0) + (showOptions ? 106 : 0)
+        let fixed: CGFloat = 46 + (thinkingLevels.count > 1 || options != nil ? 56 : 0) + (showOptions ? 106 : 0)
         return min(340, max(180, maxHeight - fixed))
     }
 
@@ -262,33 +263,30 @@ struct ModelPanel: View {
     private var rail: some View {
         ScrollView { railItems }
             .scrollIndicators(.never)
-            .frame(width: 52)
+            .frame(width: 176)
     }
 
     private var railItems: some View {
-        VStack(spacing: 4) {
-            RailButton(isSelected: provider == nil, help: "All providers") {
-                Image(systemName: "square.grid.2x2")
-                    .font(.system(size: 14, weight: .medium))
+        VStack(spacing: 1) {
+            RailButton(title: "All models", isSelected: provider == nil) {
+                Image(systemName: "square.grid.2x2").font(.system(size: 13, weight: .medium))
             } action: { provider = nil }
 
-            Theme.hairline.frame(width: 20, height: 1).padding(.vertical, 2)
-
             ForEach(connectedProviders, id: \.self) { id in
-                RailButton(isSelected: provider == id, help: Provider.named(id).name) {
-                    ProviderLogo(provider: id, size: 18)
+                RailButton(title: Provider.named(id).name, isSelected: provider == id) {
+                    ProviderLogo(provider: id, size: 16)
                 } action: { provider = id }
             }
             if connect != nil {
+                Theme.hairline.frame(height: 1).padding(.horizontal, 10).padding(.vertical, 6)
                 ForEach(otherProviders, id: \.self) { id in
-                    RailButton(isSelected: provider == id, dimmed: true, help: "\(Provider.named(id).name), not connected") {
-                        ProviderLogo(provider: id, size: 18)
+                    RailButton(title: Provider.named(id).name, isSelected: provider == id, dimmed: true) {
+                        ProviderLogo(provider: id, size: 16)
                     } action: { provider = id }
                 }
             }
         }
-        .padding(.vertical, 2)
-        .frame(width: 52)
+        .padding(6)
     }
 
     @ViewBuilder private func content(_ rows: [ModelCatalog.Entry]) -> some View {
@@ -302,7 +300,6 @@ struct ModelPanel: View {
             connectPrompt(provider)
         } else {
             let catalog = catalog(for: provider)
-            header
             ForEach(catalog.latest) { entry in row(entry, detailed: true, showLogo: provider == nil) }
             if !catalog.older.isEmpty {
                 moreToggle(count: catalog.older.count)
@@ -370,7 +367,7 @@ struct ModelPanel: View {
                             .frame(height: 32)
                             .background(Theme.text, in: .rect(cornerRadius: Radius.row, style: .continuous))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                     .disabled(apiKey.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 if let connectError {
@@ -417,48 +414,49 @@ struct ModelPanel: View {
             HStack(spacing: 10) {
                 if showLogo {
                     ProviderLogo(provider: entry.model.provider, size: 15)
-                        .foregroundStyle(Theme.text)
+                        .foregroundStyle(isCurrent ? Theme.text : Theme.secondary)
                         .frame(width: 18)
                 }
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
-                        Text(entry.title)
-                            .font(.system(size: 13, weight: detailed ? .medium : .regular))
-                            .foregroundStyle(Theme.text)
-                            .lineLimit(1)
-                        if detailed && entry.model.input.contains("image") {
-                            Image(systemName: "eye")
-                                .font(.system(size: 10))
-                                .foregroundStyle(Theme.tertiary)
-                                .help("Reads images")
-                        }
-                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.title)
+                        .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
+                        .foregroundStyle(isCurrent || isHighlighted ? Color.white : Color(hex: 0xCFCBC4))
+                        .lineLimit(1)
                     if detailed, let summary = entry.summary {
                         Text(summary)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Theme.tertiary)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Color(hex: 0x86827A))
                             .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 8)
-                if let price = Self.price(entry.model) {
-                    Text(price)
-                        .font(.system(size: 11.5))
-                        .monospacedDigit()
-                        .foregroundStyle(Theme.tertiary)
+                // Facts appear on the row you're pointing at, so the list stays quiet.
+                if isHighlighted {
+                    HStack(spacing: 10) {
+                        if entry.model.input.contains("image") {
+                            Image(systemName: "eye").help("Reads images")
+                        }
+                        if let price = Self.price(entry.model) {
+                            Text(price).monospacedDigit().help("Per 1M tokens, in · out")
+                        }
+                    }
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.tertiary)
+                    .transition(.opacity.combined(with: .move(edge: .trailing)))
                 }
                 Image(systemName: "checkmark")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(Theme.text)
                     .opacity(isCurrent ? 1 : 0)
-                    .frame(width: 12)
+                    .frame(width: 14)
             }
-            .padding(.horizontal, 10)
-            .frame(height: detailed && entry.summary != nil ? 44 : 32)
-            .background(isHighlighted ? Theme.selected : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
+            .padding(.horizontal, 12)
+            .frame(height: detailed && entry.summary != nil ? 48 : 34)
+            .hoverFill(isHighlighted)
             .contentShape(.rect)
+            .animation(.easeOut(duration: 0.12), value: isHighlighted)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle(scale: 0.985))
         .onHover { if $0 { highlighted = entry.id } }
         .help(helpText(entry.model))
         .id(entry.id)
@@ -484,7 +482,7 @@ struct ModelPanel: View {
             .frame(height: 32)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .padding(.top, 2)
     }
 
@@ -498,8 +496,10 @@ struct ModelPanel: View {
                     Text("Thinking")
                         .font(.system(size: 12.5))
                         .foregroundStyle(Theme.secondary)
-                    Spacer(minLength: 0)
-                    thinkingControl
+                    ThinkingSlider(levels: thinkingLevels, selected: thinkingLevel) { level in
+                        pickThinking(level)
+                    }
+                    .padding(.leading, 6)
                 } else {
                     Spacer(minLength: 0)
                 }
@@ -514,13 +514,13 @@ struct ModelPanel: View {
                             .background(showOptions ? Theme.selected : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
                             .contentShape(.rect)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                     .help("Chat options")
                     .accessibilityLabel("Chat options")
                 }
             }
             .padding(.horizontal, 12)
-            .frame(height: 44)
+            .frame(height: 56)
 
             if showOptions, let options {
                 options
@@ -530,40 +530,6 @@ struct ModelPanel: View {
             }
         }
         .background(Color.white.opacity(0.025))
-    }
-
-    /// Segments while the levels fit; a menu when a model offers many.
-    @ViewBuilder private var thinkingControl: some View {
-        if thinkingLevels.count <= 5 {
-            ThinkingSegments(levels: thinkingLevels, selected: thinkingLevel) { level in
-                withAnimation(.snappy(duration: 0.15)) { pickThinking(level) }
-            }
-        } else {
-            Menu {
-                ForEach(thinkingLevels, id: \.self) { level in
-                    Button {
-                        pickThinking(level)
-                    } label: {
-                        if level == thinkingLevel { Label(Self.levelName(level), systemImage: "checkmark") }
-                        else { Text(Self.levelName(level)) }
-                    }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(Self.levelName(thinkingLevel))
-                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
-                }
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.text)
-                .padding(.horizontal, 10)
-                .frame(height: 26)
-                .background(Theme.raised, in: .rect(cornerRadius: Radius.row, style: .continuous))
-            }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-        }
     }
 
     static func levelName(_ level: String) -> String {
@@ -647,31 +613,40 @@ struct ModelPanel: View {
     }
 }
 
-/// A square button in the provider rail.
-private struct RailButton<Label: View>: View {
+/// A provider row in the rail: logo, name, and a dot for the one you're in.
+private struct RailButton<Icon: View>: View {
+    let title: String
     let isSelected: Bool
     var dimmed = false
-    let help: String
-    @ViewBuilder var label: () -> Label
+    @ViewBuilder var icon: () -> Icon
     let action: () -> Void
     @ViewState private var hovered = false
 
     var body: some View {
         Button(action: action) {
-            label()
-                .foregroundStyle(isSelected ? Theme.text : Theme.secondary)
-                .opacity(dimmed && !isSelected ? 0.45 : 1)
-                .frame(width: 36, height: 36)
-                .background(
-                    isSelected ? Theme.selected : hovered ? Theme.hover : .clear,
-                    in: .rect(cornerRadius: Radius.control, style: .continuous)
-                )
-                .contentShape(.rect)
+            HStack(spacing: 10) {
+                icon()
+                    .frame(width: 18)
+                Text(title)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if isSelected {
+                    Circle().fill(Theme.text).frame(width: 5, height: 5)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .foregroundStyle(isSelected || hovered ? Theme.text : dimmed ? Theme.tertiary : Color(hex: 0xBDB9B1))
+            .opacity(dimmed && !isSelected && !hovered ? 0.7 : 1)
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .hoverFill(hovered)
+            .contentShape(.rect)
+            .animation(.easeOut(duration: 0.15), value: isSelected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle(scale: 0.98))
         .onHover { hovered = $0 }
-        .help(help)
-        .accessibilityLabel(help)
+        .help(dimmed ? "\(title), not connected" : title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

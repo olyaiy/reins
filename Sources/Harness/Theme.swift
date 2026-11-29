@@ -107,9 +107,33 @@ struct IconButton: View {
                 .background(hovered ? Theme.selected : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .onHover { hovered = $0 }
         .help(label)
         .accessibilityLabel(label)
+    }
+}
+
+/// Press feedback for every custom button: a slight shrink and dim while
+/// held, springing back on release.
+struct PressableStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+extension View {
+    /// A rounded hover fill that fades in and out.
+    func hoverFill(_ hovered: Bool, selected: Bool = false, radius: CGFloat = Radius.row) -> some View {
+        background(
+            selected ? Theme.selected : hovered ? Theme.hover : .clear,
+            in: .rect(cornerRadius: radius, style: .continuous)
+        )
+        .animation(.easeOut(duration: 0.12), value: hovered)
     }
 }

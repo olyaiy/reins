@@ -37,8 +37,10 @@ struct ChatWell: View {
             LazyVStack(alignment: .leading, spacing: 24) {
                 ForEach(chat.messages) { message in
                     MessageRow(message: message)
+                        .transition(.opacity.combined(with: .offset(y: 8)))
                 }
             }
+            .animation(.easeOut(duration: 0.22), value: chat.messages.count)
             .padding(.horizontal, 28)
             .padding(.vertical, 18)
             .frame(maxWidth: columnWidth)
@@ -197,6 +199,7 @@ private struct CodeBlock: View {
     let language: String
     let code: String
     @ViewState private var copied = false
+    @ViewState private var copyHovered = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -211,9 +214,14 @@ private struct CodeBlock: View {
                 } label: {
                     Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
                         .font(.system(size: 11.5))
-                        .foregroundStyle(Theme.secondary)
+                        .foregroundStyle(copyHovered || copied ? Theme.text : Theme.secondary)
+                        .padding(.horizontal, 8)
+                        .frame(height: 24)
+                        .hoverFill(copyHovered)
+                        .contentTransition(.symbolEffect(.replace))
                 }
-                .buttonStyle(.plain)
+                .onHover { copyHovered = $0 }
+                .buttonStyle(PressableStyle())
             }
             .padding(.horizontal, 12)
             .frame(height: 32)
@@ -255,6 +263,7 @@ private struct Composer: View {
     }
     @ViewState private var draft = ""
     @ViewState private var composerHeight: CGFloat = 44
+    @ViewState private var sendHovered = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -291,6 +300,11 @@ private struct Composer: View {
                 }
                 .padding(6)
                 .background(Theme.raised, in: .rect(cornerRadius: Radius.composer, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radius.composer, style: .continuous)
+                        .strokeBorder(Color.white.opacity(focused ? 0.10 : 0.0))
+                )
+                .animation(.easeOut(duration: 0.15), value: focused)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
@@ -369,7 +383,7 @@ private struct Composer: View {
                     .frame(width: 32, height: 32)
                     .background(Theme.text, in: .rect(cornerRadius: Radius.control, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressableStyle())
             .help("Stop (⌘.)")
             .keyboardShortcut(".", modifiers: .command)
             .accessibilityLabel("Stop")
@@ -380,11 +394,15 @@ private struct Composer: View {
                     .foregroundStyle(trimmedDraft.isEmpty ? Theme.tertiary : Theme.window)
                     .frame(width: 32, height: 32)
                     .background(
-                        trimmedDraft.isEmpty ? Theme.control : Theme.text,
+                        trimmedDraft.isEmpty ? Theme.control : (sendHovered ? Color.white : Theme.text),
                         in: .rect(cornerRadius: Radius.control, style: .continuous)
                     )
+                    .scaleEffect(sendHovered && !trimmedDraft.isEmpty ? 1.06 : 1)
+                    .animation(.spring(response: 0.25, dampingFraction: 0.7), value: sendHovered)
+                    .animation(.easeOut(duration: 0.15), value: trimmedDraft.isEmpty)
             }
-            .buttonStyle(.plain)
+            .onHover { sendHovered = $0 }
+            .buttonStyle(PressableStyle())
             .disabled(trimmedDraft.isEmpty)
             .help(chat.isRunning ? "Steer" : "Send")
             .accessibilityLabel(chat.isRunning ? "Steer" : "Send")
