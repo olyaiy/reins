@@ -179,9 +179,21 @@ final class Preferences {
         var agent = AgentConfig()
         var executablePath = ""
         var workingDirectory = ""
+        /// Optional so settings saved before favourites existed still load.
+        var favouriteModels: [String]?
     }
 
     var agent: AgentConfig { didSet { save() } }
+    /// Model ids ("provider/id") starred in the picker, in the order starred.
+    var favouriteModels: [String] { didSet { save() } }
+
+    func toggleFavourite(_ id: String) {
+        if let index = favouriteModels.firstIndex(of: id) {
+            favouriteModels.remove(at: index)
+        } else {
+            favouriteModels.append(id)
+        }
+    }
     var executablePath: String { didSet { save() } }
     var workingDirectory: String { didSet { save() } }
 
@@ -193,10 +205,16 @@ final class Preferences {
         agent = stored.agent
         executablePath = stored.executablePath
         workingDirectory = stored.workingDirectory
+        favouriteModels = stored.favouriteModels ?? []
     }
 
     private func save() {
-        let stored = Stored(agent: agent, executablePath: executablePath, workingDirectory: workingDirectory)
+        let stored = Stored(
+            agent: agent,
+            executablePath: executablePath,
+            workingDirectory: workingDirectory,
+            favouriteModels: favouriteModels
+        )
         UserDefaults.standard.set(try? JSONEncoder().encode(stored), forKey: Self.key)
     }
 }

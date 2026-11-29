@@ -229,7 +229,9 @@ private struct ModelsSettings: View {
             if pickerOpen {
                 ModelPanel(models: models, current: current, pickModel: { picked in
                     model.preferences.agent.defaultModel = picked.id
-                }, close: { pickerOpen = false })
+                }, favourites: model.preferences.favouriteModels,
+                   toggleFavourite: { model.preferences.toggleFavourite($0.id) },
+                   close: { pickerOpen = false })
                 .offset(y: 40)
                 .zIndex(1)
             }

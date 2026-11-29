@@ -168,6 +168,9 @@ struct ModelPanel: View {
     var options: AnyView?
     /// Height available for the whole panel; the list shrinks to fit.
     var maxHeight: CGFloat = 480
+    /// Starred model ids, in the order they were starred.
+    var favourites: [String] = []
+    var toggleFavourite: ((PiModel) -> Void)?
     let close: () -> Void
 
     @ViewState private var query = ""
@@ -221,6 +224,7 @@ struct ModelPanel: View {
         .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
         .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
         .onAppear {
+            if !favourites.isEmpty { provider = Self.favouritesKey }
             highlighted = current?.id ?? visibleRows().first?.id
             searchFocused = true
         }
@@ -268,6 +272,11 @@ struct ModelPanel: View {
 
     private var railItems: some View {
         VStack(spacing: 1) {
+            if toggleFavourite != nil {
+                RailButton(title: "Favourites", isSelected: provider == Self.favouritesKey) {
+                    Image(systemName: "star").font(.system(size: 13, weight: .medium))
+                } action: { provider = Self.favouritesKey }
+            }
             RailButton(title: "All models", isSelected: provider == nil) {
                 Image(systemName: "square.grid.2x2").font(.system(size: 13, weight: .medium))
             } action: { provider = nil }
@@ -293,6 +302,12 @@ struct ModelPanel: View {
         if !query.isEmpty {
             if rows.isEmpty {
                 note("No models match “\(query)”")
+            } else {
+                ForEach(rows) { entry in row(entry, detailed: true, showLogo: true) }
+            }
+        } else if provider == Self.favouritesKey {
+            if rows.isEmpty {
+                note("Star a model to keep it here.")
             } else {
                 ForEach(rows) { entry in row(entry, detailed: true, showLogo: true) }
             }
@@ -408,59 +423,72 @@ struct ModelPanel: View {
     private func row(_ entry: ModelCatalog.Entry, detailed: Bool, showLogo: Bool) -> some View {
         let isCurrent = entry.model == current
         let isHighlighted = entry.id == highlighted
-        return Button {
-            pick(entry.model)
-        } label: {
-            HStack(spacing: 10) {
-                if showLogo {
-                    ProviderLogo(provider: entry.model.provider, size: 15)
-                        .foregroundStyle(isCurrent ? Theme.text : Theme.secondary)
-                        .frame(width: 18)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.title)
-                        .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
-                        .foregroundStyle(isCurrent || isHighlighted ? Color.white : Color(hex: 0xCFCBC4))
-                        .lineLimit(1)
-                    if detailed, let summary = entry.summary {
-                        Text(summary)
-                            .font(.system(size: 12))
-                            .foregroundStyle(Color(hex: 0x86827A))
-                            .lineLimit(1)
+        let isFavourite = favourites.contains(entry.id)
+        let facts = Self.facts(entry.model)
+        // The star sits beside the row's button, not inside it, so starring
+        // never picks the model.
+        return HStack(spacing: 4) {
+            Button {
+                pick(entry.model)
+            } label: {
+                HStack(spacing: 10) {
+                    if showLogo {
+                        ProviderLogo(provider: entry.model.provider, size: 15)
+                            .foregroundStyle(isCurrent ? Theme.text : Theme.secondary)
+                            .frame(width: 18)
                     }
-                }
-                Spacer(minLength: 8)
-                // Facts appear on the row you're pointing at, so the list stays quiet.
-                if isHighlighted {
-                    HStack(spacing: 10) {
-                        if entry.model.input.contains("image") {
-                            Image(systemName: "eye").help("Reads images")
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(entry.title)
+                                .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
+                                .foregroundStyle(isCurrent || isHighlighted ? Color.white : Color(hex: 0xCFCBC4))
+                                .lineLimit(1)
+                            if entry.model.input.contains("image") {
+                                Image(systemName: "eye")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(Theme.tertiary)
+                                    .help("Reads images")
+                            }
                         }
-                        if let price = Self.price(entry.model) {
-                            Text(price).monospacedDigit().help("Per 1M tokens, in · out")
+                        if !facts.isEmpty {
+                            Text(facts)
+                                .font(.system(size: 12))
+                                .monospacedDigit()
+                                .foregroundStyle(Color(hex: 0x86827A))
+                                .lineLimit(1)
+                                .help("Context window · price per 1M tokens, input/output")
                         }
                     }
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.tertiary)
-                    .transition(.opacity.combined(with: .move(edge: .trailing)))
+                    Spacer(minLength: 8)
                 }
-                Image(systemName: "checkmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(Theme.text)
-                    .opacity(isCurrent ? 1 : 0)
-                    .frame(width: 14)
+                .padding(.leading, 12)
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
             }
-            .padding(.horizontal, 12)
-            .frame(height: detailed && entry.summary != nil ? 48 : 34)
-            .hoverFill(isHighlighted)
-            .contentShape(.rect)
-            .animation(.easeOut(duration: 0.12), value: isHighlighted)
+            .buttonStyle(PressableStyle(scale: 0.985))
+            .accessibilityLabel(entry.model.name)
+            .accessibilityAddTraits(isCurrent ? .isSelected : [])
+
+            if toggleFavourite != nil {
+                FavouriteStar(isOn: isFavourite, visible: isHighlighted || isFavourite) {
+                    toggleFavourite?(entry.model)
+                }
+            }
+            Image(systemName: "checkmark")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Theme.text)
+                .opacity(isCurrent ? 1 : 0)
+                .frame(width: 14)
+                .padding(.trailing, 12)
+                .accessibilityHidden(true)
         }
-        .buttonStyle(PressableStyle(scale: 0.985))
+        .frame(height: facts.isEmpty ? 36 : 48)
+        .hoverFill(isHighlighted)
+        .contentShape(.rect)
+        .animation(.easeOut(duration: 0.12), value: isHighlighted)
         .onHover { if $0 { highlighted = entry.id } }
-        .help(helpText(entry.model))
+        .help(entry.model.modelID)
         .id(entry.id)
-        .accessibilityAddTraits(isCurrent ? .isSelected : [])
     }
 
     private func moreToggle(count: Int) -> some View {
@@ -567,6 +595,11 @@ struct ModelPanel: View {
                     || ProviderBadge.displayName($0.model.provider).localizedCaseInsensitiveContains(q)
             }
         }
+        if provider == Self.favouritesKey {
+            let all = catalog(for: nil)
+            let entries = all.latest + all.older
+            return favourites.compactMap { id in entries.first { $0.id == id } }
+        }
         if let provider, !connectedProviders.contains(provider) { return [] }
         let scoped = catalog(for: provider)
         return scoped.latest + (showOlder ? scoped.older : [])
@@ -606,6 +639,26 @@ struct ModelPanel: View {
                 : "$\(value.formatted(.number.precision(.fractionLength(2))))"
         }
         return "\(format(input)) · \(format(output))"
+    }
+
+    static let favouritesKey = "★favourites"
+
+    /// "1M context · $2/$10": what you need to choose between models.
+    static func facts(_ model: PiModel) -> String {
+        var parts: [String] = []
+        if let window = model.contextWindow {
+            parts.append(window >= 1_000_000 ? "\(window / 1_000_000)M context" : "\(window / 1000)K context")
+        }
+        if let input = model.costInput, let output = model.costOutput {
+            parts.append("\(money(input))/\(money(output))")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private static func money(_ value: Double) -> String {
+        value >= 1 || value == 0
+            ? "$\(value.formatted(.number.precision(.fractionLength(0...2))))"
+            : "$\(value.formatted(.number.precision(.fractionLength(2))))"
     }
 
     static func shortName(_ model: PiModel) -> String {
@@ -648,5 +701,30 @@ private struct RailButton<Icon: View>: View {
         .onHover { hovered = $0 }
         .help(dimmed ? "\(title), not connected" : title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Star a model. Shown on the row you're pointing at, and always once starred.
+private struct FavouriteStar: View {
+    let isOn: Bool
+    let visible: Bool
+    let toggle: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        Button(action: toggle) {
+            Image(systemName: isOn ? "star.fill" : "star")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(isOn ? Theme.live : hovered ? Theme.text : Theme.tertiary)
+                .frame(width: 26, height: 26)
+                .hoverFill(hovered)
+                .contentShape(.rect)
+                .symbolEffect(.bounce, value: isOn)
+        }
+        .buttonStyle(PressableStyle(scale: 0.85))
+        .opacity(visible ? 1 : 0)
+        .onHover { hovered = $0 }
+        .help(isOn ? "Remove from favourites" : "Add to favourites")
+        .accessibilityLabel(isOn ? "Remove from favourites" : "Add to favourites")
     }
 }

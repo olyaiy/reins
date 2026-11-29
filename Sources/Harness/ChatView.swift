@@ -332,6 +332,8 @@ private struct Composer: View {
                     },
                     options: AnyView(ChatOptions(chat: chat)),
                     maxHeight: roomForPanel,
+                    favourites: model.preferences.favouriteModels,
+                    toggleFavourite: { model.preferences.toggleFavourite($0.id) },
                     close: { pickerOpen = false }
                 )
                     // 8 pt clear of the composer, right edges aligned.
