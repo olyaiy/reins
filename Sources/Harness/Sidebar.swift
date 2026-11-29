@@ -37,11 +37,12 @@ struct ContentView: View {
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .padding(8)
-            .padding(.leading, model.sidebarVisible ? -8 : 0)
+            .padding(Chrome.inset)
+            .padding(.leading, model.sidebarVisible ? -Chrome.inset : 0)
         }
         .foregroundStyle(Theme.text)
         .background(Theme.window)
+        .background(WindowChrome())
         .ignoresSafeArea()
     }
 
@@ -80,12 +81,12 @@ private struct Sidebar: View {
             // The system traffic lights sit to the left of this row.
             HStack {
                 Spacer()
-                IconButton(systemImage: "sidebar.left", label: "Hide sidebar (⌃S)", size: 28) {
+                IconButton(systemImage: "sidebar.left", label: "Hide sidebar (⌘S)", size: 28) {
                     model.toggleSidebar()
                 }
             }
-            .frame(height: 28)
-            .padding(.top, 3)
+            .frame(height: Chrome.headerHeight)
+            .padding(.top, Chrome.inset)
 
             VStack(spacing: 1) {
                 SidebarItem(icon: "plus", title: "New chat", shortcut: "⌘N") { model.newChat() }
@@ -93,9 +94,6 @@ private struct Sidebar: View {
                     searchField
                 } else {
                     SidebarItem(icon: "magnifyingglass", title: "Search", shortcut: "⌘K") { model.startSearch() }
-                }
-                SidebarItem(icon: "globe", title: "Browser", shortcut: "⌘\\", isSelected: model.panelOpen) {
-                    model.togglePanel()
                 }
             }
             .padding(.top, 14)

@@ -110,7 +110,7 @@ struct BrowserWell: View {
             }
             .padding(.leading, browser.canGoBack ? 8 : 12)
             .padding(.trailing, 8)
-            .frame(height: 50)
+            .frame(height: Chrome.headerHeight)
 
             ZStack {
                 WebView(webView: browser.webView)

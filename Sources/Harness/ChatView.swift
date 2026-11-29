@@ -110,7 +110,7 @@ struct WellHeader<Detail: View, Trailing: View>: View {
     var body: some View {
         HStack(spacing: 10) {
             if !model.sidebarVisible {
-                IconButton(systemImage: "sidebar.left", label: "Show sidebar (⌃S)") { model.toggleSidebar() }
+                IconButton(systemImage: "sidebar.left", label: "Show sidebar (⌘S)") { model.toggleSidebar() }
             }
             Text(title)
                 .font(.system(size: 14, weight: .semibold))
@@ -119,9 +119,9 @@ struct WellHeader<Detail: View, Trailing: View>: View {
             Spacer(minLength: 0)
             trailing()
         }
-        .padding(.leading, model.sidebarVisible ? 22 : 76)
+        .padding(.leading, model.sidebarVisible ? 22 : Chrome.lightsClearance)
         .padding(.trailing, 10)
-        .frame(height: 50)
+        .frame(height: Chrome.headerHeight)
     }
 }
 
@@ -296,8 +296,8 @@ private struct Composer: View {
             if pickerOpen {
                 ModelPanel(chat: chat) { pickerOpen = false }
                     // 8 pt clear of the composer, right edges aligned.
-                    .offset(y: opensUpward ? -(composerHeight + 8) : composerHeight + 8)
-                    .transition(.opacity)
+                    .offset(x: -38, y: opensUpward ? -(composerHeight + 6) : composerHeight + 6)
+                    .transition(.scale(scale: 0.97, anchor: opensUpward ? .bottomTrailing : .topTrailing).combined(with: .opacity))
             }
         }
         .animation(.snappy(duration: 0.16), value: pickerOpen)

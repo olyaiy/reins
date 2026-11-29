@@ -123,13 +123,16 @@ final class AppModel {
         }
     }
 
-    /// Control-S must work even while a text field has focus, where the menu
+    /// The sidebar shortcut must work even while a text field has focus, where the menu
     /// key equivalent doesn't always reach the menu. A local monitor sees the
     /// key first and consumes it, so the toggle runs exactly once.
     private func installShortcuts() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            guard flags == .control, event.charactersIgnoringModifiers?.lowercased() == "s" else { return event }
+            // Both Command-S and Control-S toggle the sidebar; there are no documents to save.
+            guard flags == .control || flags == .command,
+                  event.charactersIgnoringModifiers?.lowercased() == "s"
+            else { return event }
             MainActor.assumeIsolated { self?.toggleSidebar() }
             return nil
         }

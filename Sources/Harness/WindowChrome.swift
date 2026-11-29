@@ -1,0 +1,70 @@
+import AppKit
+import SwiftUI
+
+/// Layout constants for the top of the window. The traffic lights, the
+/// sidebar's top row and every well header share one centre line.
+enum Chrome {
+    /// Gap between the window edge and the wells.
+    static let inset: CGFloat = 8
+    /// Height of the sidebar's top row and of each well header.
+    static let headerHeight: CGFloat = 44
+    /// Where the traffic lights sit, measured from the top of the window.
+    static var lightsCenterY: CGFloat { inset + headerHeight / 2 }
+    /// Left edge of the first traffic light.
+    static let lightsLeading: CGFloat = 18
+    /// Space a header leaves for the traffic lights when the sidebar is hidden.
+    static let lightsClearance: CGFloat = 74
+}
+
+/// Moves the window's traffic lights onto the shared centre line. AppKit
+/// lays the title bar out again on resize and full screen, so this
+/// re-applies the position after each of those.
+struct WindowChrome: NSViewRepresentable {
+    func makeNSView(context: Context) -> ChromeView { ChromeView() }
+    func updateNSView(_ nsView: ChromeView, context: Context) { nsView.apply() }
+}
+
+final class ChromeView: NSView {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self)
+        guard let window else { return }
+        for name in [
+            NSWindow.didResizeNotification,
+            NSWindow.didEndLiveResizeNotification,
+            NSWindow.didExitFullScreenNotification,
+            NSWindow.didBecomeKeyNotification,
+        ] {
+            NotificationCenter.default.addObserver(self, selector: #selector(windowChanged), name: name, object: window)
+        }
+        apply()
+        // The first layout pass can run after this; settle once more.
+        DispatchQueue.main.async { [weak self] in self?.apply() }
+    }
+
+    @objc private func windowChanged(_ note: Notification) { apply() }
+
+    func apply() {
+        guard let window, !window.styleMask.contains(.fullScreen),
+              let close = window.standardWindowButton(.closeButton),
+              let titlebar = close.superview,
+              let container = titlebar.superview
+        else { return }
+
+        let height = Chrome.lightsCenterY * 2
+        var frame = container.frame
+        frame.size.height = height
+        frame.origin.y = window.frame.height - height
+        container.frame = frame
+        titlebar.frame = container.bounds
+
+        let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+        for (index, type) in buttons.enumerated() {
+            guard let button = window.standardWindowButton(type) else { continue }
+            button.setFrameOrigin(NSPoint(
+                x: Chrome.lightsLeading + CGFloat(index) * 20,
+                y: (height - button.frame.height) / 2
+            ))
+        }
+    }
+}
