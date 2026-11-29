@@ -158,15 +158,15 @@ final class AppModel {
     }
 
     func toggleSidebar() {
-        withAnimation(.snappy(duration: 0.25)) { sidebarVisible.toggle() }
+        withAnimation(.easeOut(duration: 0.12)) { sidebarVisible.toggle() }
     }
 
     func togglePanel() {
-        withAnimation(.snappy(duration: 0.25)) { panelOpen.toggle() }
+        withAnimation(.easeOut(duration: 0.14)) { panelOpen.toggle() }
     }
 
     func startSearch() {
-        withAnimation(.snappy(duration: 0.25)) { sidebarVisible = true }
+        withAnimation(.easeOut(duration: 0.12)) { sidebarVisible = true }
         isSearching = true
     }
 }

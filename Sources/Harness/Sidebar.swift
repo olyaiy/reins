@@ -37,7 +37,7 @@ struct ContentView: View {
             if model.sidebarVisible {
                 Sidebar()
                     .frame(width: sidebarWidth(in: width))
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+                    .transition(.move(edge: .leading))
                 // The gap between the sidebar and the well is its resize handle.
                 sidebarHandle
             }
