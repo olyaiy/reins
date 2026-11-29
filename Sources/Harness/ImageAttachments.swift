@@ -180,7 +180,7 @@ private struct AttachmentThumb: View {
         .clipShape(.rect(cornerRadius: Radius.row, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.08))
+                .strokeBorder(Theme.ink.opacity(0.08))
         )
         .overlay(alignment: .topTrailing) {
             Button(action: remove) {

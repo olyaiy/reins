@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Thinking · its own chip</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+
+.panel{position:absolute;background:#232220;border-radius:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08),0 2px 6px rgba(0,0,0,0.35),0 20px 40px rgba(0,0,0,0.4);overflow:hidden;color:#ECE9E3}
+.srch{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:8px;background:#2A2927;font-size:13px;color:#807C75}
+.why{position:absolute;left:30px;top:90px;width:170px;font-size:12px;line-height:1.55;color:#8C8880}
+.lvl{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;font-size:13px;color:#CFCBC4}
+.lvl.on{color:#FFFFFF;font-weight:600}
+.lvl.hov{background:rgba(255,255,255,0.06)}
+.sub{font-size:11.5px;color:#86827A}
+
+</style>
+</helmet>
+<div style="width:1180px;height:820px;background:#141413;font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;color:#ECE9E3;position:relative;overflow:hidden">
+  <div style="position:absolute;inset:8px;background:#1D1C1B;border-radius:14px"></div>
+  <div style="position:absolute;left:210px;right:210px;bottom:22px;display:flex;align-items:center;gap:6px;padding:6px;border-radius:16px;background:#272624">
+    <span style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:#A19D95"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span>
+    <span style="flex:1;font-size:15px;color:#807C75">Reply</span>
+    <span style="display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:10px;font-size:13px;font-weight:500;color:#A19D95"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z"></path></svg>Sonnet 5.5</span>
+<span style="display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:10px;background:rgba(255,255,255,0.08);font-size:13px;font-weight:500"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0012 3z"></path></svg>High<span style="color:#807C75"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></span></span>
+    <span style="width:32px;height:32px;border-radius:10px;background:#32312E;display:inline-flex;align-items:center;justify-content:center;color:#807C75"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></span>
+  </div>
+  <div class="panel" style="right:258px;bottom:74px;width:250px;padding:6px"><div style="display:flex;align-items:center;gap:10px;height:46px;padding:0 10px;border-radius:8px;"><div style="flex:1"><div style="font-size:13px;color:#CFCBC4;font-weight:400">Low</div><div class="sub">Quick answers</div></div></div><div style="display:flex;align-items:center;gap:10px;height:46px;padding:0 10px;border-radius:8px;"><div style="flex:1"><div style="font-size:13px;color:#CFCBC4;font-weight:400">Medium</div><div class="sub">A moment to plan</div></div></div><div style="display:flex;align-items:center;gap:10px;height:46px;padding:0 10px;border-radius:8px;background:rgba(255,255,255,0.06);"><div style="flex:1"><div style="font-size:13px;color:#FFFFFF;font-weight:600">High</div><div class="sub">Works it through</div></div><span style="color:#ECE9E3;display:inline-flex;margin-left:auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></div><div style="display:flex;align-items:center;gap:10px;height:46px;padding:0 10px;border-radius:8px;"><div style="flex:1"><div style="font-size:13px;color:#CFCBC4;font-weight:400">X-High</div><div class="sub">Takes its time</div></div></div><div style="display:flex;align-items:center;gap:10px;height:46px;padding:0 10px;border-radius:8px;"><div style="flex:1"><div style="font-size:13px;color:#CFCBC4;font-weight:400">Max</div><div class="sub">Slowest, uses the most tokens</div></div></div></div>
+  <div class="why">Thinking gets its own chip next to the model. It opens a short list with one line on what each level does. The model picker loses its footer entirely.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

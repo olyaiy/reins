@@ -248,7 +248,7 @@ private struct CodeBlock: View {
             }
             .scrollIndicators(.never)
         }
-        .background(Color(hex: 0x161615), in: .rect(cornerRadius: Radius.control, style: .continuous))
+        .background(Theme.code, in: .rect(cornerRadius: Radius.control, style: .continuous))
     }
 }
 
@@ -305,7 +305,7 @@ private struct Composer: View {
                 .background(Theme.raised, in: .rect(cornerRadius: Radius.control + 10, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: Radius.control + 10, style: .continuous)
-                        .strokeBorder(Color.white.opacity(focused ? 0.10 : 0.05))
+                        .strokeBorder(Theme.ink.opacity(focused ? 0.10 : 0.05))
                 )
             } else {
                 VStack(alignment: .leading, spacing: 6) {
@@ -328,7 +328,7 @@ private struct Composer: View {
                 .background(Theme.raised, in: .rect(cornerRadius: Radius.composer, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: Radius.composer, style: .continuous)
-                        .strokeBorder(Color.white.opacity(focused ? 0.10 : 0.0))
+                        .strokeBorder(Theme.ink.opacity(focused ? 0.10 : 0.0))
                 )
                 .animation(.easeOut(duration: 0.15), value: focused)
             }
@@ -461,7 +461,7 @@ private struct Composer: View {
                     .foregroundStyle(canSend ? Theme.window : Theme.tertiary)
                     .frame(width: 32, height: 32)
                     .background(
-                        canSend ? (sendHovered ? Color.white : Theme.text) : Theme.control,
+                        canSend ? (sendHovered ? Theme.ink : Theme.text) : Theme.control,
                         in: .rect(cornerRadius: Radius.control, style: .continuous)
                     )
                     .scaleEffect(sendHovered && canSend ? 1.06 : 1)

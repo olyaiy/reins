@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent config — the request, literally</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2342D6;text-decoration:underline;text-underline-offset:3px}a:hover{color:#152B9E}
+.nav{display:block;width:100%;padding:5px 0;border:0;background:none;color:#121212;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav:hover{color:#2342D6}
+.cap{font-size:10.5px;font-weight:600;letter-spacing:0.09em;text-transform:uppercase;color:#6A6862}
+.blk{display:grid;grid-template-columns:150px minmax(0,640px) 120px;column-gap:28px;padding:16px 0;border-top:1px solid #ECEAE5;align-items:start}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:13.5px;line-height:1.7}
+.off{color:#A8A59E}
+.side{font-size:12px;color:#6A6862;font-variant-numeric:tabular-nums;text-align:right;padding-top:2px}
+.sw{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:0;font:inherit;font-size:12.5px;color:#5F5D58;cursor:pointer;margin-top:8px}
+.sw .tr{position:relative;width:28px;height:16px;border-radius:999px;background:#D9D6CF}
+.sw .tr span{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#FFFFFF}
+.chk{display:inline-flex;align-items:center;gap:7px;margin-right:22px;font-family:'IBM Plex Mono',monospace;font-size:13.5px;color:#121212}
+.chk .b{width:13px;height:13px;border:1.5px solid #8C8A84;border-radius:3px;background:#FFFFFF}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #FCFCFA; font-family: 'Hanken Grotesk', sans-serif; color: #121212; overflow: hidden">
+
+  <aside style="width: 228px; flex: none; border-right: 1px solid #E6E4DF; display: flex; flex-direction: column; padding: 14px 20px 18px 22px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 24px">
+      <div style="display: flex; gap: 8px" aria-hidden="true">
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+      </div>
+      <button aria-label="Hide sidebar (Control-S)" style="border: 0; background: none; padding: 4px; color: #5F5D58; cursor: pointer; display: inline-flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+    <div style="margin-top: 30px; display: flex; flex-direction: column">
+      <button class="nav" style="font-weight: 600">New chat</button>
+      <button class="nav">Search</button>
+    </div>
+    <div style="margin-top: 30px; display: flex; flex-direction: column; flex: 1">
+      <span class="cap" style="margin-bottom: 6px">Today</span>
+      <button class="nav">Rust core vs pure Swift</button>
+      <button class="nav">RPC framing: split on LF only</button>
+      <span class="cap" style="margin: 18px 0 6px">Yesterday</span>
+      <button class="nav">Pomodoro timer</button>
+      <button class="nav">Regex for ISO 8601 dates</button>
+    </div>
+    <div style="display: flex; flex-direction: column; padding-top: 12px; border-top: 1px solid #E6E4DF">
+      <button class="nav" style="font-weight: 600" aria-current="page">Agent config</button>
+      <button class="nav">Settings</button>
+    </div>
+  </aside>
+
+  <main style="flex: 1; min-width: 0; padding: 64px 0 0 96px; overflow: hidden">
+    <h1 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.2px">Agent config</h1>
+    <p style="margin: 8px 0 30px; font-size: 14px; color: #5F5D58; max-width: 640px">The exact request a new chat sends, in order. Grey lines are switched off and are not sent. Changes apply to the next chat you open.</p>
+
+    <div class="blk">
+      <span class="cap" style="padding-top: 4px">System prompt</span>
+      <div>
+        <label for="sp" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">System prompt</label>
+        <textarea id="sp" rows="1" class="mono" style="width: 100%; border: 0; border-bottom: 1px solid #121212; padding: 0 0 4px; background: transparent; resize: none; outline: none; color: #121212">You are a useful assistant.</textarea>
+      </div>
+      <span class="side">7 tokens</span>
+    </div>
+
+    <div class="blk">
+      <span class="cap" style="padding-top: 4px">Added by Pi</span>
+      <div class="mono" style="color: #3A3935">&lt;cwd&gt;~&lt;/cwd&gt;<div style="font-family: 'Hanken Grotesk', sans-serif; font-size: 12.5px; color: #6A6862; margin-top: 2px">Pi always includes the working folder. <a href="#">Change folder</a></div></div>
+      <span class="side">about 12 tokens</span>
+    </div>
+
+    <div class="blk">
+      <div><span class="cap">Context files</span><br><button class="sw" role="switch" aria-checked="false" aria-label="Load context files"><span class="tr"><span></span></span>Off</button></div>
+      <div class="mono off">AGENTS.md, CLAUDE.md from the working folder</div>
+      <span class="side off">not sent</span>
+    </div>
+
+    <div class="blk">
+      <div><span class="cap">Skills</span><br><button class="sw" role="switch" aria-checked="false" aria-label="Load skills"><span class="tr"><span></span></span>Off</button></div>
+      <div class="mono off">agent-desktop<br>aside-web</div>
+      <span class="side off">not sent</span>
+    </div>
+
+    <div class="blk">
+      <span class="cap" style="padding-top: 4px">Tools</span>
+      <div>
+        <div style="display: flex; flex-wrap: wrap; row-gap: 6px">
+          <label class="chk"><span class="b" aria-hidden="true"></span>read</label>
+          <label class="chk"><span class="b" aria-hidden="true"></span>bash</label>
+          <label class="chk"><span class="b" aria-hidden="true"></span>edit</label>
+          <label class="chk"><span class="b" aria-hidden="true"></span>write</label>
+        </div>
+        <div class="mono" style="margin-top: 8px; color: #3A3935">tools: []</div>
+      </div>
+      <span class="side">0 declared</span>
+    </div>
+
+    <div class="blk">
+      <div><span class="cap">Extensions</span><br><button class="sw" role="switch" aria-checked="false" aria-label="Load extensions"><span class="tr"><span></span></span>Off</button></div>
+      <div class="mono off">aside-computer-gate.ts<br>compact-mcp-tools.ts</div>
+      <span class="side off">not loaded</span>
+    </div>
+
+    <div class="blk" style="border-bottom: 1px solid #ECEAE5">
+      <div><span class="cap">MCP servers</span><br><button class="sw" role="switch" aria-checked="false" aria-label="Connect MCP servers"><span class="tr"><span></span></span>Off</button></div>
+      <div class="mono off">aside<br>aside-computer<div style="font-family: 'Hanken Grotesk', sans-serif; font-size: 12.5px; margin-top: 2px">Needs extensions on</div></div>
+      <span class="side off">not connected</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 150px minmax(0, 640px); column-gap: 28px; padding-top: 22px">
+      <span class="cap" style="padding-top: 2px">Then</span>
+      <div style="font-size: 14px; color: #3A3935">Your first message. Everything above comes to about <strong style="font-weight: 600; color: #121212">19 tokens</strong>. <a href="#">Copy launch command</a></div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

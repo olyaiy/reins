@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent config — Harness inspector</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Instrument+Serif&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3358D4}a:hover{color:#203C9C}
+.row{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:#1D1C1A;font:inherit;font-size:14px;text-align:left;cursor:pointer;box-sizing:border-box}
+.row:hover{background:#E6E3DB}
+.row .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layer{background:#FFFFFF;border:1px solid #E6E3DB;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.lh{display:flex;align-items:center;gap:10px}
+.lh .name{font-size:14px;font-weight:600;flex:1}
+.meta{font-size:12px;color:#6B6862;font-variant-numeric:tabular-nums}
+.sw{position:relative;width:36px;height:22px;border:0;border-radius:999px;background:#DCD8CF;cursor:pointer;flex:none;padding:0}
+.sw span{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,0.2)}
+.sw.on{background:#1D1C1A}
+.sw.on span{left:17px}
+.tool{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #EDEAE3;border-radius:10px}
+.tag{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:6px;background:#F2F0EA;color:#55524C;font-size:12px}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1D1C1A; overflow: hidden">
+
+  <aside style="width: 264px; flex: none; background: #EFEDE7; border-right: 1px solid #E3E0D8; display: flex; flex-direction: column; padding: 12px 10px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 2px 0 8px">
+      <div style="display: flex; gap: 8px" aria-hidden="true">
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+      </div>
+      <button class="row" style="width: 32px; padding: 0; justify-content: center; color: #6B6862" aria-label="Hide sidebar (Control-S)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px; margin-top: 14px">
+      <button class="row"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="t">New chat</span></button>
+      <button class="row"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="t">Search</span></button>
+    </div>
+    <div style="margin-top: 22px; padding: 0 10px 6px; font-size: 12px; font-weight: 500; color: #6B6862">Recents</div>
+    <div style="display: flex; flex-direction: column; gap: 1px; flex: 1">
+      <button class="row"><span class="t">Rust core vs pure Swift</span></button>
+      <button class="row"><span class="t">RPC framing: split on LF only</span></button>
+      <button class="row"><span class="t">Pomodoro timer artifact</span></button>
+      <button class="row"><span class="t">Weekend in Tofino — packing list</span></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px; border-top: 1px solid #E3E0D8; padding-top: 8px">
+      <button class="row" style="background: #E2DFD6; font-weight: 500" aria-current="page"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span class="t">Agent config</span></button>
+      <button class="row"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg><span class="t">Settings</span></button>
+    </div>
+  </aside>
+
+  <main style="flex: 1; min-width: 0; display: flex; overflow: hidden">
+    <div style="flex: 1; min-width: 0; padding: 44px 40px 0 56px; display: flex; flex-direction: column; gap: 22px; overflow: hidden">
+      <div>
+        <h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 40px; letter-spacing: -0.3px">Agent config</h1>
+        <p style="margin: 8px 0 0; font-size: 14px; color: #6B6862">Everything that goes into a request, top to bottom. Changes apply to new chats.</p>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 10px; max-width: 680px">
+        <div class="layer">
+          <div class="lh"><span class="name">System prompt</span><span class="meta">27 characters · about 7 tokens</span></div>
+          <label for="sysPrompt" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">System prompt</label>
+          <textarea id="sysPrompt" rows="2" class="mono" style="border: 1px solid #EDEAE3; border-radius: 10px; padding: 10px 12px; font-size: 13.5px; line-height: 1.6; color: #1D1C1A; background: #FCFBF9; resize: none; outline: none">You are a useful assistant.</textarea>
+        </div>
+
+        <div class="layer">
+          <div class="lh"><span class="name">Tools</span><span class="meta">0 of 4 on</span></div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+            <div class="tool"><div style="flex: 1; display: flex; flex-direction: column"><span class="mono" style="font-size: 13px; font-weight: 500">read</span><span style="font-size: 12px; color: #6B6862">Read files</span></div><button class="sw" role="switch" aria-checked="false" aria-label="read"><span></span></button></div>
+            <div class="tool"><div style="flex: 1; display: flex; flex-direction: column"><span class="mono" style="font-size: 13px; font-weight: 500">bash</span><span style="font-size: 12px; color: #6B6862">Run shell commands</span></div><button class="sw" role="switch" aria-checked="false" aria-label="bash"><span></span></button></div>
+            <div class="tool"><div style="flex: 1; display: flex; flex-direction: column"><span class="mono" style="font-size: 13px; font-weight: 500">edit</span><span style="font-size: 12px; color: #6B6862">Change files in place</span></div><button class="sw" role="switch" aria-checked="false" aria-label="edit"><span></span></button></div>
+            <div class="tool"><div style="flex: 1; display: flex; flex-direction: column"><span class="mono" style="font-size: 13px; font-weight: 500">write</span><span style="font-size: 12px; color: #6B6862">Create new files</span></div><button class="sw" role="switch" aria-checked="false" aria-label="write"><span></span></button></div>
+          </div>
+        </div>
+
+        <div class="layer" style="gap: 0; padding: 4px 16px">
+          <div class="lh" style="padding: 10px 0; border-bottom: 1px solid #F0EEE8"><span class="name">Skills</span><span class="tag">agent-desktop</span><span class="tag">aside-web</span><button class="sw" role="switch" aria-checked="false" aria-label="Load skills"><span></span></button></div>
+          <div class="lh" style="padding: 10px 0; border-bottom: 1px solid #F0EEE8"><span class="name">Extensions</span><span class="tag">aside-computer-gate</span><span class="tag">compact-mcp-tools</span><button class="sw" role="switch" aria-checked="false" aria-label="Load extensions"><span></span></button></div>
+          <div class="lh" style="padding: 10px 0; border-bottom: 1px solid #F0EEE8"><span class="name">MCP servers</span><span class="tag">aside</span><span class="tag">aside-computer</span><button class="sw" role="switch" aria-checked="false" aria-label="Connect MCP servers"><span></span></button></div>
+          <div class="lh" style="padding: 10px 0"><span class="name">Context files</span><span class="tag">AGENTS.md</span><span class="tag">CLAUDE.md</span><button class="sw" role="switch" aria-checked="false" aria-label="Load context files"><span></span></button></div>
+        </div>
+      </div>
+    </div>
+
+    <aside aria-label="Request preview" style="width: 440px; flex: none; padding: 44px 40px 32px 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+      <div style="flex: 1; min-height: 0; background: #1A1918; color: #E8E6E1; border-radius: 16px; display: flex; flex-direction: column; overflow: hidden">
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid #2B2A28">
+          <span style="font-size: 13px; font-weight: 600">What the model receives</span>
+          <span style="display: flex; padding: 2px; background: #252422; border-radius: 7px; font-size: 12px"><span style="padding: 3px 9px; border-radius: 5px; background: #3A3936; color: #FFFFFF">Next chat</span><span style="padding: 3px 9px; color: #A8A59E">This chat</span></span>
+        </div>
+        <div class="mono" style="flex: 1; padding: 16px 18px; font-size: 12.5px; line-height: 1.75; white-space: pre; color: #D6D3CC"><span style="color: #8F8B83">// system</span>
+You are a useful assistant.
+
+<span style="color: #8F8B83">// added by the harness</span>
+&lt;cwd&gt;
+~
+&lt;/cwd&gt;
+
+<span style="color: #8F8B83">// tools</span>
+[]
+
+<span style="color: #8F8B83">// then your message</span></div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #2B2A28">
+          <div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums">~19</span><span style="font-size: 11.5px; color: #A8A59E">tokens before you type</span></div>
+          <div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid #2B2A28"><span style="font-size: 20px; font-weight: 600">0</span><span style="font-size: 11.5px; color: #A8A59E">tools declared</span></div>
+          <div style="padding: 14px 18px; display: flex; flex-direction: column; gap: 2px; border-left: 1px solid #2B2A28"><span style="font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums">132 ms</span><span style="font-size: 11.5px; color: #A8A59E">agent startup</span></div>
+        </div>
+      </div>
+      <div style="background: #FFFFFF; border: 1px solid #E6E3DB; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 12px; font-weight: 600; color: #3F3D39">Launch command</span>
+        <span class="mono" style="font-size: 11.5px; line-height: 1.6; color: #55524C">pi --mode rpc --system-prompt "You are a useful assistant." --no-tools --no-skills --no-extensions --no-mcp --no-context-files</span>
+      </div>
+    </aside>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

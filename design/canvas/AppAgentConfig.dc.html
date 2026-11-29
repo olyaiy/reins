@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent config</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#ECE9E3}
+.nav{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border:0;border-radius:8px;background:none;color:#DAD6CF;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;box-sizing:border-box}
+.nav:hover{background:rgba(255,255,255,0.05)}
+.nav svg{color:#A19D95;flex:none}
+.nav .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav .k{font-size:11px;color:#807C75}
+.chat{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;color:#CFCBC4;font:inherit;font-size:13px;text-align:left;cursor:pointer;box-sizing:border-box}
+.chat .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:#A19D95;cursor:pointer}
+.ib:hover{background:rgba(255,255,255,0.08);color:#ECE9E3}
+.badge{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;font-size:10px;font-weight:600}
+.ctl{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:#A19D95;font:inherit;font-size:13px;font-weight:500;cursor:pointer}.ctl:hover{background:rgba(255,255,255,0.08);color:#ECE9E3}
+.sq{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:10px;cursor:pointer}
+.sec{font-size:11.5px;font-weight:500;color:#807C75;margin:22px 0 6px 10px}
+.opt{display:flex;align-items:center;gap:12px;height:52px;padding:0 10px;border-radius:8px}
+.opt:hover{background:rgba(255,255,255,0.04)}
+.tile{width:30px;height:30px;border-radius:8px;background:#272624;display:inline-flex;align-items:center;justify-content:center;color:#A19D95;flex:none}
+.ot{font-size:13.5px;color:#ECE9E3}
+.os{font-size:12px;color:#807C75;margin-top:1px}
+.sw{position:relative;width:34px;height:20px;border:0;border-radius:999px;background:#3B3A37;margin-left:auto;flex:none;padding:0;cursor:pointer}
+.sw span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#A19D95}
+.sw.on{background:#ECE9E3}.sw.on span{left:16px;background:#141413}
+textarea::placeholder{color:#807C75}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #141413; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif; color: #ECE9E3; overflow: hidden">
+
+  <aside style="width: 236px; flex: none; display: flex; flex-direction: column; padding: 0 10px 14px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 44px; margin-top: 8px; padding-left: 8px">
+      <div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span></div>
+      <button class="ib" style="width: 28px; height: 28px" aria-label="Hide sidebar (Command-S)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+    <nav aria-label="Primary" style="display: flex; flex-direction: column; gap: 1px; margin-top: 6px">
+      <button class="nav"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="t">New chat</span><span class="k">⌘N</span></button>
+      <button class="nav"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="t">Search</span><span class="k">⌘K</span></button>
+    </nav>
+    <div style="padding: 20px 10px 6px; font-size: 11.5px; color: #807C75">Chats</div>
+    <div style="display: flex; flex-direction: column; gap: 1px; flex: 1">
+      <button class="chat"><span class="t">New chat</span></button>
+      <button class="chat"><span class="t">Plan a 3-day trip to Tofino</span></button>
+      <button class="chat"><span class="t">Explain RPC framing with JSONL</span></button>
+      <button class="chat"><span class="t">Rewrite my cover letter intro</span></button>
+      <button class="chat"><span class="t">Compare SQLite WAL and journal modes</span></button>
+      <button class="chat"><span class="t">Recipe ideas with leftover rice</span></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 1px; margin-top: 8px">
+      <button class="nav" style="background: rgba(255,255,255,0.08); color: #FFFFFF" aria-current="page"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span class="t">Agent config</span></button>
+      <button class="nav"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg><span class="t">Settings</span><span class="k">⌘,</span></button>
+    </div>
+  </aside>
+
+  <div style="flex: 1; min-width: 0; padding: 8px 8px 8px 0; display: flex">
+    <section aria-label="Agent config" style="flex: 1; display: flex; flex-direction: column; background: #1D1C1B; border-radius: 14px">
+      <div style="height: 44px; flex: none; display: flex; align-items: center; padding: 0 22px">
+        <h1 style="margin: 0; flex: 1; font-size: 14px; font-weight: 600">Agent config</h1>
+        <span style="font-size: 12px; color: #807C75">Changes apply to new chats</span>
+      </div>
+      <div style="flex: 1; display: flex; gap: 40px; padding: 4px 32px 24px 22px; overflow: hidden">
+        <div style="flex: 1; max-width: 620px">
+          <div class="sec" style="margin-top: 8px">System prompt</div>
+          <div style="padding: 0 0 0 10px">
+            <label for="sp" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">System prompt</label>
+            <textarea id="sp" rows="2" style="width: 100%; box-sizing: border-box; border: 0; outline: none; resize: none; padding: 12px 14px; border-radius: 10px; background: #272624; font: inherit; font-size: 14px; line-height: 1.5; color: #ECE9E3">You are a useful assistant.</textarea>
+            <div style="display: flex; justify-content: space-between; margin-top: 6px; font-size: 11.5px; color: #807C75"><span>Sent at the top of every request</span><span>about 7 tokens</span></div>
+          </div>
+          <div class="sec">Tools the model can call</div>
+          <div class="opt"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 00-2 2v13a2 2 0 002 2h10a2 2 0 002-2V8.5z"></path><path d="M14 3.5v5h5M9 13h6M9 16.5h4"></path></svg></span><div><div class="ot">Read files</div><div class="os">Open files in the working folder</div></div><button class="sw" role="switch" aria-checked="false" aria-label="read"><span></span></button></div>
+          <div class="opt"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"></path></svg></span><div><div class="ot">Run commands</div><div class="os">Shell commands, with your permissions</div></div><button class="sw" role="switch" aria-checked="false" aria-label="bash"><span></span></button></div>
+          <div class="opt"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></span><div><div class="ot">Edit files</div><div class="os">Change existing files in place</div></div><button class="sw" role="switch" aria-checked="false" aria-label="edit"><span></span></button></div>
+          <div class="opt"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 00-2 2v13a2 2 0 002 2h10a2 2 0 002-2V8.5z"></path><path d="M14 3.5v5h5M12 11v6M9 14h6"></path></svg></span><div><div class="ot">Create files</div><div class="os">Write new files</div></div><button class="sw" role="switch" aria-checked="false" aria-label="write"><span></span></button></div>
+          <div class="sec">Loaded from your Pi folder</div>
+          <div class="opt"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"></path></svg></span><div><div class="ot">Skills</div><div class="os">agent-desktop, aside-web</div></div><button class="sw" role="switch" aria-checked="false" aria-label="Skills"><span></span></button></div>
+          <div class="opt"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v4h4v6h-4v6H9v-6H5V8h4z"></path></svg></span><div><div class="ot">Extensions</div><div class="os">aside-computer-gate, compact-mcp-tools</div></div><button class="sw" role="switch" aria-checked="false" aria-label="Extensions"><span></span></button></div>
+          <div class="opt"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 01-10 0zM12 16v5"></path></svg></span><div><div class="ot">MCP servers</div><div class="os">aside, aside-computer · needs extensions</div></div><button class="sw" role="switch" aria-checked="false" aria-label="MCP servers"><span></span></button></div>
+          <div class="opt"><span class="tile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h10"></path></svg></span><div><div class="ot">Context files</div><div class="os">AGENTS.md and CLAUDE.md from the working folder</div></div><button class="sw" role="switch" aria-checked="false" aria-label="Context files"><span></span></button></div>
+        </div>
+        <aside aria-label="Request preview" style="width: 380px; flex: none; padding-top: 30px">
+          <div style="font-size: 11.5px; font-weight: 500; color: #807C75; margin-bottom: 8px">What a new chat sends</div>
+          <div style="border-radius: 10px; background: #161615; padding: 14px 16px; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; line-height: 1.75; color: #CFCBC4">
+            <div style="color: #807C75">system</div>
+            <div>You are a useful assistant.</div>
+            <div style="color: #807C75; margin-top: 8px">added by Pi</div>
+            <div>&lt;cwd&gt;~&lt;/cwd&gt;</div>
+            <div style="color: #807C75; margin-top: 8px">tools</div>
+            <div>none</div>
+          </div>
+          <p style="margin: 12px 2px 0; font-size: 12.5px; line-height: 1.5; color: #A19D95">About 19 tokens before your first message. Nothing else is loaded.</p>
+          <div style="margin-top: 22px; font-size: 11.5px; font-weight: 500; color: #807C75; margin-bottom: 8px">Launch command</div>
+          <div style="display: flex; align-items: flex-start; gap: 10px; border-radius: 10px; background: #161615; padding: 12px 14px">
+            <span style="flex: 1; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 11.5px; line-height: 1.6; color: #A19D95">pi --mode rpc --system-prompt "You are a useful assistant." --no-tools --no-skills --no-extensions --no-mcp --no-context-files</span>
+            <button class="ib" style="width: 26px; height: 26px; flex: none" aria-label="Copy launch command"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"></rect><path d="M15.5 8.5V6a2 2 0 00-2-2h-7a2 2 0 00-2 2v7a2 2 0 002 2h2"></path></svg></button>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

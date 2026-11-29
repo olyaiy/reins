@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home — Paper</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Instrument+Serif&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3358D4}a:hover{color:#203C9C}
+.row{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:#1D1C1A;font:inherit;font-size:14px;text-align:left;cursor:pointer;box-sizing:border-box}
+.row:hover{background:#E6E3DB}
+.row .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ico{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;color:#55524C;flex:none}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#6B6862;cursor:pointer}
+.icon-btn:hover{background:#E6E3DB;color:#1D1C1A}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#55524C;font:inherit;font-size:13px;cursor:pointer}
+.chip:hover{background:#F2F0EA;color:#1D1C1A}
+.pill{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border:1px solid #E3E0D8;border-radius:999px;background:#FBFAF7;color:#3F3D39;font:inherit;font-size:13px;cursor:pointer}
+.pill:hover{background:#FFFFFF;border-color:#D6D2C8}
+kbd{font-family:Inter,system-ui,sans-serif;font-size:11px;line-height:1;padding:3px 6px;border-radius:5px;border:1px solid #DDD9D0;background:#FFFFFF;color:#55524C}
+textarea::placeholder{color:#77736B}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1D1C1A; overflow: hidden">
+
+  <aside style="width: 264px; flex: none; background: #EFEDE7; border-right: 1px solid #E3E0D8; display: flex; flex-direction: column; padding: 12px 10px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 2px 0 8px">
+      <div style="display: flex; gap: 8px" aria-hidden="true">
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+      </div>
+      <button class="icon-btn" aria-label="Hide sidebar (Control-S)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+
+    <nav style="display: flex; flex-direction: column; gap: 2px; margin-top: 14px" aria-label="Primary">
+      <button class="row"><span class="ico" style="background: #1D1C1A; color: #F7F6F2; border-radius: 7px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span><span class="t" style="font-weight: 500">New chat</span><kbd>⌘N</kbd></button>
+      <button class="row"><span class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg></span><span class="t">Search</span><kbd>⌘K</kbd></button>
+    </nav>
+
+    <div style="margin-top: 22px; padding: 0 10px 6px; font-size: 12px; font-weight: 500; color: #6B6862">Recents</div>
+    <div style="display: flex; flex-direction: column; gap: 1px; flex: 1; min-height: 0">
+      <button class="row"><span class="t">Rust core vs pure Swift</span></button>
+      <button class="row"><span class="t">RPC framing: split on LF only</span></button>
+      <button class="row"><span class="t">Pomodoro timer artifact</span></button>
+      <button class="row"><span class="t">Weekend in Tofino — packing list</span></button>
+      <button class="row"><span class="t">Regex for ISO 8601 dates</span></button>
+      <button class="row"><span class="t">Reply to landlord about the lease</span></button>
+      <button class="row"><span class="t">Explain Liquid Glass materials</span></button>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 2px; border-top: 1px solid #E3E0D8; padding-top: 8px">
+      <button class="row"><span class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></span><span class="t">Agent config</span></button>
+      <button class="row"><span class="ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg></span><span class="t">Settings</span><kbd>⌘,</kbd></button>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 9px 10px; border-radius: 10px; background: #E7E4DC; font-size: 12px; color: #4A4843">
+      <span style="width: 7px; height: 7px; border-radius: 50%; background: #2E8A55" aria-hidden="true"></span>
+      <span style="flex: 1">Harness ready</span>
+      <span style="font-variant-numeric: tabular-nums">140 ms</span>
+    </div>
+  </aside>
+
+  <main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+    <div style="height: 52px; display: flex; align-items: center; justify-content: flex-end; padding: 0 14px">
+      <button class="icon-btn" aria-label="Open side panel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M14.5 4.5v15"></path></svg></button>
+    </div>
+
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 48px 72px">
+      <div style="width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 28px">
+        <div style="text-align: center">
+          <h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 60px; letter-spacing: -0.5px; line-height: 1.05">Good evening.</h1>
+          <p style="margin: 12px 0 0; font-size: 15px; color: #6B6862">What are we working on?</p>
+        </div>
+
+        <div style="background: #FFFFFF; border: 1px solid #E3E0D8; border-radius: 20px; box-shadow: 0 1px 2px rgba(29,28,26,0.04), 0 14px 36px rgba(29,28,26,0.07); padding: 16px 12px 10px 18px; display: flex; flex-direction: column; gap: 8px">
+          <label for="homeA" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+          <textarea id="homeA" rows="2" placeholder="How can I help?" style="border: 0; outline: none; resize: none; font: inherit; font-size: 16px; line-height: 1.5; color: #1D1C1A; background: transparent; padding: 0 6px 0 0"></textarea>
+          <div style="display: flex; align-items: center; gap: 2px; margin-left: -8px">
+            <button class="icon-btn" aria-label="Attach file"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8"></path></svg></button>
+            <button class="chip"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg>No tools</button>
+            <div style="flex: 1"></div>
+            <button class="chip">Claude Opus 5.5<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 10l5 5 5-5"></path></svg></button>
+            <button class="chip">Thinking · High<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 10l5 5 5-5"></path></svg></button>
+            <button aria-label="Send" style="width: 34px; height: 34px; margin-left: 6px; border-radius: 50%; border: 0; background: {{accent}}; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: center; gap: 8px; flex-wrap: wrap">
+          <span style="align-self: center; font-size: 13px; color: #6B6862; margin-right: 4px">Open beside chat</span>
+          <button class="pill"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 00-2 2v13a2 2 0 002 2h10a2 2 0 002-2V8.5z"></path><path d="M14 3.5v5h5"></path></svg>Artifact</button>
+          <button class="pill"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"></path></svg>Browser</button>
+          <button class="pill"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"></path></svg>Terminal</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; justify-content: center; gap: 20px; padding-bottom: 22px; font-size: 12px; color: #6B6862">
+      <span><kbd>⌘N</kbd>  New chat</span>
+      <span><kbd>⌃S</kbd>  Sidebar</span>
+      <span><kbd>⌘\</kbd>  Side panel</span>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#1D1C1A","options":["#1D1C1A","#3358D4","#2E7D5B","#B4532A"]},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#1D1C1A' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Searching chats</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#ECE9E3}
+.nav{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border:0;border-radius:8px;background:none;color:#DAD6CF;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;box-sizing:border-box}
+.nav:hover{background:rgba(255,255,255,0.05)}
+.nav svg{color:#A19D95;flex:none}
+.nav .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav .k{font-size:11px;color:#807C75}
+.chat{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;color:#CFCBC4;font:inherit;font-size:13px;text-align:left;cursor:pointer;box-sizing:border-box}
+.chat .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:#A19D95;cursor:pointer}
+.ib:hover{background:rgba(255,255,255,0.08);color:#ECE9E3}
+.badge{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;font-size:10px;font-weight:600}
+.ctl{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:#A19D95;font:inherit;font-size:13px;font-weight:500;cursor:pointer}.ctl:hover{background:rgba(255,255,255,0.08);color:#ECE9E3}
+.sq{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:10px;cursor:pointer}
+textarea::placeholder{color:#807C75}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #141413; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif; color: #ECE9E3; overflow: hidden">
+
+  <aside style="width: 236px; flex: none; display: flex; flex-direction: column; padding: 0 10px 14px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 44px; margin-top: 8px; padding-left: 8px">
+      <div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span></div>
+      <button class="ib" style="width: 28px; height: 28px" aria-label="Hide sidebar (Command-S)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+    <nav aria-label="Primary" style="display: flex; flex-direction: column; gap: 1px; margin-top: 6px">
+      <button class="nav"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="t">New chat</span><span class="k">⌘N</span></button>
+      <div style="display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 8px; background: rgba(255,255,255,0.08)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#A19D95" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><label for="q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search chats</label><input id="q" value="trip" style="flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; font-size: 13.5px; color: #ECE9E3"><span style="font-size: 11px; color: #807C75">esc</span></div>
+    </nav>
+    <div style="padding: 20px 10px 6px; font-size: 11.5px; color: #807C75">2 results</div>
+    <div style="display: flex; flex-direction: column; gap: 1px; flex: 1">
+      <button class="chat" style="background: rgba(255,255,255,0.08); color: #FFFFFF; height: auto; padding: 7px 10px; flex-direction: column; align-items: flex-start; gap: 2px"><span class="t" style="width: 100%">Plan a 3-day <mark style="background: rgba(232,197,71,0.25); color: #FFFFFF; border-radius: 3px; padding: 0 1px">trip</mark> to Tofino</span><span style="font-size: 11.5px; color: #807C75">Opus 5.5 · today</span></button>
+      <button class="chat" style="height: auto; padding: 7px 10px; flex-direction: column; align-items: flex-start; gap: 2px"><span class="t" style="width: 100%">Weekend <mark style="background: rgba(232,197,71,0.25); color: #FFFFFF; border-radius: 3px; padding: 0 1px">trip</mark> packing list</span><span style="font-size: 11.5px; color: #807C75">Haiku 5.5 · Tuesday</span></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 1px; margin-top: 8px">
+      <button class="nav"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span class="t">Agent config</span></button>
+      <button class="nav"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg><span class="t">Settings</span><span class="k">⌘,</span></button>
+    </div>
+  </aside>
+
+  <div style="flex: 1; min-width: 0; padding: 8px 8px 8px 0; display: flex">
+    <section aria-label="Chat" style="flex: 1; display: flex; flex-direction: column; background: #1D1C1B; border-radius: 14px">
+      <div style="height: 44px; flex: none; display: flex; align-items: center; padding: 0 10px 0 22px">
+        <h1 style="margin: 0; flex: 1; font-size: 14px; font-weight: 600">New chat</h1>
+        <button class="ib" aria-label="Show browser (Command-backslash)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M14.5 4.5v15"></path></svg></button>
+      </div>
+
+      <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding-bottom: 120px">
+        <span style="font-size: 12.5px; color: #807C75">no tools  ·  one-line prompt  ·  ⌘K to search chats</span>
+        <div style="width: 780px; display: flex; align-items: flex-end; gap: 6px; padding: 6px; border-radius: 16px; background: #272624; box-sizing: border-box">
+          <button class="sq" style="background: none; color: #A19D95" aria-label="Add"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+          <label for="emptyMsg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+          <textarea id="emptyMsg" rows="1" placeholder="Message Opus 5.5" style="flex: 1; border: 0; outline: none; resize: none; padding: 7px 0; background: transparent; font: inherit; font-size: 15px; line-height: 1.2; color: #ECE9E3"></textarea>
+          <button class="ctl"><span class="badge" style="background: rgba(201,116,74,0.18); color: #C9744A">A</span>Opus 5.5<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#807C75" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+          <button class="sq" style="background: #32312E; color: #807C75" aria-label="Send" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

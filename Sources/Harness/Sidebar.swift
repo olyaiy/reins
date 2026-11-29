@@ -13,7 +13,7 @@ struct ContentView: View {
             layout(width: geometry.size.width)
         }
         .foregroundStyle(Theme.text)
-        .background(Theme.window)
+        .background(WindowBackdrop())
         .background(WindowChrome())
         .ignoresSafeArea()
     }
@@ -52,6 +52,8 @@ struct ContentView: View {
                         }
                     case .agentConfig:
                         AgentConfigView()
+                    case .appearance:
+                        AppearancePage()
                     case .settings:
                         SettingsPage()
                     }
@@ -95,7 +97,7 @@ struct ContentView: View {
     /// The gap between the wells doubles as the resize handle.
     private var resizeHandle: some View {
         Capsule()
-            .fill(Color.white.opacity(dragStart == nil ? 0.10 : 0.25))
+            .fill(Theme.ink.opacity(dragStart == nil ? 0.10 : 0.25))
             .frame(width: 4, height: 36)
             .frame(width: 8)
             .frame(maxHeight: .infinity)
@@ -177,6 +179,9 @@ private struct Sidebar: View {
             VStack(spacing: 1) {
                 SidebarItem(icon: "slider.horizontal.3", title: "Agent config", isSelected: model.route == .agentConfig) {
                     model.route = .agentConfig
+                }
+                SidebarItem(icon: "paintpalette", title: "Appearance", isSelected: model.route == .appearance) {
+                    model.route = .appearance
                 }
                 SidebarItem(icon: "gearshape", title: "Settings", shortcut: "⌘,", isSelected: model.route == .settings) {
                     model.route = .settings
@@ -305,7 +310,7 @@ private struct ChatRow: View {
         HStack(spacing: 8) {
             Text(chat.title)
                 .font(.system(size: 13))
-                .foregroundStyle(isSelected ? .white : Color(hex: 0xCFCBC4))
+                .foregroundStyle(isSelected ? Theme.ink : Theme.nav)
                 .lineLimit(1)
             Spacer(minLength: 0)
             if chat.isRunning {
@@ -349,7 +354,7 @@ private struct SavedRow: View {
             HStack(spacing: 8) {
                 Text(session.title)
                     .font(.system(size: 13))
-                    .foregroundStyle(hovered ? Theme.text : Color(hex: 0xBDB9B1))
+                    .foregroundStyle(hovered ? Theme.text : Theme.nav)
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if hovered {

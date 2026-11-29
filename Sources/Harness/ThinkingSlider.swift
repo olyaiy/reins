@@ -54,7 +54,7 @@ struct ThinkingSlider: View {
         return ZStack(alignment: .topLeading) {
             // Track, then the filled part up to the chosen level.
             Capsule()
-                .fill(Color(hex: 0x3B3A37))
+                .fill(Theme.controlHover)
                 .frame(width: width, height: 2)
                 .position(x: thumb / 2 + width / 2, y: mid)
             Capsule()
@@ -65,7 +65,7 @@ struct ThinkingSlider: View {
             ForEach(levels.indices, id: \.self) { index in
                 let isHovered = index == hovered
                 Circle()
-                    .fill(index <= selectedIndex ? Theme.text : Color(hex: 0x5E5B55))
+                    .fill(index <= selectedIndex ? Theme.text : Theme.tertiary.opacity(0.7))
                     .frame(width: isHovered ? 6 : 4, height: isHovered ? 6 : 4)
                     .position(x: x(index), y: mid)
             }

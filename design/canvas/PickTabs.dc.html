@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Model picker · tabs and thinking dial</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+
+.ib{display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:#A19D95;cursor:pointer}
+.panel{position:absolute;background:#232220;border-radius:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08),0 2px 6px rgba(0,0,0,0.35),0 18px 34px rgba(0,0,0,0.38);overflow:hidden;color:#ECE9E3}
+.srch{display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;border-radius:8px;background:#272624;font-size:13px;color:#807C75}
+.cap{font-size:11px;font-weight:500;color:#807C75}
+.t3{font-size:13.5px;font-weight:500;color:#ECE9E3}
+.sub{font-size:11.5px;color:#807C75}
+.on{background:rgba(255,255,255,0.08)}
+.dim{opacity:0.45}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;font-size:12.5px;color:#A19D95}
+.price{font-size:11.5px;color:#807C75;font-variant-numeric:tabular-nums}
+.foot{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;background:rgba(255,255,255,0.025);font-size:12.5px;color:#A19D95}
+.seg{display:flex;padding:2px;border-radius:8px;background:#272624;margin-left:auto}
+.seg span{height:22px;padding:0 8px;display:inline-flex;align-items:center;border-radius:6px;font-size:11.5px;color:#807C75}
+.seg .s{background:#3B3A37;color:#ECE9E3;font-weight:600}
+.kb{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 4px;border-radius:5px;background:#272624;font-size:10.5px;color:#A19D95}
+
+</style>
+</helmet>
+<div style="width:1100px;height:760px;background:#141413;font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;color:#ECE9E3;padding:8px;box-sizing:border-box;position:relative;overflow:hidden">
+  <div style="position:absolute;inset:8px;background:#1D1C1B;border-radius:14px"></div>
+  <div style="position:absolute;top:8px;left:30px;right:30px;height:44px;display:flex;align-items:center;font-size:14px;font-weight:600">Rewrite my cover letter intro</div>
+  <div style="position:absolute;left:190px;right:190px;top:80px;display:flex;flex-direction:column;gap:22px">
+    <div style="align-self:flex-end;max-width:78%;padding:9px 14px;border-radius:14px 14px 5px 14px;background:#2B2A28;font-size:15px;line-height:1.5">Make this opening less stiff: “I am writing to express my interest in the product designer role.”</div>
+    <p style="margin:0;font-size:15px;line-height:1.65;color:#E4E0D9">Lead with the work instead of the letter: “I've spent four years designing tools people use every day, and your team's offline sync work is exactly the problem I want next.”</p>
+  </div>
+  <div style="position:absolute;left:170px;right:170px;bottom:22px;display:flex;align-items:center;gap:6px;padding:6px;border-radius:16px;background:#272624">
+    <span class="ib" style="width:32px;height:32px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span>
+    <span style="flex:1;font-size:15px;color:#807C75">Reply</span>
+    <span style="display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:10px;background:rgba(255,255,255,0.08);font-size:13px;font-weight:500"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z"></path></svg>Opus 5.5<span style="color:#807C75"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></span>
+    <span style="width:32px;height:32px;border-radius:10px;background:#32312E;display:inline-flex;align-items:center;justify-content:center;color:#807C75"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></span>
+  </div>
+  <div class="panel" role="dialog" aria-label="Choose model" style="right:214px;bottom:72px;width:430px">
+  <div style="display:flex;gap:2px;padding:8px 8px 4px;flex-wrap:wrap"><span class="pill" style="color:#A19D95">All</span><span class="pill on" style="color:#ECE9E3"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z"></path></svg>Anthropic</span><span class="pill" style="color:#A19D95"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z"></path></svg>DeepSeek</span><span class="pill" style="color:#807C75"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Connect</span></div>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px 8px 8px"><div class="" style="display:flex;flex-direction:column;gap:3px;padding:12px;border-radius:10px;"><div style="display:flex;align-items:center;gap:8px"><span style="color:#ECE9E3;display:inline-flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z"></path></svg></span><span class="t3" style="font-size:13px">Fable 5.2</span></div><span class="sub">Most intelligent</span><span class="price" style="margin-top:4px">$8 / $40</span></div><div class="on" style="display:flex;flex-direction:column;gap:3px;padding:12px;border-radius:10px;box-shadow:inset 0 0 0 1.5px rgba(236,233,227,0.5);"><div style="display:flex;align-items:center;gap:8px"><span style="color:#ECE9E3;display:inline-flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z"></path></svg></span><span class="t3" style="font-size:13px">Opus 5.5</span></div><span class="sub">Deep reasoning</span><span class="price" style="margin-top:4px">$4 / $20</span></div><div class="" style="display:flex;flex-direction:column;gap:3px;padding:12px;border-radius:10px;"><div style="display:flex;align-items:center;gap:8px"><span style="color:#ECE9E3;display:inline-flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z"></path></svg></span><span class="t3" style="font-size:13px">Sonnet 5.5</span></div><span class="sub">Fast and capable</span><span class="price" style="margin-top:4px">$2 / $10</span></div><div class="" style="display:flex;flex-direction:column;gap:3px;padding:12px;border-radius:10px;"><div style="display:flex;align-items:center;gap:8px"><span style="color:#ECE9E3;display:inline-flex"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z"></path></svg></span><span class="t3" style="font-size:13px">Haiku 5.5</span></div><span class="sub">Quickest replies</span><span class="price" style="margin-top:4px">$0.10 / $0.50</span></div></div>
+  <div style="padding:12px 16px 14px;background:rgba(255,255,255,0.025)">
+    <div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#A19D95;margin-bottom:12px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0012 3z"></path></svg>How hard it thinks<span class="sub" style="margin-left:auto">more is slower</span></div>
+    <div style="display:flex;align-items:flex-end"><div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:50%;background:rgba(232,197,71,0.35)"></span><span style="font-size:11px;color:#807C75">Off</span></div><div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><span style="width:11px;height:11px;border-radius:50%;background:rgba(232,197,71,0.35)"></span><span style="font-size:11px;color:#807C75">Low</span></div><div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><span style="width:14px;height:14px;border-radius:50%;background:rgba(232,197,71,0.35)"></span><span style="font-size:11px;color:#807C75">Medium</span></div><div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><span style="width:17px;height:17px;border-radius:50%;background:#E8C547"></span><span style="font-size:11px;color:#ECE9E3">High</span></div><div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><span style="width:20px;height:20px;border-radius:50%;background:#3B3A37"></span><span style="font-size:11px;color:#807C75">Max</span></div></div>
+  </div>
+</div>
+<div style="position:absolute;left:40px;top:120px;width:150px;font-size:12px;line-height:1.55;color:#807C75">Provider tabs on top, four newest models as a grid, and thinking as a visible dial instead of words.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

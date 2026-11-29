@@ -80,7 +80,7 @@ private struct SettingsNavRow: View {
     }
 }
 
-private struct SectionTitle: View {
+struct SectionTitle: View {
     let text: String
     var body: some View {
         Text(text)
@@ -93,7 +93,7 @@ private struct SectionTitle: View {
 }
 
 /// Title and subtitle on the left, a control on the right.
-private struct SettingRow<Control: View>: View {
+struct SettingRow<Control: View>: View {
     let title: String
     var subtitle: String?
     @ViewBuilder var control: () -> Control
@@ -261,11 +261,11 @@ private struct ProviderRow: View {
             Spacer(minLength: 12)
             if isConnected {
                 HStack(spacing: 6) {
-                    Circle().fill(Color(hex: 0x8FCB9B)).frame(width: 6, height: 6)
+                    Circle().fill(Theme.success).frame(width: 6, height: 6)
                     Text("Connected")
                 }
                 .font(.system(size: 12))
-                .foregroundStyle(Color(hex: 0x8FCB9B))
+                .foregroundStyle(Theme.success)
                 Menu {
                     Button("Sign Out…", role: .destructive, action: signOut)
                 } label: {

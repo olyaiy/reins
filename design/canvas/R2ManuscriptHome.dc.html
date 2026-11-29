@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Manuscript — new chat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;family=IBM+Plex+Mono:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2342D6;text-decoration:underline;text-underline-offset:3px}a:hover{color:#152B9E}
+.nav{display:block;width:100%;padding:5px 0;border:0;background:none;color:#121212;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav:hover{color:#2342D6}
+.cap{font-size:10.5px;font-weight:600;letter-spacing:0.09em;text-transform:uppercase;color:#6A6862}
+.ctl{border:0;background:none;padding:0;font:inherit;color:#121212;cursor:pointer;border-bottom:1px dotted #8C8A84}
+.ctl:hover{color:#2342D6;border-bottom-color:#2342D6}
+.tbtn{border:0;background:none;padding:4px 0;font:inherit;font-size:13px;color:#5F5D58;cursor:pointer}
+.tbtn:hover{color:#121212}
+.k{font-size:11.5px;color:#8C8A84;margin-left:4px}
+textarea::placeholder{color:#8C8A84}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #FCFCFA; font-family: 'Hanken Grotesk', sans-serif; color: #121212; overflow: hidden">
+
+  <aside style="width: 228px; flex: none; border-right: 1px solid #E6E4DF; display: flex; flex-direction: column; padding: 14px 20px 18px 22px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 24px">
+      <div style="display: flex; gap: 8px" aria-hidden="true">
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+      </div>
+      <button aria-label="Hide sidebar (Control-S)" style="border: 0; background: none; padding: 4px; color: #5F5D58; cursor: pointer; display: inline-flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+
+    <div style="margin-top: 30px; display: flex; flex-direction: column">
+      <button class="nav" style="font-weight: 600">New chat<span class="k">⌘N</span></button>
+      <button class="nav">Search<span class="k">⌘K</span></button>
+    </div>
+
+    <div style="margin-top: 30px; display: flex; flex-direction: column; flex: 1; min-height: 0">
+      <span class="cap" style="margin-bottom: 6px">Today</span>
+      <button class="nav">Rust core vs pure Swift</button>
+      <button class="nav">RPC framing: split on LF only</button>
+      <span class="cap" style="margin: 18px 0 6px">Yesterday</span>
+      <button class="nav">Pomodoro timer</button>
+      <button class="nav">Regex for ISO 8601 dates</button>
+      <span class="cap" style="margin: 18px 0 6px">This week</span>
+      <button class="nav">Tofino packing list</button>
+      <button class="nav">Reply to the landlord</button>
+      <button class="nav">SQLite WAL, explained</button>
+    </div>
+
+    <div style="display: flex; flex-direction: column; padding-top: 12px; border-top: 1px solid #E6E4DF">
+      <button class="nav">Agent config</button>
+      <button class="nav">Settings<span class="k">⌘,</span></button>
+    </div>
+  </aside>
+
+  <main style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+    <div style="height: 52px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 28px">
+      <span style="font-size: 13px; color: #5F5D58">New chat</span>
+      <div style="display: flex; gap: 22px">
+        <button class="tbtn">Artifact<span class="k">⌘1</span></button>
+        <button class="tbtn">Browser<span class="k">⌘2</span></button>
+        <button class="tbtn">Terminal<span class="k">⌘3</span></button>
+      </div>
+    </div>
+
+    <div style="flex: 1; padding: 150px 0 0 96px; display: flex; flex-direction: column; gap: 0">
+      <div style="display: grid; grid-template-columns: 132px 640px; column-gap: 28px; row-gap: 14px; align-items: baseline">
+        <span class="cap">Setup</span>
+        <div style="font-size: 15px; line-height: 2; color: #3A3935">
+          <span style="color: #6A6862">Model</span> <button class="ctl">Claude Opus 5.5</button>
+          <span style="color: #C9C6BF; margin: 0 10px">/</span>
+          <span style="color: #6A6862">Thinking</span> <button class="ctl">high</button>
+          <span style="color: #C9C6BF; margin: 0 10px">/</span>
+          <span style="color: #6A6862">Tools</span> <button class="ctl">none</button>
+          <br>
+          <span style="color: #6A6862">Prompt</span> <span style="font-family: 'IBM Plex Mono', monospace; font-size: 13.5px">You are a useful assistant.</span> <a href="#" style="font-size: 13px; margin-left: 6px">Edit</a>
+        </div>
+      </div>
+
+      <div style="width: 800px; height: 1px; background: #E6E4DF; margin: 34px 0 26px"></div>
+
+      <div style="display: grid; grid-template-columns: 132px 640px; column-gap: 28px; align-items: start">
+        <label for="msHome" class="cap" style="padding-top: 7px">You</label>
+        <div style="display: flex; flex-direction: column; gap: 14px">
+          <textarea id="msHome" rows="3" placeholder="Write the first message" style="border: 0; outline: none; resize: none; padding: 0; background: transparent; font-family: 'Newsreader', Georgia, serif; font-size: 22px; line-height: 1.45; color: #121212"></textarea>
+          <div style="display: flex; gap: 18px; font-size: 12px; color: #8C8A84">
+            <span>↵ send</span><span>⇧↵ new line</span><span>⌘. stop</span><span>@ attach a file</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

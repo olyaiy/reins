@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ledger — receipts and console drawer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ECE9E3;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#6E6B65}a:hover{text-decoration-color:#ECE9E3}
+.nav{display:flex;align-items:center;gap:8px;width:100%;height:28px;padding:0 8px;border:0;border-radius:5px;background:none;color:#CFCBC4;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.nav:hover{background:#232221;color:#FFFFFF}
+.nav .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc{display:flex;align-items:baseline;gap:18px;font-size:11.5px;color:#9C988F;font-variant-numeric:tabular-nums;letter-spacing:0.01em}
+.rc b{font-weight:500;color:#CFCBC4}
+.act{border:0;background:none;padding:0;font:inherit;font-size:11.5px;color:#9C988F;cursor:pointer}
+.act:hover{color:#ECE9E3}
+.ctab{height:30px;padding:0 12px;border:0;border-right:1px solid #2E2D2B;background:none;color:#9C988F;font-family:'IBM Plex Mono',monospace;font-size:11.5px;cursor:pointer}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+textarea::placeholder{color:#7F7B74}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; flex-direction: column; background: #191918; font-family: 'Schibsted Grotesk', sans-serif; color: #ECE9E3; overflow: hidden">
+  <div style="flex: 1; min-height: 0; display: flex">
+
+    <aside style="width: 216px; flex: none; background: #141413; border-right: 1px solid #2A2927; display: flex; flex-direction: column; padding: 12px 10px; box-sizing: border-box">
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 26px; padding-left: 6px">
+        <div style="display: flex; gap: 8px" aria-hidden="true">
+          <span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+          <span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+          <span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+        </div>
+        <button aria-label="Hide sidebar (Control-S)" style="border: 0; background: none; color: #9C988F; padding: 4px; cursor: pointer; display: inline-flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><path d="M9.5 4.5v15"></path></svg></button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 1px; margin-top: 18px">
+        <button class="nav"><span class="t" style="font-weight: 600; color: #ECE9E3">New chat</span><span style="font-size: 11px; color: #7F7B74">⌘N</span></button>
+        <button class="nav"><span class="t">Search</span><span style="font-size: 11px; color: #7F7B74">⌘K</span></button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 1px; margin-top: 20px; flex: 1">
+        <button class="nav" style="background: #262523; color: #FFFFFF"><span class="t">Field Notes landing page</span><span style="width: 6px; height: 6px; border-radius: 50%; background: #E8C547" aria-label="Running"></span></button>
+        <button class="nav"><span class="t">RPC framing: split on LF only</span></button>
+        <button class="nav"><span class="t">Pomodoro timer</span></button>
+        <button class="nav"><span class="t">Rust core vs pure Swift</span></button>
+        <button class="nav"><span class="t">Regex for ISO 8601 dates</span></button>
+        <button class="nav"><span class="t">Tofino packing list</span></button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 1px; border-top: 1px solid #2A2927; padding-top: 8px">
+        <button class="nav"><span class="t">Agent config</span></button>
+        <button class="nav"><span class="t">Settings</span></button>
+      </div>
+      <div style="margin-top: 10px; padding: 0 8px; font-size: 11.5px; color: #7F7B74; font-variant-numeric: tabular-nums; line-height: 1.6">Today<br><span style="color: #CFCBC4">31 requests · 48,210 tokens</span></div>
+    </aside>
+
+    <section aria-label="Chat" style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+      <div style="height: 46px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 28px; border-bottom: 1px solid #2A2927">
+        <h1 style="margin: 0; font-size: 13.5px; font-weight: 600; flex: 1">Field Notes landing page</h1>
+        <span style="font-size: 12px; color: #9C988F">DeepSeek V4.1 Flash · read, edit</span>
+      </div>
+
+      <div style="flex: 1; min-height: 0; overflow: hidden; padding: 26px 40px 0 28px; display: flex; flex-direction: column; gap: 26px; max-width: 760px">
+        <div style="display: flex; gap: 12px; font-size: 15px; line-height: 1.6"><span style="color: #7F7B74; font-weight: 600" aria-hidden="true">›</span><p style="margin: 0; color: #FFFFFF; font-weight: 500">Tighten the hero spacing and make the button bigger.</p></div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; padding-left: 21px">
+          <div class="rc"><span>12:41:02</span><span><b>Flash</b></span><span>in <b>3,812</b></span><span>out <b>506</b></span><span>first token <b>0.62 s</b></span><span style="flex: 1"></span><button class="act">Retry with…</button><button class="act">Fork</button><button class="act">Copy</button></div>
+          <p style="margin: 0; font-size: 15px; line-height: 1.65; color: #E2DED7">Hero padding is now 96 px top and bottom, and the button is 48 px tall with a wider hit area. I changed two values in <a href="#">src/Hero.tsx</a> and one in <a href="#">src/styles.css</a>.</p>
+          <div class="mono" style="font-size: 12px; line-height: 1.7; color: #9C988F; white-space: pre; border-left: 1px solid #3A3936; padding-left: 14px">edit  src/Hero.tsx       <span style="color: #8FCB9B">+6</span> <span style="color: #E59C8C">−3</span>
+edit  src/styles.css     <span style="color: #8FCB9B">+1</span> <span style="color: #E59C8C">−1</span></div>
+        </div>
+
+        <div style="display: flex; gap: 12px; font-size: 15px; line-height: 1.6"><span style="color: #7F7B74; font-weight: 600" aria-hidden="true">›</span><p style="margin: 0; color: #FFFFFF; font-weight: 500">Does the build still pass?</p></div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; padding-left: 21px">
+          <div class="rc"><span style="color: #E8C547">12:42:19</span><span><b>Flash</b></span><span>in <b>4,377</b></span><span style="color: #E8C547">streaming</span></div>
+          <p style="margin: 0; font-size: 15px; line-height: 1.65; color: #E2DED7">Running the production build in the console below. So far: 41 modules transformed, no warnings<span style="display: inline-block; width: 7px; height: 17px; margin-left: 2px; background: #E8C547; vertical-align: -3px" aria-hidden="true"></span></p>
+        </div>
+      </div>
+
+      <div style="padding: 0 28px 16px">
+        <div style="border-top: 1px solid #2A2927; padding-top: 12px; display: flex; gap: 12px; align-items: flex-start">
+          <span style="color: #7F7B74; font-weight: 600; font-size: 15px; line-height: 1.6" aria-hidden="true">›</span>
+          <label for="ledgerMsg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+          <textarea id="ledgerMsg" rows="2" placeholder="Steer the run, or queue a follow-up with ⌥↵" style="flex: 1; border: 0; outline: none; resize: none; padding: 0; background: transparent; font: inherit; font-size: 15px; line-height: 1.6; color: #FFFFFF"></textarea>
+          <button style="height: 30px; padding: 0 12px; border: 1px solid #3A3936; border-radius: 5px; background: transparent; color: #ECE9E3; font: inherit; font-size: 12.5px; cursor: pointer">Stop  ⌘.</button>
+        </div>
+      </div>
+    </section>
+
+    <aside aria-label="Browser" style="width: 500px; flex: none; display: flex; flex-direction: column; border-left: 1px solid #2A2927">
+      <div style="height: 46px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid #2A2927; font-size: 12.5px; color: #9C988F">
+        <span style="color: #ECE9E3; font-weight: 600">Browser</span>
+        <span class="mono" style="flex: 1; font-size: 12px; color: #CFCBC4">localhost:3000</span>
+        <button class="act">Reload</button><button class="act">Pop out</button><button class="act" aria-label="Close browser">Close</button>
+      </div>
+      <div style="flex: 1; background: #F3F1EC; color: #1A1A19; display: flex; flex-direction: column">
+        <div style="display: flex; justify-content: space-between; padding: 18px 28px; font-size: 13px"><span style="font-weight: 700">Field Notes</span><span style="color: #5C5A55">Sign in</span></div>
+        <div style="flex: 1; padding: 64px 28px 0">
+          <div style="font-size: 38px; font-weight: 700; letter-spacing: -1px; line-height: 1.08">One line a day.<br>Read the year back<br>in December.</div>
+          <div style="margin-top: 28px; display: inline-flex; align-items: center; height: 48px; padding: 0 22px; background: #1A1A19; color: #F3F1EC; font-size: 15px; font-weight: 600">Start writing</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <section aria-label="Console" style="height: 232px; flex: none; display: flex; flex-direction: column; background: #121211; border-top: 1px solid #2E2D2B">
+    <div style="height: 30px; flex: none; display: flex; align-items: stretch; border-bottom: 1px solid #2E2D2B">
+      <div role="separator" aria-orientation="horizontal" aria-label="Resize console" style="width: 44px; display: flex; align-items: center; justify-content: center; cursor: row-resize; border-right: 1px solid #2E2D2B; color: #6E6B65; font-size: 11px">═</div>
+      <button class="ctab" style="color: #ECE9E3; background: #191918">npm run build</button>
+      <button class="ctab">npm run dev</button>
+      <button class="ctab">zsh</button>
+      <button class="ctab" aria-label="New terminal">+</button>
+      <span style="flex: 1"></span>
+      <span style="align-self: center; padding: 0 14px; font-size: 11.5px; color: #7F7B74">⌘J to hide</span>
+    </div>
+    <div class="mono" style="flex: 1; padding: 12px 16px 0 60px; font-size: 12px; line-height: 1.75; color: #CFCBC4; white-space: pre"><span style="color: #7F7B74">~/field-notes $</span> npm run build
+<span style="color: #7F7B74">building for production…</span>
+✓ 41 modules transformed
+dist/index.html                 <span style="color: #7F7B74">0.46 kB</span>
+dist/assets/index-3f9a.css      <span style="color: #7F7B74">4.81 kB</span>
+dist/assets/index-b21c.js      <span style="color: #7F7B74">61.20 kB</span><br><span style="color: #E8C547">✓ built in 1.92 s</span></div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

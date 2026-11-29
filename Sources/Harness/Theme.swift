@@ -3,26 +3,35 @@ import SwiftUI
 /// The "two wells" palette: a near-black window, slightly lighter rounded
 /// surfaces, and one warm yellow that only ever means "live".
 enum Theme {
-    static let window = Color(hex: 0x141413)
-    static let well = Color(hex: 0x1D1C1B)
-    static let raised = Color(hex: 0x272624)
-    static let control = Color(hex: 0x32312E)
-    static let controlHover = Color(hex: 0x3B3A37)
-    static let bubble = Color(hex: 0x2B2A28)
-    static let panel = Color(hex: 0x232220)
+    // Surfaces follow the Appearance settings, so reading one in a view's
+    // body redraws that view when the theme changes.
+    @MainActor static var window: Color { Appearance.shared.palette.window }
+    @MainActor static var well: Color { Appearance.shared.palette.well }
+    @MainActor static var raised: Color { Appearance.shared.palette.raised }
+    @MainActor static var control: Color { Appearance.shared.palette.control }
+    @MainActor static var controlHover: Color { Appearance.shared.palette.controlHover }
+    @MainActor static var bubble: Color { Appearance.shared.palette.bubble }
+    @MainActor static var panel: Color { Appearance.shared.palette.panel }
 
-    static let text = Color(hex: 0xECE9E3)
-    static let body = Color(hex: 0xE4E0D9)
-    static let nav = Color(hex: 0xDAD6CF)
-    static let secondary = Color(hex: 0xA19D95)
-    static let tertiary = Color(hex: 0x807C75)
+    @MainActor static var code: Color { Appearance.shared.palette.code }
 
-    static let live = Color(hex: 0xE8C547)
-    static let danger = Color(hex: 0xE59C8C)
+    @MainActor static var text: Color { Appearance.shared.palette.text }
+    @MainActor static var body: Color { Appearance.shared.palette.body }
+    @MainActor static var nav: Color { Appearance.shared.palette.nav }
+    @MainActor static var secondary: Color { Appearance.shared.palette.secondary }
+    @MainActor static var tertiary: Color { Appearance.shared.palette.tertiary }
+    /// Small facts under a title, like a model's context and price.
+    @MainActor static var meta: Color { Appearance.shared.palette.meta }
+    /// White in dark mode, black in light.
+    @MainActor static var ink: Color { Appearance.shared.palette.ink }
 
-    static let hover = Color.white.opacity(0.05)
-    static let selected = Color.white.opacity(0.08)
-    static let hairline = Color.white.opacity(0.06)
+    @MainActor static var live: Color { Appearance.shared.palette.live }
+    @MainActor static var danger: Color { Appearance.shared.palette.danger }
+    @MainActor static var success: Color { Appearance.shared.palette.success }
+
+    @MainActor static var hover: Color { ink.opacity(0.05) }
+    @MainActor static var selected: Color { ink.opacity(0.08) }
+    @MainActor static var hairline: Color { ink.opacity(0.06) }
 }
 
 /// One radius scale for the whole app. Nested shapes are concentric: an

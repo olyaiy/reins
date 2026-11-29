@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat with the browser, sidebar hidden</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#ECE9E3}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:#A19D95;cursor:pointer}
+.ib:hover{background:rgba(255,255,255,0.08);color:#ECE9E3}
+.badge{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;font-size:10px;font-weight:600}
+.ctl{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:#A19D95;font:inherit;font-size:13px;font-weight:500;cursor:pointer}.ctl:hover{background:rgba(255,255,255,0.08);color:#ECE9E3}
+.sq{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:10px;cursor:pointer}
+.user{align-self:flex-end;max-width:78%;padding:9px 14px;border-radius:14px 14px 5px 14px;background:#2B2A28;font-size:15px;line-height:1.5}
+.reply{margin:0;font-size:15px;line-height:1.65;color:#E4E0D9}
+textarea::placeholder{color:#807C75}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; gap: 0; padding: 8px; box-sizing: border-box; background: #141413; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif; color: #ECE9E3; overflow: hidden; position: relative">
+  <div aria-hidden="true" style="position: absolute; top: 24px; left: 18px; display: flex; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span></div>
+
+  <section aria-label="Chat" style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: #1D1C1B; border-radius: 14px">
+    <div style="height: 44px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 74px">
+      <button class="ib" aria-label="Show sidebar (Command-S)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+      <h1 style="margin: 0; font-size: 14px; font-weight: 600">Plan a 3-day trip to Tofino</h1>
+      <span style="font-size: 11.5px; color: #807C75; font-variant-numeric: tabular-nums">first token 1,120 ms</span>
+      <span style="flex: 1"></span>
+      <button class="ib" aria-label="Hide browser (Command-backslash)" style="color: #ECE9E3"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M14.5 4.5v15"></path></svg></button>
+    </div>
+
+    <div style="flex: 1; min-height: 0; overflow: hidden; padding: 18px 28px 0; display: flex; flex-direction: column; gap: 24px; max-width: 700px; width: 100%; box-sizing: border-box; align-self: center">
+      <div class="user">Plan three easy days in Tofino in March. We like short hikes and good food, no surfing.</div>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <p class="reply">March is storm season, so plan around the weather rather than the beaches.</p>
+        <p class="reply"><strong style="color: #ECE9E3">Day 1.</strong> Drive in, walk the Lighthouse Loop on the Wild Pacific Trail in Ucluelet (about 2.6 km), dinner in town.<br><strong style="color: #ECE9E3">Day 2.</strong> Rainforest Trail loops A and B in the park reserve in the morning, then storm watching from Cox Bay.<br><strong style="color: #ECE9E3">Day 3.</strong> Tonquin Trail to the beach, slow lunch, head home.</p>
+      </div>
+      <div class="user">Open the trail page so I can check the distances.</div>
+      <p class="reply">It's open on the right. The Lighthouse Loop is the short section at the south end.</p>
+    </div>
+
+    <div style="padding: 6px 16px 14px">
+      <div style="max-width: 740px; margin: 0 auto; display: flex; align-items: flex-end; gap: 6px; padding: 6px; border-radius: 16px; background: #272624">
+        <button class="sq" style="background: none; color: #A19D95" aria-label="Add"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+        <label for="cbMsg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+        <textarea id="cbMsg" rows="1" placeholder="Reply" style="flex: 1; border: 0; outline: none; resize: none; padding: 7px 0; background: transparent; font: inherit; font-size: 15px; line-height: 1.2; color: #ECE9E3"></textarea>
+        <button class="ctl"><span class="badge" style="background: rgba(201,116,74,0.18); color: #C9744A">A</span>Opus 5.5<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#807C75" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+        <button class="sq" style="background: #32312E; color: #807C75" aria-label="Send" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <div role="separator" aria-orientation="vertical" aria-label="Resize browser" style="width: 8px; flex: none; display: flex; align-items: center; justify-content: center; cursor: col-resize"><span style="width: 4px; height: 36px; border-radius: 999px; background: rgba(255,255,255,0.10)"></span></div>
+
+  <section aria-label="Browser" style="width: 600px; flex: none; display: flex; flex-direction: column; background: #1D1C1B; border-radius: 14px">
+    <div style="height: 44px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px">
+      <button class="ib" aria-label="Back"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg></button>
+      <span style="flex: 1; padding: 0 8px; font-size: 12.5px; color: #A19D95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">wildpacifictrail.com/trail-sections</span>
+      <button class="ib" aria-label="Reload"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M19 12a7 7 0 11-2.05-4.95M19 4.5v4h-4"></path></svg></button>
+      <button class="ib" aria-label="Hide browser"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M14.5 4.5v15"></path></svg></button>
+    </div>
+    <div style="flex: 1; margin: 0 8px 8px; border-radius: 6px; overflow: hidden; background: #FFFFFF; color: #1F2421; font-family: Georgia, serif">
+      <div style="height: 150px; background: #3F5B4E; display: flex; align-items: flex-end; padding: 0 28px 20px; box-sizing: border-box; color: #FFFFFF"><span style="font-size: 30px; letter-spacing: -0.3px">Trail sections</span></div>
+      <div style="padding: 22px 28px; display: flex; flex-direction: column; gap: 16px; font-family: -apple-system, sans-serif">
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) 70px; row-gap: 12px; font-size: 14px">
+          <span style="font-weight: 600">Lighthouse Loop</span><span style="text-align: right; font-variant-numeric: tabular-nums">2.6 km</span>
+          <span style="font-weight: 600">Big Beach to Brown's Beach</span><span style="text-align: right; font-variant-numeric: tabular-nums">2.8 km</span>
+          <span style="font-weight: 600">Ancient Cedars Loop</span><span style="text-align: right; font-variant-numeric: tabular-nums">1.0 km</span>
+          <span style="font-weight: 600">Artist Loops</span><span style="text-align: right; font-variant-numeric: tabular-nums">2.6 km</span>
+        </div>
+        <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #58605B">Placeholder copy for the mockup; the real app shows whatever page you open.</p>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

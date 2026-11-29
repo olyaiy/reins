@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Manuscript — chat with facing page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&amp;family=Newsreader:opsz,wght@6..72,400;6..72,500&amp;family=IBM+Plex+Mono:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2342D6;text-decoration:underline;text-underline-offset:3px}a:hover{color:#152B9E}
+.nav{display:block;width:100%;padding:5px 0;border:0;background:none;color:#121212;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav:hover{color:#2342D6}
+.cap{font-size:10.5px;font-weight:600;letter-spacing:0.09em;text-transform:uppercase;color:#6A6862}
+.gm{font-size:12px;line-height:1.5;color:#6A6862;font-variant-numeric:tabular-nums}
+.turn{display:grid;grid-template-columns:118px minmax(0,1fr);column-gap:24px}
+.reply{font-family:'Newsreader',Georgia,serif;font-size:17.5px;line-height:1.6;color:#1B1B1A;margin:0}
+.you{font-size:15px;line-height:1.6;color:#121212;margin:0}
+.ptab{border:0;background:none;padding:15px 0 13px;font:inherit;font-size:13px;cursor:pointer}
+.tbtn{border:0;background:none;padding:4px 0;font:inherit;font-size:12.5px;color:#5F5D58;cursor:pointer}
+.tbtn:hover{color:#121212}
+.gutter{width:13px;flex:none;cursor:col-resize;display:flex;justify-content:center;touch-action:none;position:relative}
+.gutter .line{width:1px;height:100%;background:#E6E4DF}
+.gutter:hover .line{background:#2342D6;width:2px}
+textarea::placeholder{color:#8C8A84}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #FCFCFA; font-family: 'Hanken Grotesk', sans-serif; color: #121212; overflow: hidden">
+
+  <aside style="width: 204px; flex: none; border-right: 1px solid #E6E4DF; display: flex; flex-direction: column; padding: 14px 18px 18px 20px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 24px">
+      <div style="display: flex; gap: 8px" aria-hidden="true">
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+      </div>
+      <button aria-label="Hide sidebar (Control-S)" style="border: 0; background: none; padding: 4px; color: #5F5D58; cursor: pointer; display: inline-flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+    <div style="margin-top: 30px; display: flex; flex-direction: column">
+      <button class="nav" style="font-weight: 600">New chat</button>
+      <button class="nav">Search</button>
+    </div>
+    <div style="margin-top: 30px; display: flex; flex-direction: column; flex: 1">
+      <span class="cap" style="margin-bottom: 6px">Today</span>
+      <button class="nav" style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; overflow: hidden; text-overflow: ellipsis; font-weight: 600">Pomodoro timer</span><span style="width: 6px; height: 6px; border-radius: 50%; background: #2342D6" aria-label="Writing"></span></button>
+      <button class="nav">Rust core vs pure Swift</button>
+      <button class="nav">RPC framing: split on LF only</button>
+      <span class="cap" style="margin: 18px 0 6px">This week</span>
+      <button class="nav">Regex for ISO 8601 dates</button>
+      <button class="nav">Tofino packing list</button>
+    </div>
+    <div style="display: flex; flex-direction: column; padding-top: 12px; border-top: 1px solid #E6E4DF">
+      <button class="nav">Agent config</button>
+      <button class="nav">Settings</button>
+    </div>
+  </aside>
+
+  <section aria-label="Chat" style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+    <div style="height: 52px; flex: none; display: flex; align-items: center; padding: 0 28px">
+      <h1 style="margin: 0; font-size: 13px; font-weight: 600">Pomodoro timer</h1>
+      <span style="font-size: 13px; color: #8C8A84; margin-left: 10px">Claude Opus 5.5, thinking high, no tools</span>
+    </div>
+
+    <div style="flex: 1; min-height: 0; overflow: hidden; padding: 26px 40px 0 36px; display: flex; flex-direction: column; gap: 30px">
+      <div class="turn">
+        <div class="gm"><span class="cap" style="display: block">You</span>21:04</div>
+        <p class="you">Make a pomodoro timer I can keep open while I work. 25 and 5, with a long break every fourth round.</p>
+      </div>
+      <div class="turn">
+        <div class="gm"><span class="cap" style="display: block">Opus 5.5</span>1.3 s · 412 tok</div>
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <p class="reply">Here it is, as one HTML file. Space starts and pauses, R resets. It runs 25 minutes of focus and 5 of rest, and every fourth round ends in a 15-minute break.</p>
+          <p class="you" style="font-size: 13.5px; color: #5F5D58">Artifact: <a href="#">Pomodoro timer, version 2</a> — on the facing page</p>
+        </div>
+      </div>
+      <div class="turn">
+        <div class="gm"><span class="cap" style="display: block">You</span>21:11</div>
+        <p class="you">Add a chime when a round ends, and make it quiet.</p>
+      </div>
+      <div class="turn">
+        <div class="gm" style="color: #2342D6"><span class="cap" style="display: block; color: #2342D6">Opus 5.5</span>writing…</div>
+        <p class="reply">Adding a short chime at 35% volume. It plays once at the end of each focus and break, and it respects the system's do-not-disturb<span style="display: inline-block; width: 8px; height: 19px; margin-left: 2px; background: #2342D6; vertical-align: -3px" aria-hidden="true"></span></p>
+      </div>
+    </div>
+
+    <div style="padding: 0 40px 22px 36px">
+      <div style="height: 1px; background: #E6E4DF; margin-bottom: 16px"></div>
+      <div class="turn" style="align-items: start">
+        <label for="msChat" class="cap" style="padding-top: 3px">You</label>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <textarea id="msChat" rows="2" placeholder="Reply, or steer while it writes" style="border: 0; outline: none; resize: none; padding: 0; background: transparent; font: inherit; font-size: 15px; line-height: 1.6; color: #121212"></textarea>
+          <div style="display: flex; gap: 18px; font-size: 12px; color: #8C8A84"><span>↵ steer</span><span>⌘. stop</span><span>Opus 5.5 ▾</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="gutter" role="separator" aria-orientation="vertical" aria-label="Resize facing page" onPointerDown="{{ onDown }}" onPointerMove="{{ onMove }}" onPointerUp="{{ onUp }}" onPointerCancel="{{ onUp }}"><span class="line"></span></div>
+
+  <aside aria-label="Facing page" style="width: {{ pageWidth }}px; flex: none; display: flex; flex-direction: column; background: #FFFFFF">
+    <div style="height: 52px; flex: none; display: flex; align-items: flex-end; gap: 22px; padding: 0 24px; border-bottom: 1px solid #E6E4DF">
+      <div role="tablist" aria-label="Facing page content" style="display: flex; gap: 22px">
+        <sc-for list="{{ tabs }}" as="tab" hint-placeholder-count="3">
+          <button class="ptab" role="tab" aria-selected="{{ tab.selected }}" onClick="{{ tab.pick }}" style="color: {{ tab.fg }}; font-weight: {{ tab.weight }}; box-shadow: {{ tab.rule }}">{{ tab.label }}</button>
+        </sc-for>
+      </div>
+      <div style="flex: 1"></div>
+      <span style="font-size: 12px; color: #8C8A84; font-variant-numeric: tabular-nums; padding-bottom: 15px">{{ pageWidth }} px</span>
+      <button class="tbtn" style="padding-bottom: 15px">Pop out</button>
+      <button class="tbtn" style="padding-bottom: 15px" aria-label="Close facing page">Close</button>
+    </div>
+
+    <sc-if value="{{ isArtifact }}" hint-placeholder-val="{{ true }}">
+      <div style="flex: 1; display: flex; flex-direction: column">
+        <div style="display: flex; gap: 16px; padding: 12px 24px; font-size: 12.5px; color: #6A6862; border-bottom: 1px solid #F0EEEA">
+          <span>Version</span><span>1</span><span style="color: #121212; font-weight: 600; text-decoration: underline; text-underline-offset: 3px">2</span><span style="color: #2342D6">3 · writing</span>
+          <span style="flex: 1"></span><span>Preview</span><span style="color: #C9C6BF">/</span><span>Source</span>
+        </div>
+        <div style="flex: 1; padding: 64px 0 0 56px; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 13px; color: #6A6862">Focus — round 2 of 4</span>
+          <span style="font-size: 128px; font-weight: 500; letter-spacing: -6px; line-height: 1; font-variant-numeric: tabular-nums">24:13</span>
+          <div style="display: flex; gap: 10px; margin-top: 26px">
+            <button style="height: 36px; padding: 0 18px; border: 1px solid #121212; border-radius: 6px; background: #121212; color: #FCFCFA; font: inherit; font-size: 14px; cursor: pointer">Pause</button>
+            <button style="height: 36px; padding: 0 18px; border: 1px solid #CFCCC5; border-radius: 6px; background: transparent; color: #121212; font: inherit; font-size: 14px; cursor: pointer">Reset</button>
+          </div>
+          <div style="margin-top: 48px; display: grid; grid-template-columns: 90px 60px; row-gap: 6px; font-size: 13px; color: #5F5D58">
+            <span>Focus</span><span style="color: #121212; font-variant-numeric: tabular-nums">25 min</span>
+            <span>Break</span><span style="color: #121212; font-variant-numeric: tabular-nums">5 min</span>
+            <span>Long break</span><span style="color: #121212; font-variant-numeric: tabular-nums">15 min</span>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isBrowser }}" hint-placeholder-val="{{ false }}">
+      <div style="flex: 1; display: flex; flex-direction: column">
+        <div style="display: flex; align-items: center; gap: 14px; padding: 10px 24px; border-bottom: 1px solid #F0EEEA; font-size: 12.5px; color: #6A6862">
+          <span>Back</span><span>Reload</span>
+          <label for="msUrl" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Address</label>
+          <input id="msUrl" value="localhost:5173" style="flex: 1; border: 0; border-bottom: 1px solid #E6E4DF; padding: 4px 0; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; color: #121212; background: transparent; outline: none">
+        </div>
+        <div style="flex: 1; display: flex; align-items: center; justify-content: center; font-size: 96px; font-weight: 500; letter-spacing: -4px; font-variant-numeric: tabular-nums">24:13</div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isTerminal }}" hint-placeholder-val="{{ false }}">
+      <div style="flex: 1; padding: 20px 24px; font-family: 'IBM Plex Mono', monospace; font-size: 12.5px; line-height: 1.8; white-space: pre; color: #2A2A28; background: #FAFAF8"><span style="color: #6A6862">~/pomodoro $</span> npm test
+✓ starts at 25:00
+✓ counts down once per second
+✓ switches to a 5-minute break
+✓ long break every fourth round
+✓ space toggles pause
+✓ r resets the round
+<span style="color: #6A6862">6 passed in 41 ms</span><br><span style="color: #6A6862">~/pomodoro $</span> </div>
+    </sc-if>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"startWidth":{"editor":"range","default":560,"min":360,"max":820,"step":10,"unit":"px"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tab: 'artifact', width: null };
+    this.drag = null;
+  }
+  renderVals() {
+    const width = this.state.width ?? this.props.startWidth ?? 560;
+    const defs = [
+      { id: 'artifact', label: 'Artifact' },
+      { id: 'browser', label: 'Browser' },
+      { id: 'terminal', label: 'Terminal' }
+    ];
+    const tabs = defs.map((d) => {
+      const on = d.id === this.state.tab;
+      return {
+        label: d.label,
+        selected: on ? 'true' : 'false',
+        fg: on ? '#121212' : '#6A6862',
+        weight: on ? '600' : '400',
+        rule: on ? 'inset 0 -2px 0 #121212' : 'none',
+        pick: () => this.setState({ tab: d.id })
+      };
+    });
+    return {
+      tabs,
+      pageWidth: Math.round(width),
+      isArtifact: this.state.tab === 'artifact',
+      isBrowser: this.state.tab === 'browser',
+      isTerminal: this.state.tab === 'terminal',
+      onDown: (e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        this.drag = { x: e.clientX, w: width };
+      },
+      onMove: (e) => {
+        if (!this.drag) return;
+        const next = Math.max(360, Math.min(820, this.drag.w - (e.clientX - this.drag.x)));
+        this.setState({ width: next });
+      },
+      onUp: () => { this.drag = null; }
+    };
+  }
+}
+</script>
+</body>
+</html>

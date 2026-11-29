@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent config · profiles</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+
+
+a{color:#ECE9E3}
+.nav{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border:0;border-radius:8px;background:none;color:#DAD6CF;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;box-sizing:border-box}
+.nav:hover{background:rgba(255,255,255,0.05)}
+.nav svg{color:#A19D95;flex:none}
+.nav .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav .k{font-size:11px;color:#807C75}
+.chat{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;color:#CFCBC4;font:inherit;font-size:13px;text-align:left;cursor:pointer;box-sizing:border-box}
+.chat .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:#A19D95;cursor:pointer}
+.ib:hover{background:rgba(255,255,255,0.08);color:#ECE9E3}
+.badge{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;font-size:10px;font-weight:600}
+.ctl{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border:0;border-radius:10px;background:transparent;color:#A19D95;font:inherit;font-size:13px;font-weight:500;cursor:pointer}.ctl:hover{background:rgba(255,255,255,0.08);color:#ECE9E3}
+.sq{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;border-radius:10px;cursor:pointer}
+textarea::placeholder{color:#807C75}
+
+.sec{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;margin-top:18px}
+.sec .h{font-size:13px;font-weight:600;color:#ECE9E3}
+.sec .n{font-size:12px;color:#807C75}
+.add{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:8px;background:#32312E;color:#DAD6CF;font:inherit;font-size:12.5px;cursor:pointer;margin-left:auto}
+.item{display:flex;align-items:center;gap:12px;height:48px;padding:0 10px;border-radius:8px}
+.item:hover{background:rgba(255,255,255,0.04)}
+.tile{width:30px;height:30px;border-radius:8px;background:#272624;display:inline-flex;align-items:center;justify-content:center;color:#CFCBC4;flex:none}
+.nm{font-size:13.5px;color:#ECE9E3}
+.ds{font-size:12px;color:#807C75}
+.src{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:5px;background:rgba(255,255,255,0.06);font-size:11px;color:#A19D95;margin-left:8px}
+.sw{position:relative;width:34px;height:20px;border:0;border-radius:999px;background:#3B3A37;flex:none;padding:0;cursor:pointer}
+.sw span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#A19D95}
+.sw.on{background:#ECE9E3}.sw.on span{left:16px;background:#141413}
+.chip{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px 0 9px;border-radius:8px;font-size:12.5px}
+.mono{font-family:ui-monospace,'SF Mono',Menlo,monospace}
+
+</style>
+</helmet>
+<div style="width:1440px;height:900px;display:flex;background:#141413;font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;color:#ECE9E3;overflow:hidden;position:relative">
+  <aside style="width: 236px; flex: none; display: flex; flex-direction: column; padding: 0 10px 14px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 44px; margin-top: 8px; padding-left: 8px">
+      <div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span></div>
+      <button class="ib" style="width: 28px; height: 28px" aria-label="Hide sidebar (Command-S)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+    <nav aria-label="Primary" style="display: flex; flex-direction: column; gap: 1px; margin-top: 6px">
+      <button class="nav"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="t">New chat</span><span class="k">⌘N</span></button>
+      <button class="nav"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="t">Search</span><span class="k">⌘K</span></button>
+    </nav>
+    <div style="padding: 20px 10px 6px; font-size: 11.5px; color: #807C75">Chats</div>
+    <div style="display: flex; flex-direction: column; gap: 1px; flex: 1">
+      <button class="chat"><span class="t">New chat</span></button>
+      <button class="chat"><span class="t">Plan a 3-day trip to Tofino</span></button>
+      <button class="chat"><span class="t">Explain RPC framing with JSONL</span></button>
+      <button class="chat"><span class="t">Rewrite my cover letter intro</span></button>
+      <button class="chat"><span class="t">Compare SQLite WAL and journal modes</span></button>
+      <button class="chat"><span class="t">Recipe ideas with leftover rice</span></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 1px; margin-top: 8px">
+      <button class="nav" style="background: rgba(255,255,255,0.08); color: #FFFFFF" aria-current="page"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span class="t">Agent config</span></button>
+      <button class="nav"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg><span class="t">Settings</span><span class="k">⌘,</span></button>
+    </div>
+  </aside>
+  <div style="flex:1;min-width:0;padding:8px 8px 8px 0;display:flex">
+    <section aria-label="Agent config" style="flex:1;display:flex;flex-direction:column;background:#1D1C1B;border-radius:14px;overflow:hidden">
+      <div style="height:44px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px 0 22px"><h1 style="margin:0;font-size:14px;font-weight:600">Agent config</h1><span style="flex:1"></span><span style="font-size:12px;color:#807C75">Each chat remembers its profile</span></div>
+      <div style="flex:1;display:flex;gap:36px;padding:0 28px 20px 12px;overflow:hidden"><div style="width:250px;flex:none;display:flex;flex-direction:column;gap:2px"><div style="font-size:11.5px;font-weight:500;color:#807C75;padding:6px 10px">Profiles</div><div class="item" style="height:56px;background:rgba(255,255,255,0.08);"><span class="tile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"></path></svg></span><div style="flex:1;min-width:0"><div class="nm">Minimal</div><div class="ds" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Prompt only · no tools</div></div></div><div class="item" style="height:56px;"><span class="tile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"></path></svg></span><div style="flex:1;min-width:0"><div class="nm">Coding</div><div class="ds" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">read, bash, edit, write · AGENTS.md</div></div></div><div class="item" style="height:56px;"><span class="tile"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"></path></svg></span><div style="flex:1;min-width:0"><div class="nm">Research</div><div class="ds" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">aside MCP · aside-web skill</div></div></div><div class="item" style="color:#A19D95;font-size:13px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New profile</div></div><div style="flex:1;max-width:660px;display:flex;flex-direction:column;gap:22px;padding-top:6px">
+  <div style="display:flex;align-items:center;gap:14px"><span class="tile" style="width:44px;height:44px;border-radius:12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"></path></svg></span><div><div style="font-size:18px;font-weight:600">Coding</div><div class="ds">Used by 3 chats · new chats in ~/code start here</div></div><span class="add" style="background:#272624">Duplicate</span></div>
+  <div><div style="font-size:12px;font-weight:500;color:#807C75;margin-bottom:8px">System prompt</div><div style="padding:12px 14px;border-radius:10px;background:#272624;font-size:13.5px;line-height:1.55">You are a careful pair programmer. Read before you edit, and keep changes small.</div></div>
+  <div><div style="font-size:12px;font-weight:500;color:#807C75;margin-bottom:8px">Tools</div><div style="display:flex;flex-wrap:wrap;gap:6px"><span class="chip" style="background:#ECE9E3;color:#141413"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 00-2 2v13a2 2 0 002 2h10a2 2 0 002-2V8.5z"></path><path d="M14 3.5v5h5"></path></svg>read</span><span class="chip" style="background:#ECE9E3;color:#141413"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"></path></svg>bash</span><span class="chip" style="background:#ECE9E3;color:#141413"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>edit</span><span class="chip" style="background:#ECE9E3;color:#141413"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 00-2 2v13a2 2 0 002 2h10a2 2 0 002-2V8.5z"></path><path d="M14 3.5v5h5M12 11v6M9 14h6"></path></svg>write</span><span class="chip" style="background:#272624;color:#A19D95"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"></path></svg>codemode</span><span class="chip" style="color:#807C75"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add</span></div></div>
+  <div><div style="font-size:12px;font-weight:500;color:#807C75;margin-bottom:8px">Skills and MCP</div><div style="display:flex;flex-wrap:wrap;gap:6px"><span class="chip" style="background:#272624;color:#A19D95"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"></path></svg>agent-desktop</span><span class="chip" style="background:#272624;color:#A19D95"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"></path></svg>aside-web</span><span class="chip" style="background:#272624;color:#A19D95"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 01-10 0zM12 16v5"></path></svg>aside</span><span class="chip" style="background:#272624;color:#A19D95"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 01-10 0zM12 16v5"></path></svg>aside-computer</span><span class="chip" style="color:#807C75"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add</span></div></div>
+  <div style="display:flex;gap:28px">
+    <div><div style="font-size:12px;font-weight:500;color:#807C75;margin-bottom:8px">Model</div><span style="display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:10px;background:#272624;font-size:13px;font-weight:500"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z"></path></svg>Sonnet 5.5<span style="color:#807C75"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></span></div>
+    <div><div style="font-size:12px;font-weight:500;color:#807C75;margin-bottom:8px">Context files</div><div style="display:flex;align-items:center;gap:10px;height:32px;font-size:13px">AGENTS.md <button class="sw on" role="switch" aria-checked="true" aria-label="Context files"><span></span></button></div></div>
+  </div>
+</div></div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -45,6 +45,11 @@ final class ChromeView: NSView {
     @objc private func windowChanged(_ note: Notification) { apply() }
 
     func apply() {
+        // Clear so the sidebar can be translucent; SwiftUI paints the colour.
+        if let window, window.isOpaque {
+            window.isOpaque = false
+            window.backgroundColor = .clear
+        }
         guard let window, !window.styleMask.contains(.fullScreen),
               let close = window.standardWindowButton(.closeButton),
               let titlebar = close.superview,

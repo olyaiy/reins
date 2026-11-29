@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat with stacked browser and terminal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#9CC2FF}a:hover{color:#C8DCFF}
+.row{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#D8D9DC;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;box-sizing:border-box}
+.row:hover{background:#1B1D20}
+.row .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:#9A9DA3;cursor:pointer}
+.icon-btn:hover{background:#24262A;color:#ECECEC}
+.ph{height:40px;flex:none;display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;border-bottom:1px solid #222428;font-size:12.5px;color:#C9CBCF}
+.term{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12px;line-height:1.75;white-space:pre}
+.vgrip{width:7px;flex:none;cursor:col-resize;display:flex;align-items:center;justify-content:center}
+.hgrip{height:7px;flex:none;cursor:row-resize;display:flex;align-items:center;justify-content:center}
+textarea::placeholder{color:#7D8189}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #0D0E0F; font-family: Inter, system-ui, sans-serif; color: #ECECEC; overflow: hidden">
+
+  <aside style="width: 232px; flex: none; display: flex; flex-direction: column; padding: 12px 10px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 0 0 8px">
+      <div style="display: flex; gap: 8px" aria-hidden="true">
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+      </div>
+      <button class="icon-btn" style="width: 32px; height: 32px" aria-label="Hide sidebar (Control-S)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 1px; margin-top: 14px">
+      <button class="row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="t">New chat</span></button>
+      <button class="row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="t">Search</span></button>
+    </div>
+    <div style="padding: 18px 10px 6px; font-size: 11.5px; font-weight: 500; color: #8C9098">Recents</div>
+    <div style="display: flex; flex-direction: column; gap: 1px; flex: 1">
+      <button class="row" style="background: #1B1D20"><span class="t">Field Notes landing page</span><span style="width: 7px; height: 7px; border-radius: 50%; background: {{accent}}" aria-label="Running"></span></button>
+      <button class="row"><span class="t">RPC framing: split on LF only</span></button>
+      <button class="row"><span class="t">Pomodoro timer artifact</span></button>
+      <button class="row"><span class="t">Rust core vs pure Swift</span></button>
+      <button class="row"><span class="t">Regex for ISO 8601 dates</span></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 1px; border-top: 1px solid #1F2124; padding-top: 8px">
+      <button class="row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span class="t">Agent config</span></button>
+      <button class="row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg><span class="t">Settings</span></button>
+    </div>
+  </aside>
+
+  <div style="flex: 1; min-width: 0; display: flex; padding: 8px 8px 8px 0; box-sizing: border-box">
+    <section aria-label="Chat" style="width: 500px; flex: none; display: flex; flex-direction: column; background: #131416; border: 1px solid #1F2124; border-radius: 12px; overflow: hidden">
+      <header style="height: 48px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 18px; border-bottom: 1px solid #1F2124">
+        <h1 style="margin: 0; flex: 1; font-size: 13.5px; font-weight: 600">Field Notes landing page</h1>
+        <button style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid #2A2C30; border-radius: 7px; background: #17181A; color: #C9CBCF; font: inherit; font-size: 12px; cursor: pointer">Layout: Stack<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 10l5 5 5-5"></path></svg></button>
+      </header>
+      <div style="flex: 1; min-height: 0; padding: 24px 22px 0; display: flex; flex-direction: column; gap: 18px; font-size: 14px; line-height: 1.6">
+        <div style="align-self: flex-end; max-width: 85%; background: #222428; padding: 9px 13px; border-radius: 14px">Tighten the hero spacing and make the button bigger.</div>
+        <div style="display: flex; flex-direction: column; gap: 10px; color: #DADBDE">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #232528; border-radius: 9px; background: #17181A; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #B5B8BE"><span style="flex: 1">src/Hero.tsx</span><span style="color: #8BD5A6">+6</span><span style="color: #F29B8B">−3</span></div>
+          <p style="margin: 0">Done — the hero padding is 96px now and the button is 48px tall. The browser on the right reloaded on its own.</p>
+        </div>
+        <div style="align-self: flex-end; max-width: 85%; background: #222428; padding: 9px 13px; border-radius: 14px">Nice. Does the build still pass?</div>
+        <div style="display: flex; flex-direction: column; gap: 10px; color: #DADBDE">
+          <p style="margin: 0">Yes. The production build finished in 1.9 s with no warnings — it's in the terminal below the browser.</p>
+        </div>
+      </div>
+      <div style="padding: 12px 14px 14px">
+        <div style="background: #1A1B1E; border: 1px solid #2A2C30; border-radius: 14px; padding: 12px 10px 8px 14px; display: flex; flex-direction: column; gap: 6px">
+          <label for="stackMsg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+          <textarea id="stackMsg" rows="1" placeholder="Reply…" style="border: 0; outline: none; resize: none; font: inherit; font-size: 14.5px; line-height: 1.5; color: #ECECEC; background: transparent; padding: 0"></textarea>
+          <div style="display: flex; align-items: center; gap: 6px">
+            <span style="font-size: 12px; color: #8C9098">DeepSeek V4.1 Flash · read, edit on</span>
+            <div style="flex: 1"></div>
+            <button aria-label="Send" style="width: 30px; height: 30px; border-radius: 9px; border: 0; background: {{accent}}; color: #0F1011; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="vgrip" role="separator" aria-orientation="vertical" aria-label="Resize panels"><span style="width: 3px; height: 40px; border-radius: 2px; background: #2C2E32"></span></div>
+
+    <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+      <section aria-label="Browser" style="flex: 1.35; min-height: 0; display: flex; flex-direction: column; background: #131416; border: 1px solid #1F2124; border-radius: 12px; overflow: hidden">
+        <div class="ph">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"></path></svg>
+          <span style="font-weight: 600">Browser</span>
+          <span style="flex: 1; margin: 0 10px; height: 26px; border-radius: 7px; background: #1C1D20; display: flex; align-items: center; padding: 0 10px; font-size: 12px; color: #A4A7AD">localhost:3000</span>
+          <button class="icon-btn" aria-label="Reload"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M19 12a7 7 0 11-2.05-4.95M19 4.5v4h-4"></path></svg></button>
+          <button class="icon-btn" aria-label="Maximize panel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"></path></svg></button>
+          <button class="icon-btn" aria-label="Close browser"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        </div>
+        <div style="flex: 1; background: #FBFAF7; color: #1A1A1A; display: flex; flex-direction: column">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 32px; font-size: 13px"><span style="font-weight: 700; letter-spacing: -0.2px">Field Notes</span><span style="display: flex; gap: 20px; color: #5A5A5A"><span>Features</span><span>Pricing</span><span>Sign in</span></span></div>
+          <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 48px; gap: 16px">
+            <span style="font-size: 40px; font-weight: 700; letter-spacing: -1.2px; line-height: 1.1">A quiet place<br>for daily notes.</span>
+            <span style="font-size: 15px; color: #5A5A5A; max-width: 380px">Write one line a day. Read the year back in December.</span>
+            <span style="display: inline-flex; align-items: center; height: 48px; padding: 0 26px; border-radius: 999px; background: #1A1A1A; color: #FBFAF7; font-size: 15px; font-weight: 600; margin-top: 6px">Start writing</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="hgrip" role="separator" aria-orientation="horizontal" aria-label="Resize browser and terminal"><span style="width: 40px; height: 3px; border-radius: 2px; background: #2C2E32"></span></div>
+
+      <section aria-label="Terminal" style="flex: 1; min-height: 0; display: flex; flex-direction: column; background: #101112; border: 1px solid #1F2124; border-radius: 12px; overflow: hidden">
+        <div class="ph">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"></path></svg>
+          <span style="font-weight: 600">Terminal</span>
+          <span style="display: flex; gap: 2px; margin-left: 8px"><span style="padding: 3px 9px; border-radius: 6px; background: #222428; color: #ECECEC; font-size: 12px">dev</span><span style="padding: 3px 9px; border-radius: 6px; color: #8C9098; font-size: 12px">build</span><span style="padding: 3px 9px; border-radius: 6px; color: #8C9098; font-size: 12px">+</span></span>
+          <div style="flex: 1"></div>
+          <button class="icon-btn" aria-label="Clear terminal"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"></path></svg></button>
+          <button class="icon-btn" aria-label="Close terminal"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+        </div>
+        <div style="flex: 1; padding: 12px 16px; color: #D6D6D6">
+          <div class="term"><span style="color: #8BD5A6">~/field-notes</span> <span style="color: #7D8189">$</span> npm run dev
+
+  dev server ready in <span style="color: #FFFFFF">212 ms</span>
+  <span style="color: #8BD5A6">➜</span>  Local:   <span style="color: #9CC2FF">http://localhost:3000/</span>
+
+<span style="color: #7D8189">12:41:07</span> reload  src/Hero.tsx
+<span style="color: #7D8189">12:41:19</span> reload  src/styles.css
+<span style="color: #7D8189">12:42:02</span> reload  src/Hero.tsx  <span style="color: #7D8189">(x2)</span>
+<span style="background: #D6D6D6"> </span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#B8F26B","options":["#B8F26B","#8DB4FF","#FFB067","#F0F0F0"]},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#B8F26B' };
+  }
+}
+</script>
+</body>
+</html>

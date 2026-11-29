@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench — native tiles</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0A63D9}a:hover{color:#084EA8}
+.sb{display:flex;align-items:center;gap:7px;width:100%;height:26px;padding:0 8px;border:0;border-radius:5px;background:none;color:#1F1F1F;font:inherit;font-size:13px;text-align:left;cursor:default}
+.sb .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb.sel{background:#0A63D9;color:#FFFFFF}
+.sb svg{color:#6E6E73;flex:none}
+.sb.sel svg{color:#FFFFFF}
+.sh{display:flex;align-items:center;gap:4px;height:22px;padding:0 8px;margin-top:12px;font-size:11px;font-weight:600;color:#86868B}
+.tile{display:flex;flex-direction:column;min-width:0;min-height:0;background:#FFFFFF}
+.th{height:28px;flex:none;display:flex;align-items:stretch;background:#F6F6F6;border-bottom:1px solid #DDDDDD}
+.tt{display:flex;align-items:center;gap:6px;padding:0 12px;border-right:1px solid #DDDDDD;font-size:12px;color:#6E6E73}
+.tt.on{background:#FFFFFF;color:#1F1F1F;margin-bottom:-1px}
+.ti{display:inline-flex;align-items:center;justify-content:center;width:26px;border:0;background:none;color:#86868B;cursor:default}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+textarea::placeholder{color:#86868B}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; flex-direction: column; background: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif; color: #1F1F1F; overflow: hidden">
+
+  <div style="height: 38px; flex: none; display: flex; align-items: center; background: #ECECEC; border-bottom: 1px solid #D4D4D4">
+    <div style="width: 220px; display: flex; align-items: center; gap: 8px; padding-left: 14px; box-sizing: border-box" aria-hidden="true">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+    </div>
+    <button aria-label="Hide sidebar (Control-S)" style="width: 30px; height: 24px; border: 0; border-radius: 5px; background: none; color: #6E6E73; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    <div style="flex: 1; text-align: center; font-size: 13px; font-weight: 600">Pomodoro timer <span style="font-weight: 400; color: #86868B">— Claude Opus 5.5</span></div>
+    <div style="display: flex; gap: 2px; padding-right: 10px" role="group" aria-label="Layout">
+      <button aria-label="One tile" style="width: 30px; height: 24px; border: 0; border-radius: 5px; background: none; color: #6E6E73; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect></svg></button>
+      <button aria-label="Two columns" style="width: 30px; height: 24px; border: 0; border-radius: 5px; background: none; color: #6E6E73; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><path d="M12 4.5v15"></path></svg></button>
+      <button aria-label="Column and stack" aria-pressed="true" style="width: 30px; height: 24px; border: 0; border-radius: 5px; background: #D9D9D9; color: #1F1F1F; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect><path d="M11 4.5v15M11 12h9.5"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="flex: 1; min-height: 0; display: flex">
+    <aside style="width: 220px; flex: none; background: #F2F2F1; border-right: 1px solid #D4D4D4; padding: 6px 10px; box-sizing: border-box; display: flex; flex-direction: column">
+      <button class="sb"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="t">New chat</span><span style="font-size: 11px; color: #86868B">⌘N</span></button>
+      <button class="sb"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="t">Search</span><span style="font-size: 11px; color: #86868B">⌘K</span></button>
+
+      <div class="sh"><svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 8l6 8 6-8z"></path></svg>Open in this chat</div>
+      <button class="sb"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 00-2 2v13a2 2 0 002 2h10a2 2 0 002-2V8.5z"></path><path d="M14 3.5v5h5"></path></svg><span class="t">Pomodoro timer</span><span style="font-size: 11px; color: #86868B">v3</span></button>
+      <button class="sb"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"></path></svg><span class="t">localhost:5173</span></button>
+      <button class="sb"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"></path></svg><span class="t">zsh — pomodoro</span></button>
+
+      <div class="sh"><svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 8l6 8 6-8z"></path></svg>Chats</div>
+      <button class="sb sel"><span class="t">Pomodoro timer</span></button>
+      <button class="sb"><span class="t">RPC framing: split on LF only</span></button>
+      <button class="sb"><span class="t">Rust core vs pure Swift</span></button>
+      <button class="sb"><span class="t">Regex for ISO 8601 dates</span></button>
+      <button class="sb"><span class="t">Tofino packing list</span></button>
+      <button class="sb"><span class="t">Reply to the landlord</span></button>
+
+      <div style="flex: 1"></div>
+      <button class="sb"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span class="t">Agent config</span></button>
+      <button class="sb"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg><span class="t">Settings</span></button>
+    </aside>
+
+    <div style="flex: 1; min-width: 0; display: flex; background: #DDDDDD; gap: 1px">
+      <section class="tile" aria-label="Chat" style="width: 560px; flex: none">
+        <div class="th"><span class="tt on">Chat</span><span style="flex: 1"></span><span style="align-self: center; padding-right: 10px; font-size: 11.5px; color: #86868B">no tools</span></div>
+        <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; font-size: 13px; line-height: 1.55">
+          <div style="padding: 12px 16px; background: #F7F7F7; border-bottom: 1px solid #EEEEEE"><div style="font-size: 11px; font-weight: 600; color: #86868B; margin-bottom: 2px">You</div>Make a pomodoro timer I can keep open while I work. 25 and 5, with a long break every fourth round.</div>
+          <div style="padding: 12px 16px; border-bottom: 1px solid #EEEEEE"><div style="font-size: 11px; font-weight: 600; color: #86868B; margin-bottom: 2px">Opus 5.5</div>Here it is as one HTML file — it's open in the tile on the right. Space starts and pauses, R resets.</div>
+          <div style="padding: 12px 16px; background: #F7F7F7; border-bottom: 1px solid #EEEEEE"><div style="font-size: 11px; font-weight: 600; color: #86868B; margin-bottom: 2px">You</div>Add a quiet chime when a round ends. Then run the tests.</div>
+          <div style="padding: 12px 16px; border-bottom: 1px solid #EEEEEE"><div style="font-size: 11px; font-weight: 600; color: #86868B; margin-bottom: 2px">Opus 5.5</div>Version 3 plays a chime at 35% volume at the end of each phase. I ran <span class="mono" style="font-size: 12px">npm test</span> in the terminal below: 6 of 6 pass.</div>
+        </div>
+        <div style="padding: 10px 12px; border-top: 1px solid #E5E5E5">
+          <div style="border: 1px solid #CFCFCF; border-radius: 6px; padding: 7px 8px 6px 10px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 0 0 3px rgba(10,99,217,0.18); border-color: #6FA2EA">
+            <label for="wbMsg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+            <textarea id="wbMsg" rows="2" placeholder="Message" style="border: 0; outline: none; resize: none; padding: 0; font: inherit; font-size: 13px; line-height: 1.5; color: #1F1F1F"></textarea>
+            <div style="display: flex; align-items: center; gap: 6px">
+              <button style="height: 22px; padding: 0 8px; border: 1px solid #D0D0D0; border-radius: 5px; background: #FFFFFF; font: inherit; font-size: 12px; color: #1F1F1F; box-shadow: 0 0.5px 1px rgba(0,0,0,0.08)">Opus 5.5 ⌄</button>
+              <button style="height: 22px; padding: 0 8px; border: 1px solid #D0D0D0; border-radius: 5px; background: #FFFFFF; font: inherit; font-size: 12px; color: #1F1F1F; box-shadow: 0 0.5px 1px rgba(0,0,0,0.08)">High ⌄</button>
+              <span style="flex: 1"></span>
+              <span style="font-size: 11.5px; color: #86868B">↵ send</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+        <section class="tile" aria-label="Artifact" style="flex: 1.25">
+          <div class="th">
+            <span class="tt on"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 00-2 2v13a2 2 0 002 2h10a2 2 0 002-2V8.5z"></path><path d="M14 3.5v5h5"></path></svg>Pomodoro timer</span>
+            <span class="tt"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17"></path></svg>localhost:5173</span>
+            <span style="flex: 1"></span>
+            <span style="align-self: center; display: flex; gap: 0; margin-right: 6px; border: 1px solid #D0D0D0; border-radius: 5px; overflow: hidden; font-size: 11.5px"><span style="padding: 2px 8px; background: #FFFFFF">Preview</span><span style="padding: 2px 8px; color: #6E6E73; border-left: 1px solid #D0D0D0">Source</span></span>
+            <button class="ti" aria-label="Pop out"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5L11 13M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"></path></svg></button>
+            <button class="ti" aria-label="Close tile"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+          </div>
+          <div style="flex: 1; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 10px">
+            <span style="font-size: 12px; color: #86868B">Focus · round 2 of 4</span>
+            <span style="font-size: 96px; font-weight: 300; letter-spacing: -3px; line-height: 1; font-variant-numeric: tabular-nums">24:13</span>
+            <span style="display: flex; gap: 8px; margin-top: 8px"><span style="height: 26px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 6px; background: #0A63D9; color: #FFFFFF; font-size: 13px">Pause</span><span style="height: 26px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 6px; border: 1px solid #D0D0D0; font-size: 13px">Reset</span></span>
+          </div>
+        </section>
+
+        <section class="tile" aria-label="Terminal" style="flex: 1; background: #1E1E1E">
+          <div class="th" style="background: #2A2A2A; border-bottom-color: #3A3A3A">
+            <span class="tt on" style="background: #1E1E1E; color: #E5E5E5; border-right-color: #3A3A3A"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect><path d="M7.5 9.5l3 2.5-3 2.5"></path></svg>zsh — pomodoro</span>
+            <span class="tt" style="color: #9A9A9A; border-right-color: #3A3A3A">+</span>
+            <span style="flex: 1"></span>
+            <button class="ti" style="color: #9A9A9A" aria-label="Close tile"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+          </div>
+          <div class="mono" style="flex: 1; padding: 10px 14px; font-size: 12px; line-height: 1.7; color: #D4D4D4; white-space: pre"><span style="color: #7FB98A">~/pomodoro</span> $ npm test
+✓ starts at 25:00
+✓ counts down once per second
+✓ switches to a 5-minute break
+✓ long break every fourth round
+✓ space toggles pause
+✓ r resets the round
+<span style="color: #9A9A9A">6 passed · 41 ms</span><br><span style="color: #7FB98A">~/pomodoro</span> $ <span style="background: #D4D4D4"> </span></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div style="height: 24px; flex: none; display: flex; align-items: center; gap: 18px; padding: 0 12px; background: #F2F2F1; border-top: 1px solid #D4D4D4; font-size: 11.5px; color: #6E6E73; font-variant-numeric: tabular-nums">
+    <span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #34A853"></span>Ready</span>
+    <span>Claude Opus 5.5 · high · no tools</span>
+    <span>first token 1.31 s</span>
+    <span>412 tokens out</span>
+    <span style="flex: 1"></span>
+    <span>3 tiles</span>
+    <span>Pi 1.6.0</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

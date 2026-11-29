@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Run spine</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ECE9E3;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#6E6B65}
+.nav{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border:0;border-radius:8px;background:none;color:#DAD6CF;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;box-sizing:border-box}
+.nav:hover{background:rgba(255,255,255,0.05)}
+.nav svg{color:#A19D95;flex:none}
+.nav .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav .k{font-size:11px;color:#77736C}
+.chat{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;color:#CFCBC4;font:inherit;font-size:13px;text-align:left;cursor:pointer;box-sizing:border-box}
+.chat .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:999px;background:none;color:#A19D95;cursor:pointer}
+.ib:hover{background:rgba(255,255,255,0.07);color:#FFFFFF}
+.step{display:flex;gap:16px;position:relative}
+.node{width:28px;flex:none;display:flex;justify-content:center;padding-top:2px}
+.dot{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;background:#141413}
+.meta{font-size:11.5px;color:#8E8A82;font-variant-numeric:tabular-nums}
+.tool{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px 0 4px;border:0;border-radius:999px;background:none;color:#CFCBC4;font:inherit;font-size:13px;cursor:pointer}
+.tool:hover{background:rgba(255,255,255,0.05)}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+.dl{display:flex;gap:14px;white-space:pre;padding:0 16px}
+.dl .n{width:22px;text-align:right;color:#5E5B55}
+textarea::placeholder{color:#807C75}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #141413; font-family: 'Schibsted Grotesk', sans-serif; color: #ECE9E3; overflow: hidden">
+
+  <aside style="width: 236px; flex: none; display: flex; flex-direction: column; padding: 12px 10px 14px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 28px; padding-left: 8px">
+      <div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span></div>
+      <button class="ib" style="width: 28px; height: 28px; border-radius: 7px" aria-label="Hide sidebar (Control-S)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+    <nav aria-label="Primary" style="display: flex; flex-direction: column; gap: 1px; margin-top: 16px">
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="t">New chat</span><span class="k">⌘N</span></button>
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="t">Search</span><span class="k">⌘K</span></button>
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="3.5" width="12" height="13" rx="2.5"></rect><path d="M5.5 7.5v10a3 3 0 003 3h8"></path></svg><span class="t">Artifacts</span></button>
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"></path></svg><span class="t">Terminals</span></button>
+    </nav>
+    <div style="padding: 20px 10px 6px; font-size: 11.5px; color: #77736C">Chats</div>
+    <div style="display: flex; flex-direction: column; gap: 1px; flex: 1">
+      <button class="chat" style="background: rgba(255,255,255,0.08); color: #FFFFFF"><span class="t">Field Notes landing page</span><span style="width: 6px; height: 6px; border-radius: 50%; background: #E8C547" aria-label="Running"></span></button>
+      <button class="chat"><span class="t">Pomodoro timer</span></button>
+      <button class="chat"><span class="t">RPC framing: split on LF only</span></button>
+      <button class="chat"><span class="t">Rust core vs pure Swift</span></button>
+      <button class="chat"><span class="t">Regex for ISO 8601 dates</span></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 1px">
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span class="t">Agent config</span></button>
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg><span class="t">Settings</span></button>
+    </div>
+  </aside>
+
+  <div style="flex: 1; min-width: 0; display: flex; background: #1A1A19; border-radius: 14px; margin: 8px 8px 8px 0; overflow: hidden">
+    <section aria-label="Chat" style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+      <div style="height: 50px; flex: none; display: flex; align-items: center; padding: 0 26px">
+        <h1 style="margin: 0; font-size: 14px; font-weight: 600; flex: 1">Field Notes landing page</h1>
+        <span class="meta">7 steps · 8,189 tokens</span>
+      </div>
+
+      <div style="flex: 1; min-height: 0; overflow: hidden; padding: 16px 32px 0 22px; position: relative">
+        <div aria-hidden="true" style="position: absolute; left: 35px; top: 34px; bottom: 0; width: 2px; border-radius: 2px; background: #2E2D2A"></div>
+
+        <div style="display: flex; flex-direction: column; gap: 18px; max-width: 640px">
+          <div class="step">
+            <div class="node"><span class="dot" style="box-shadow: inset 0 0 0 2px #6E6B65"></span></div>
+            <div style="flex: 1; padding-top: 2px"><div class="meta">You · 12:40</div><p style="margin: 4px 0 0; font-size: 15px; line-height: 1.55; color: #FFFFFF; font-weight: 500">Tighten the hero spacing and make the button bigger.</p></div>
+          </div>
+
+          <div class="step">
+            <div class="node"><span class="dot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A19D95" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"></circle><path d="M20 20l-4-4"></path></svg></span></div>
+            <button class="tool">Read 2 files<span class="meta">Hero.tsx, styles.css</span></button>
+          </div>
+
+          <div class="step">
+            <div class="node"><span class="dot" style="background: #E8C547; box-shadow: 0 0 0 4px rgba(232,197,71,0.18)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#141413" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></span></div>
+            <button class="tool" style="background: rgba(232,197,71,0.10); color: #FFFFFF" aria-pressed="true">Edited Hero.tsx<span style="color: #8FCB9B">+6</span><span style="color: #E59C8C">−3</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E8C547" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+          </div>
+
+          <div class="step">
+            <div class="node"><span class="dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A19D95" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></span></div>
+            <button class="tool">Edited styles.css<span style="color: #8FCB9B">+1</span><span style="color: #E59C8C">−1</span></button>
+          </div>
+
+          <div class="step">
+            <div class="node"><span class="dot" style="background: #ECE9E3"><span style="width: 8px; height: 8px; border-radius: 50%; background: #141413"></span></span></div>
+            <div style="flex: 1; padding-top: 2px"><div class="meta">Flash · first token 0.62 s · 506 out</div><p style="margin: 4px 0 0; font-size: 15px; line-height: 1.65; color: #E4E0D9">Hero padding is 96 px now and the button is 48 px tall with a wider hit area.</p></div>
+          </div>
+
+          <div class="step">
+            <div class="node"><span class="dot" style="box-shadow: inset 0 0 0 2px #6E6B65"></span></div>
+            <div style="flex: 1; padding-top: 2px"><div class="meta">You · 12:42</div><p style="margin: 4px 0 0; font-size: 15px; line-height: 1.55; color: #FFFFFF; font-weight: 500">Does the build still pass?</p></div>
+          </div>
+
+          <div class="step">
+            <div class="node"><span class="dot" style="box-shadow: inset 0 0 0 2px #E8C547"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E8C547" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 8l4 4-4 4M12 17h7"></path></svg></span></div>
+            <button class="tool">Running <span class="mono" style="font-size: 12px">npm run build</span><span class="meta" style="color: #E8C547">41 modules</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div style="padding: 12px 22px 18px 60px">
+        <div style="display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 22px; background: #262523; max-width: 600px">
+          <button class="ib" aria-label="Add a file or panel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+          <label for="tlMsg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+          <textarea id="tlMsg" rows="1" placeholder="Steer the run" style="flex: 1; border: 0; outline: none; resize: none; padding: 5px 4px; background: transparent; font: inherit; font-size: 15px; line-height: 1.5; color: #FFFFFF"></textarea>
+          <button aria-label="Stop" style="width: 32px; height: 32px; border: 0; border-radius: 999px; background: #ECE9E3; color: #141413; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"></rect></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <aside aria-label="Step detail" style="width: 540px; flex: none; background: #201F1D; display: flex; flex-direction: column">
+      <div style="height: 50px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 20px">
+        <span style="width: 24px; height: 24px; border-radius: 999px; background: #E8C547; display: inline-flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#141413" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></span>
+        <span style="font-size: 13.5px; font-weight: 600">src/Hero.tsx</span>
+        <span class="meta">step 3 of 7</span>
+        <span style="flex: 1"></span>
+        <button class="ib" aria-label="Previous step"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+        <button class="ib" aria-label="Next step"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+        <button class="ib" aria-label="Close step"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      </div>
+      <div class="mono" style="flex: 1; padding: 10px 0; font-size: 12.5px; line-height: 1.85; color: #CFCBC4">
+        <div class="dl"><span class="n">12</span>export function Hero() {</div>
+        <div class="dl"><span class="n">13</span>  return (</div>
+        <div class="dl" style="background: rgba(229,156,140,0.10); color: #E8B2A6"><span class="n">14</span>    &lt;section className="pt-16 pb-16"&gt;</div>
+        <div class="dl" style="background: rgba(143,203,155,0.10); color: #B3E0BC"><span class="n">14</span>    &lt;section className="pt-24 pb-24"&gt;</div>
+        <div class="dl"><span class="n">15</span>      &lt;h1&gt;One line a day.&lt;/h1&gt;</div>
+        <div class="dl"><span class="n">16</span>      &lt;p&gt;Read the year back in December.&lt;/p&gt;</div>
+        <div class="dl" style="background: rgba(229,156,140,0.10); color: #E8B2A6"><span class="n">17</span>      &lt;Button size="md"&gt;</div>
+        <div class="dl" style="background: rgba(143,203,155,0.10); color: #B3E0BC"><span class="n">17</span>      &lt;Button size="lg" className="h-12 px-6"&gt;</div>
+        <div class="dl"><span class="n">18</span>        Start writing</div>
+        <div class="dl"><span class="n">19</span>      &lt;/Button&gt;</div>
+        <div class="dl"><span class="n">20</span>    &lt;/section&gt;</div>
+        <div class="dl"><span class="n">21</span>  );</div>
+        <div class="dl"><span class="n">22</span>}</div>
+      </div>
+      <div style="display: flex; gap: 8px; padding: 14px 16px 16px">
+        <button style="display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 10px; border: 0; border-radius: 999px; background: #2E2D2A; color: #ECE9E3; font: inherit; font-size: 13px; cursor: pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14l-5-5 5-5M4 9h11a5 5 0 010 10h-3"></path></svg>Undo this step</button>
+        <button style="display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px 0 10px; border: 0; border-radius: 999px; background: #2E2D2A; color: #ECE9E3; font: inherit; font-size: 13px; cursor: pointer"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"></circle><circle cx="6" cy="18" r="2.5"></circle><circle cx="18" cy="9" r="2.5"></circle><path d="M6 8.5v7M18 11.5c0 3-3 4-7 4H8.5"></path></svg>Fork from here</button>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

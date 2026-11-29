@@ -226,7 +226,7 @@ struct ModelPanel: View {
         .background(Theme.panel, in: .rect(cornerRadius: Radius.well, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.08))
+                .strokeBorder(Theme.ink.opacity(0.08))
         )
         .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
         .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
@@ -369,7 +369,7 @@ struct ModelPanel: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Label("\(info.name) is connected", systemImage: "checkmark.circle.fill")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(Color(hex: 0x8FCB9B))
+                        .foregroundStyle(Theme.success)
                     Text("Its models appear in new chats. Press ⌘N to start one.")
                         .font(.system(size: 12.5))
                         .foregroundStyle(Theme.secondary)
@@ -488,7 +488,7 @@ struct ModelPanel: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.title)
                             .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
-                            .foregroundStyle(isCurrent || isHighlighted ? Color.white : Color(hex: 0xCFCBC4))
+                            .foregroundStyle(isCurrent || isHighlighted ? Theme.ink : Theme.nav)
                             .lineLimit(1)
                         ModelFacts(model: entry.model)
                     }
@@ -587,7 +587,7 @@ struct ModelPanel: View {
                     .transition(.opacity)
             }
         }
-        .background(Color.white.opacity(0.025))
+        .background(Theme.ink.opacity(0.025))
     }
 
     static func levelName(_ level: String) -> String {
@@ -717,7 +717,7 @@ private struct RailButton<Icon: View>: View {
                         .transition(.scale.combined(with: .opacity))
                 }
             }
-            .foregroundStyle(isSelected || hovered ? Theme.text : dimmed ? Theme.tertiary : Color(hex: 0xBDB9B1))
+            .foregroundStyle(isSelected || hovered ? Theme.text : dimmed ? Theme.tertiary : Theme.nav)
             .opacity(dimmed && !isSelected && !hovered ? 0.7 : 1)
             .padding(.horizontal, 10)
             .frame(height: 34)
@@ -779,7 +779,7 @@ private struct ModelFacts: View {
         }
         .font(.system(size: 12))
         .monospacedDigit()
-        .foregroundStyle(Color(hex: 0x86827A))
+        .foregroundStyle(Theme.meta)
         .lineLimit(1)
     }
 

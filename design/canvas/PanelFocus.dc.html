@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Focus stage with document tabs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3358D4}a:hover{color:#203C9C}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:7px;background:transparent;color:#6B6862;cursor:pointer}
+.icon-btn:hover{background:#ECE9E2;color:#1D1C1A}
+.dtab{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 10px 0 12px;border:0;border-radius:9px 9px 0 0;background:transparent;color:#6B6862;font:inherit;font-size:12.5px;cursor:pointer;max-width:220px}
+.dtab:hover{color:#1D1C1A}
+.dtab .x{display:inline-flex;width:18px;height:18px;border-radius:5px;align-items:center;justify-content:center;color:#8E8A82}
+.tb{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#55524C;font:inherit;font-size:12.5px;cursor:pointer}
+.tb:hover{background:#F0EEE8;color:#1D1C1A}
+.code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12.5px;line-height:1.8;white-space:pre}
+.ln{color:#B0ACA3;text-align:right;user-select:none}
+textarea::placeholder{color:#77736B}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1D1C1A; overflow: hidden">
+
+  <section aria-label="Chat" style="width: 400px; flex: none; display: flex; flex-direction: column; border-right: 1px solid #E3E0D8">
+    <header style="height: 52px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px 0 16px">
+      <div style="display: flex; gap: 8px; margin-right: 10px" aria-hidden="true">
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+      </div>
+      <button class="icon-btn" aria-label="Show sidebar (Control-S)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+      <h1 style="margin: 0 0 0 4px; flex: 1; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Pomodoro timer artifact</h1>
+      <button class="icon-btn" aria-label="New chat"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+    </header>
+    <div style="flex: 1; min-height: 0; padding: 14px 18px 0; display: flex; flex-direction: column; gap: 16px; font-size: 14px; line-height: 1.6">
+      <div style="align-self: flex-end; max-width: 88%; background: #ECE9E2; padding: 9px 13px; border-radius: 14px">Add a sound when a round ends, and let me change the lengths.</div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <p style="margin: 0">Version 3 adds a soft chime at the end of each round and a settings row for focus, short and long break lengths. Settings are saved in the browser.</p>
+        <div style="display: flex; flex-direction: column; gap: 0; border: 1px solid #E3E0D8; border-radius: 12px; overflow: hidden; background: #FFFFFF">
+          <button style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; border-bottom: 1px solid #F0EEE8; background: #F4F6FE; font: inherit; font-size: 13px; text-align: left; cursor: pointer"><span style="width: 7px; height: 7px; border-radius: 50%; background: #3358D4" aria-hidden="true"></span><span style="flex: 1; font-weight: 600">Pomodoro timer · v3</span><span style="color: #3358D4; font-size: 12px">Showing</span></button>
+          <button style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 0; background: #FFFFFF; font: inherit; font-size: 13px; text-align: left; color: #55524C; cursor: pointer"><span style="width: 7px; height: 7px; border-radius: 50%; background: #CFCBC2" aria-hidden="true"></span><span style="flex: 1">Pomodoro timer · v2</span><span style="font-size: 12px">Compare</span></button>
+        </div>
+      </div>
+      <div style="align-self: flex-end; max-width: 88%; background: #ECE9E2; padding: 9px 13px; border-radius: 14px">Make the chime quieter.</div>
+      <div style="display: flex; align-items: center; gap: 8px; color: #6B6862; font-size: 13px">
+        <span style="display: inline-flex; gap: 3px" aria-hidden="true"><span style="width: 5px; height: 5px; border-radius: 50%; background: #8E8A82"></span><span style="width: 5px; height: 5px; border-radius: 50%; background: #B0ACA3"></span><span style="width: 5px; height: 5px; border-radius: 50%; background: #CFCBC2"></span></span>
+        Writing version 4
+      </div>
+    </div>
+    <div style="padding: 10px 14px 14px">
+      <div style="background: #FFFFFF; border: 1px solid #E3E0D8; border-radius: 16px; box-shadow: 0 6px 20px rgba(29,28,26,0.05); padding: 11px 8px 7px 14px; display: flex; flex-direction: column; gap: 4px">
+        <label for="focusMsg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+        <textarea id="focusMsg" rows="1" placeholder="Steer while it writes…" style="border: 0; outline: none; resize: none; font: inherit; font-size: 14.5px; line-height: 1.5; background: transparent; padding: 0"></textarea>
+        <div style="display: flex; align-items: center">
+          <span style="font-size: 12px; color: #6B6862">Claude Opus 5.5</span>
+          <div style="flex: 1"></div>
+          <button aria-label="Stop" style="width: 30px; height: 30px; border-radius: 50%; border: 0; background: #ECE9E2; color: #1D1C1A; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor"></rect></svg></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Stage" style="flex: 1; min-width: 0; display: flex; flex-direction: column; background: #EFEDE7">
+    <div style="height: 52px; flex: none; display: flex; align-items: flex-end; gap: 2px; padding: 0 10px">
+      <button class="dtab" style="background: #FFFFFF; color: #1D1C1A; font-weight: 500"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M14 3.5H7a2 2 0 00-2 2v13a2 2 0 002 2h10a2 2 0 002-2V8.5z"></path><path d="M14 3.5v5h5"></path></svg>Pomodoro timer<span class="x" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></span></button>
+      <button class="dtab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17"></path></svg>localhost:5173</button>
+      <button class="dtab"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"></path></svg>zsh — pomodoro</button>
+      <button class="icon-btn" style="margin-bottom: 2px" aria-label="New tab"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+      <div style="flex: 1"></div>
+      <button class="icon-btn" style="margin-bottom: 11px" aria-label="Exit focus"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"></path></svg></button>
+    </div>
+
+    <div style="flex: 1; min-height: 0; margin: 0 10px 10px; background: #FFFFFF; border-radius: 0 12px 12px 12px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 1px 2px rgba(29,28,26,0.05)">
+      <div style="height: 44px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 10px; border-bottom: 1px solid #F0EEE8">
+        <div style="display: flex; padding: 2px; background: #F2F0EA; border-radius: 8px; font-size: 12.5px"><span style="padding: 4px 10px; border-radius: 6px; color: #6B6862">Preview</span><span style="padding: 4px 10px; border-radius: 6px; color: #6B6862">Code</span><span style="padding: 4px 10px; border-radius: 6px; background: #FFFFFF; color: #1D1C1A; font-weight: 500; box-shadow: 0 1px 2px rgba(29,28,26,0.1)">Split</span></div>
+        <div style="display: flex; align-items: center; gap: 2px; margin-left: 12px; font-size: 12.5px; color: #6B6862">
+          <span style="padding: 4px 8px">v1</span><span style="padding: 4px 8px">v2</span><span style="padding: 4px 8px; border-radius: 6px; background: #EEF1FD; color: #3358D4; font-weight: 600">v3</span><span style="padding: 4px 8px; color: #B0ACA3">v4…</span>
+        </div>
+        <div style="flex: 1"></div>
+        <button class="tb">Copy</button>
+        <button class="tb">Download</button>
+        <button class="tb"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4.5h5.5V10M19.5 4.5L11 13M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"></path></svg>Pop out</button>
+      </div>
+      <div style="flex: 1; min-height: 0; display: flex">
+        <div style="flex: 1; min-width: 0; display: flex; gap: 16px; padding: 16px 0 0 12px; background: #FCFBF9; border-right: 1px solid #F0EEE8; overflow: hidden">
+          <div class="code ln">1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20</div>
+          <div class="code" style="color: #3F3D39"><span style="color: #8A5A9C">const</span> lengths = load() ?? { focus: <span style="color: #B4532A">25</span>, short: <span style="color: #B4532A">5</span>, long: <span style="color: #B4532A">15</span> };
+<span style="color: #8A5A9C">let</span> round = <span style="color: #B4532A">1</span>, phase = <span style="color: #2E7D5B">'focus'</span>, left = lengths.focus * <span style="color: #B4532A">60</span>;
+
+<span style="color: #8A5A9C">const</span> chime = <span style="color: #8A5A9C">new</span> Audio(<span style="color: #2E7D5B">'chime.mp3'</span>);
+chime.volume = <span style="color: #B4532A">0.35</span>;
+
+<span style="color: #8A5A9C">function</span> <span style="color: #3358D4">next</span>() {
+  chime.play();
+  <span style="color: #8A5A9C">if</span> (phase === <span style="color: #2E7D5B">'focus'</span>) {
+    phase = round % <span style="color: #B4532A">4</span> === <span style="color: #B4532A">0</span> ? <span style="color: #2E7D5B">'long'</span> : <span style="color: #2E7D5B">'short'</span>;
+  } <span style="color: #8A5A9C">else</span> {
+    phase = <span style="color: #2E7D5B">'focus'</span>;
+    round += <span style="color: #B4532A">1</span>;
+  }
+  left = lengths[phase] * <span style="color: #B4532A">60</span>;
+  render();
+}
+
+<span style="color: #8A5A9C">function</span> <span style="color: #3358D4">tick</span>() {
+  <span style="color: #8A5A9C">if</span> (--left &lt;= <span style="color: #B4532A">0</span>) next(); <span style="color: #8A5A9C">else</span> render();
+}</div>
+        </div>
+        <div style="width: 46%; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <span style="font-size: 12px; font-weight: 600; letter-spacing: 1.4px; color: #B4532A">FOCUS · ROUND 2</span>
+          <span style="font-size: 84px; font-weight: 500; letter-spacing: -3px; font-variant-numeric: tabular-nums; line-height: 1">24:13</span>
+          <div style="display: flex; gap: 8px">
+            <span style="display: inline-flex; align-items: center; height: 38px; padding: 0 20px; border-radius: 999px; background: #1D1C1A; color: #FFFFFF; font-size: 14px; font-weight: 500">Pause</span>
+            <span style="display: inline-flex; align-items: center; height: 38px; padding: 0 20px; border-radius: 999px; border: 1px solid #DDD9D0; font-size: 14px">Reset</span>
+          </div>
+          <div style="display: flex; gap: 14px; margin-top: 12px; font-size: 12.5px; color: #6B6862">
+            <span>Focus <strong style="color: #1D1C1A; font-weight: 600">25</strong></span><span>Short <strong style="color: #1D1C1A; font-weight: 600">5</strong></span><span>Long <strong style="color: #1D1C1A; font-weight: 600">15</strong></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

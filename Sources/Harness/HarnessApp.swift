@@ -12,7 +12,6 @@ struct HarnessApp: App {
             ContentView()
                 .environment(model)
                 .frame(minWidth: 900, minHeight: 540)
-                .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1280, height: 820)
         .windowStyle(.hiddenTitleBar)
@@ -40,9 +39,31 @@ struct HarnessApp: App {
     }
 }
 
+/// Applies the light or dark scheme, and drops every animation when
+/// they're turned off in Appearance.
+struct ThemedRoot<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    private var appearance = Appearance.shared
+
+    init(@ViewBuilder content: @escaping () -> Content) { self.content = content }
+
+    var body: some View {
+        let animate = appearance.animations
+        content()
+            .preferredColorScheme(appearance.isDark ? .dark : .light)
+            .onAppear { appearance.watchSystemAppearance() }
+            .transaction { transaction in
+                guard !animate else { return }
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            }
+    }
+}
+
 enum Route: Hashable {
     case chat(ChatSession.ID)
     case agentConfig
+    case appearance
     case settings
 }
 
@@ -82,6 +103,8 @@ final class AppModel {
     @ObservationIgnored private var keyMonitor: Any?
 
     init() {
+        // Load the theme before any view draws, so the first frame uses it.
+        _ = Appearance.shared
         newChat()
         installShortcuts()
         refreshSaved()
@@ -90,8 +113,10 @@ final class AppModel {
         if let prompt = environment["HARNESS_INITIAL_PROMPT"] {
             chats.first?.send(prompt)
         }
-        if environment["HARNESS_INITIAL_PAGE"] == "agent-config" {
-            route = .agentConfig
+        switch environment["HARNESS_INITIAL_PAGE"] {
+        case "agent-config": route = .agentConfig
+        case "appearance": route = .appearance
+        default: break
         }
         if let path = environment["HARNESS_ATTACH_IMAGE"], let image = ImageImport.fromFile(URL(fileURLWithPath: path)) {
             pendingAttachments = [image]

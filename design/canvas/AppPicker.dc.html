@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Model picker open</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.mk{display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:8px;font-weight:600}
+.panel{width:312px;background:#232220;border-radius:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.08),0 2px 6px rgba(0,0,0,0.35),0 16px 30px rgba(0,0,0,0.35);overflow:hidden}
+.srch{display:flex;align-items:center;gap:8px;height:34px;margin:6px 6px 0;padding:0 10px;border-radius:8px;background:#272624;font-size:13px;color:#807C75}
+.row{display:flex;align-items:center;gap:10px;height:44px;padding:0 8px;border-radius:8px}
+.row.sm{height:30px}
+.row .n{font-size:13px;font-weight:500;color:#ECE9E3}
+.row.sm .n{font-weight:400}
+.row .d{font-size:11.5px;color:#807C75}
+.on{background:rgba(255,255,255,0.08)}
+.chk{margin-left:auto;font-size:12px;font-weight:700;color:#ECE9E3}
+.cap{font-size:11px;font-weight:500;color:#807C75;padding:10px 10px 4px}
+.foot{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;background:rgba(255,255,255,0.025);font-size:12.5px;color:#A19D95}
+.seg{display:flex;padding:2px;border-radius:8px;background:#272624;margin-left:auto}
+.seg span{padding:0 8px;height:22px;display:inline-flex;align-items:center;border-radius:6px;font-size:11.5px;color:#807C75}
+.seg .s{background:#3B3A37;color:#ECE9E3;font-weight:600}
+.note{position:absolute;font-size:12px;color:#807C75;line-height:1.5}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #141413; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif; color: #ECE9E3; overflow: hidden; padding: 8px; box-sizing: border-box; position: relative">
+  <div aria-hidden="true" style="position: absolute; top: 24px; left: 18px; display: flex; gap: 8px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span></div>
+
+  <section aria-label="Chat" style="flex: 1; display: flex; flex-direction: column; background: #1D1C1B; border-radius: 14px; position: relative">
+    <div style="height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 10px 0 74px">
+      <span aria-hidden="true" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; color: #A19D95"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></span>
+      <h1 style="margin: 0; font-size: 14px; font-weight: 600">Rewrite my cover letter intro</h1>
+    </div>
+
+    <div style="flex: 1; padding: 18px 0 0; display: flex; flex-direction: column; gap: 24px; width: 700px; align-self: center">
+      <div style="align-self: flex-end; max-width: 78%; padding: 9px 14px; border-radius: 14px 14px 5px 14px; background: #2B2A28; font-size: 15px; line-height: 1.5">Make this opening less stiff: “I am writing to express my interest in the role of product designer.”</div>
+      <p style="margin: 0; font-size: 15px; line-height: 1.65; color: #E4E0D9">Try leading with the work instead of the letter: “I've spent four years designing tools people use every day, and your team's work on offline sync is exactly the kind of problem I want next.”</p>
+    </div>
+
+    <div style="padding: 6px 16px 14px; display: flex; justify-content: center; position: relative">
+      <div style="width: 740px; display: flex; align-items: center; gap: 6px; padding: 6px; border-radius: 16px; background: #272624; position: relative">
+        <span aria-hidden="true" style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; color: #A19D95"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></span>
+        <span style="flex: 1; font-size: 15px; color: #807C75">Reply</span>
+        <button style="display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border: 0; border-radius: 10px; background: rgba(255,255,255,0.08); color: #ECE9E3; font: inherit; font-size: 13px; font-weight: 500"><span class="mk" style="width: 18px; height: 18px; border-radius: 5px; font-size: 10px; background: rgba(201,116,74,0.18); color: #C9744A">A</span>Opus 5.5<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#807C75" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+        <span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 10px; background: #32312E; display: inline-flex; align-items: center; justify-content: center; color: #807C75"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></span>
+
+        <div class="panel" role="dialog" aria-label="Choose model" style="position: absolute; right: 44px; bottom: 50px">
+          <div class="srch"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg>Search models</div>
+          <div style="padding: 6px; display: flex; flex-direction: column; gap: 2px">
+            <div class="row"><span class="mk" style="width: 26px; height: 26px; font-size: 14px; background: rgba(201,116,74,0.18); color: #C9744A">A</span><div><div class="n">Fable 5.2</div><div class="d">Most intelligent</div></div></div>
+            <div class="row on"><span class="mk" style="width: 26px; height: 26px; font-size: 14px; background: rgba(201,116,74,0.18); color: #C9744A">A</span><div><div class="n">Opus 5.5</div><div class="d">Deep reasoning and long tasks</div></div><span class="chk">✓</span></div>
+            <div class="row"><span class="mk" style="width: 26px; height: 26px; font-size: 14px; background: rgba(201,116,74,0.18); color: #C9744A">A</span><div><div class="n">Sonnet 5.5</div><div class="d">Fast and capable</div></div></div>
+            <div class="row"><span class="mk" style="width: 26px; height: 26px; font-size: 14px; background: rgba(201,116,74,0.18); color: #C9744A">A</span><div><div class="n">Haiku 5.5</div><div class="d">Quickest replies</div></div></div>
+            <div class="row"><span class="mk" style="width: 26px; height: 26px; font-size: 14px; background: rgba(59,111,224,0.20); color: #6E95F0">D</span><div><div class="n">DeepSeek V4.1 Flash</div><div class="d">DeepSeek · 1M context</div></div></div>
+            <div style="display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; margin-top: 2px; font-size: 12.5px; color: #A19D95">More models <span style="color: #807C75">11</span><span style="margin-left: auto">⌄</span></div>
+          </div>
+          <div class="foot">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#807C75" stroke-width="1.8" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0012 3z"></path></svg>
+            Thinking
+            <div class="seg"><span>Off</span><span>Low</span><span class="s">High</span><span>Max</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="position: absolute; left: 60px; top: 300px; display: flex; flex-direction: column; gap: 14px">
+      <span style="font-size: 12px; color: #807C75">Search state</span>
+      <div class="panel" aria-hidden="true">
+        <div class="srch" style="color: #ECE9E3"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#807C75" stroke-width="3" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg>sonnet<span style="width: 1px; height: 15px; background: #ECE9E3; margin-left: -6px"></span></div>
+        <div style="padding: 6px; display: flex; flex-direction: column; gap: 2px">
+          <div class="row on"><span class="mk" style="width: 26px; height: 26px; font-size: 14px; background: rgba(201,116,74,0.18); color: #C9744A">A</span><div><div class="n">Sonnet 5.5</div><div class="d">Fast and capable</div></div></div>
+          <div class="row sm"><span class="mk" style="width: 18px; height: 18px; font-size: 10px; border-radius: 5px; background: rgba(201,116,74,0.18); color: #C9744A">A</span><span class="n">Sonnet 5</span></div>
+          <div class="row sm"><span class="mk" style="width: 18px; height: 18px; font-size: 10px; border-radius: 5px; background: rgba(201,116,74,0.18); color: #C9744A">A</span><span class="n">Sonnet 4.6</span></div>
+          <div class="row sm"><span class="mk" style="width: 18px; height: 18px; font-size: 10px; border-radius: 5px; background: rgba(201,116,74,0.18); color: #C9744A">A</span><span class="n">Sonnet 4.5</span></div>
+        </div>
+        <div style="display: flex; gap: 14px; height: 34px; align-items: center; padding: 0 12px; font-size: 11.5px; color: #807C75; background: rgba(255,255,255,0.025)"><span>↑↓ move</span><span>↵ choose</span><span>esc close</span></div>
+      </div>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

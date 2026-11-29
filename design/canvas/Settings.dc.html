@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings — Models and providers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Instrument+Serif&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#3358D4}a:hover{color:#203C9C}
+.row{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:#1D1C1A;font:inherit;font-size:14px;text-align:left;cursor:pointer;box-sizing:border-box}
+.row:hover{background:#E6E3DB}
+.row .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sub{display:flex;align-items:center;width:100%;height:34px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#55524C;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.sub:hover{background:#F0EEE8;color:#1D1C1A}
+.card{background:#FFFFFF;border:1px solid #E6E3DB;border-radius:14px}
+.prov{display:flex;align-items:center;gap:14px;padding:14px 16px}
+.prov + .prov{border-top:1px solid #F0EEE8}
+.logo{width:36px;height:36px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;flex:none}
+.btn{height:32px;padding:0 14px;border-radius:8px;font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.btn-ghost{border:1px solid #DDD9D0;background:#FFFFFF;color:#1D1C1A}
+.btn-ghost:hover{background:#F7F6F2}
+.btn-solid{border:0;background:#1D1C1A;color:#FFFFFF}
+.field{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 16px}
+.field + .field{border-top:1px solid #F0EEE8}
+.select{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border:1px solid #DDD9D0;border-radius:8px;background:#FFFFFF;color:#1D1C1A;font:inherit;font-size:13.5px;cursor:pointer}
+.fav{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 6px 0 12px;border:1px solid #E3E0D8;border-radius:999px;background:#FBFAF7;font-size:13px}
+.fav button{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:#6B6862;cursor:pointer}
+h2{margin:0 0 10px;font-size:13px;font-weight:600;color:#3F3D39}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #F7F6F2; font-family: Inter, system-ui, sans-serif; color: #1D1C1A; overflow: hidden">
+
+  <aside style="width: 264px; flex: none; background: #EFEDE7; border-right: 1px solid #E3E0D8; display: flex; flex-direction: column; padding: 12px 10px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 2px 0 8px">
+      <div style="display: flex; gap: 8px" aria-hidden="true">
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+        <span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+      </div>
+      <button class="row" style="width: 32px; padding: 0; justify-content: center; color: #6B6862" aria-label="Hide sidebar (Control-S)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px; margin-top: 14px">
+      <button class="row"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="t">New chat</span></button>
+      <button class="row"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="t">Search</span></button>
+    </div>
+    <div style="margin-top: 22px; padding: 0 10px 6px; font-size: 12px; font-weight: 500; color: #6B6862">Recents</div>
+    <div style="display: flex; flex-direction: column; gap: 1px; flex: 1">
+      <button class="row"><span class="t">Rust core vs pure Swift</span></button>
+      <button class="row"><span class="t">RPC framing: split on LF only</span></button>
+      <button class="row"><span class="t">Pomodoro timer artifact</span></button>
+      <button class="row"><span class="t">Weekend in Tofino — packing list</span></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px; border-top: 1px solid #E3E0D8; padding-top: 8px">
+      <button class="row"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span class="t">Agent config</span></button>
+      <button class="row" style="background: #E2DFD6; font-weight: 500" aria-current="page"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg><span class="t">Settings</span></button>
+    </div>
+  </aside>
+
+  <main style="flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden">
+    <div style="padding: 44px 56px 0">
+      <h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 40px; letter-spacing: -0.3px">Settings</h1>
+    </div>
+    <div style="flex: 1; min-height: 0; display: flex; gap: 40px; padding: 28px 56px 0">
+      <nav aria-label="Settings sections" style="width: 196px; flex: none; display: flex; flex-direction: column; gap: 2px">
+        <button class="sub">General</button>
+        <button class="sub" style="background: #ECE9E2; color: #1D1C1A; font-weight: 500" aria-current="page">Models &amp; providers</button>
+        <button class="sub">Appearance</button>
+        <button class="sub">Keyboard</button>
+        <button class="sub">Storage</button>
+        <button class="sub">Advanced</button>
+      </nav>
+
+      <div style="flex: 1; min-width: 0; max-width: 760px; display: flex; flex-direction: column; gap: 30px">
+        <section>
+          <div style="display: flex; align-items: baseline; justify-content: space-between">
+            <h2>Providers</h2>
+            <span style="font-size: 12.5px; color: #6B6862">Keys stay in your Keychain</span>
+          </div>
+          <div class="card">
+            <div class="prov">
+              <span class="logo" style="background: #F2EDE6; color: #8A4B2A">A</span>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Anthropic</span><span style="font-size: 12.5px; color: #6B6862">Claude models</span></div>
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #2E7D4F"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2E8A55"></span>Connected</span>
+              <button class="btn btn-ghost">Manage</button>
+            </div>
+            <div class="prov">
+              <span class="logo" style="background: #E8EEFB; color: #2F4FA8">D</span>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">DeepSeek</span><span style="font-size: 12.5px; color: #6B6862">3 models available · API key</span></div>
+              <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #2E7D4F"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2E8A55"></span>Connected</span>
+              <button class="btn btn-ghost">Manage</button>
+            </div>
+            <div class="prov">
+              <span class="logo" style="background: #F0EEE8; color: #55524C">O</span>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">OpenRouter</span><span style="font-size: 12.5px; color: #6B6862">One key for models from many providers</span></div>
+              <button class="btn btn-solid">Connect</button>
+            </div>
+            <div class="prov">
+              <span class="logo" style="background: #F0EEE8; color: #55524C">V</span>
+              <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">Vercel AI Gateway</span><span style="font-size: 12.5px; color: #6B6862">Route requests through your gateway</span></div>
+              <button class="btn btn-solid">Connect</button>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Defaults for new chats</h2>
+          <div class="card">
+            <div class="field">
+              <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">Model</span><span style="font-size: 12.5px; color: #6B6862">Changing the model in a chat also updates this</span></div>
+              <button class="select">Claude Opus 5.5<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 10l5 5 5-5"></path></svg></button>
+            </div>
+            <div class="field">
+              <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 500">Thinking</span><span style="font-size: 12.5px; color: #6B6862">Models without reasoning ignore this</span></div>
+              <div role="radiogroup" aria-label="Thinking level" style="display: flex; padding: 3px; background: #F2F0EA; border-radius: 9px">
+                <button role="radio" aria-checked="false" style="height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: #55524C; font: inherit; font-size: 13px; cursor: pointer">Off</button>
+                <button role="radio" aria-checked="false" style="height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: #55524C; font: inherit; font-size: 13px; cursor: pointer">Low</button>
+                <button role="radio" aria-checked="true" style="height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: #FFFFFF; color: #1D1C1A; font: inherit; font-size: 13px; font-weight: 500; box-shadow: 0 1px 2px rgba(29,28,26,0.1); cursor: pointer">High</button>
+                <button role="radio" aria-checked="false" style="height: 28px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: #55524C; font: inherit; font-size: 13px; cursor: pointer">Max</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Pinned in the model menu</h2>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px">
+            <span class="fav">Claude Opus 5.5<button aria-label="Unpin Claude Opus 5.5"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+            <span class="fav">Claude Fable 5.2<button aria-label="Unpin Claude Fable 5.2"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+            <span class="fav">Claude Haiku 5.5<button aria-label="Unpin Claude Haiku 5.5"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+            <span class="fav">DeepSeek V4.1 Flash<button aria-label="Unpin DeepSeek V4.1 Flash"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></span>
+            <button style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px dashed #CFCBC2; border-radius: 999px; background: transparent; color: #55524C; font: inherit; font-size: 13px; cursor: pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Pin a model</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

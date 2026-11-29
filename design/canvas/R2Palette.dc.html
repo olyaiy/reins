@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench — command palette</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0A63D9}a:hover{color:#084EA8}
+.r{display:flex;align-items:center;gap:10px;height:32px;padding:0 12px;border-radius:6px;font-size:13px;color:#1F1F1F}
+.r .t{flex:1;min-width:0}
+.r .k{font-size:12px;color:#86868B;font-variant-numeric:tabular-nums}
+.r svg{color:#6E6E73;flex:none}
+.r.sel{background:#0A63D9;color:#FFFFFF}
+.r.sel .k,.r.sel svg{color:rgba(255,255,255,0.85)}
+.g{padding:10px 12px 4px;font-size:11px;font-weight:600;color:#86868B}
+.m{color:#0A63D9;font-weight:600}
+.r.sel .m{color:#FFFFFF;text-decoration:underline}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; background: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif; color: #1F1F1F; overflow: hidden">
+
+  <div aria-hidden="true" style="position: absolute; inset: 0; display: flex; flex-direction: column">
+    <div style="height: 38px; display: flex; align-items: center; background: #ECECEC; border-bottom: 1px solid #D4D4D4; padding-left: 14px; gap: 8px">
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span>
+      <span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span>
+      <span style="flex: 1; text-align: center; font-size: 13px; font-weight: 600; margin-right: 60px">RPC framing: split on LF only</span>
+    </div>
+    <div style="flex: 1; display: flex">
+      <div style="width: 220px; background: #F2F2F1; border-right: 1px solid #D4D4D4; padding: 10px 18px; box-sizing: border-box; font-size: 13px; line-height: 26px; color: #1F1F1F">
+        <div>New chat</div><div>Search</div>
+        <div style="margin-top: 12px; font-size: 11px; font-weight: 600; color: #86868B">Chats</div>
+        <div style="background: #DCDCDC; margin: 0 -8px; padding: 0 8px; border-radius: 5px">RPC framing: split on LF only</div>
+        <div>Pomodoro timer</div><div>Rust core vs pure Swift</div><div>Regex for ISO 8601 dates</div>
+      </div>
+      <div style="flex: 1; font-size: 13px; line-height: 1.55">
+        <div style="height: 28px; background: #F6F6F6; border-bottom: 1px solid #DDDDDD"></div>
+        <div style="padding: 12px 16px; background: #F7F7F7; border-bottom: 1px solid #EEEEEE; max-width: 720px"><div style="font-size: 11px; font-weight: 600; color: #86868B">You</div>Why does my RPC reader break on some model replies?</div>
+        <div style="padding: 12px 16px; border-bottom: 1px solid #EEEEEE; max-width: 720px"><div style="font-size: 11px; font-weight: 600; color: #86868B">DeepSeek V4.1 Flash</div>Node's readline also splits on U+2028 and U+2029, which are legal inside JSON strings. Read stdout as bytes and split only on the newline byte.</div>
+      </div>
+    </div>
+  </div>
+
+  <div style="position: absolute; inset: 0; background: rgba(30,30,30,0.16)"></div>
+
+  <div role="dialog" aria-label="Command palette" style="position: absolute; top: 120px; left: 50%; margin-left: -330px; width: 660px; background: #FBFBFB; border: 1px solid rgba(0,0,0,0.14); border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,0.22), 0 2px 6px rgba(0,0,0,0.08); overflow: hidden">
+    <div style="display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-bottom: 1px solid #E5E5E5">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#86868B" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg>
+      <label for="pal" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Command</label>
+      <input id="pal" value="term" style="flex: 1; border: 0; outline: none; background: transparent; font: inherit; font-size: 18px; color: #1F1F1F">
+      <span style="font-size: 11.5px; color: #86868B">esc</span>
+    </div>
+    <div style="padding: 6px 6px 8px">
+      <div class="g">Panels</div>
+      <div class="r sel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"></path></svg><span class="t">Open <span class="m">Term</span>inal beside chat</span><span class="k">⌘3</span></div>
+      <div class="r"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"></path></svg><span class="t">Open <span class="m">Term</span>inal under chat</span><span class="k">⌥⌘3</span></div>
+      <div class="r"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"></path></svg><span class="t">Open <span class="m">Term</span>inal in its own window</span><span class="k"></span></div>
+      <div class="g">Agent</div>
+      <div class="r"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span class="t">Let the agent use the <span class="m">term</span>inal (enable bash) for this chat</span><span class="k"></span></div>
+      <div class="g">Chats</div>
+      <div class="r"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v10H9l-4 4z"></path></svg><span class="t">Why the <span class="m">term</span>inal app needs Full Disk Access</span><span class="k">Nov 21</span></div>
+    </div>
+    <div style="display: flex; gap: 18px; padding: 9px 16px; border-top: 1px solid #E5E5E5; background: #F4F4F4; font-size: 11.5px; color: #6E6E73">
+      <span>↵ open</span><span>⌘↵ open in new tile</span><span>↑↓ move</span><span style="flex: 1"></span><span>Models: type “m ”</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

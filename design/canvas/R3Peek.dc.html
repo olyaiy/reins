@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Peek — live thumbnails of open panels</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ECE9E3;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#6E6B65}
+.nav{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 10px;border:0;border-radius:8px;background:none;color:#DAD6CF;font:inherit;font-size:13.5px;text-align:left;cursor:pointer;box-sizing:border-box}
+.nav:hover{background:rgba(255,255,255,0.05)}
+.nav svg{color:#A19D95;flex:none}
+.nav .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav .k{font-size:11px;color:#77736C}
+.chat{display:flex;align-items:center;gap:8px;width:100%;height:30px;padding:0 10px;border:0;border-radius:8px;background:none;color:#CFCBC4;font:inherit;font-size:13px;text-align:left;cursor:pointer;box-sizing:border-box}
+.chat .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:0;border-radius:999px;background:none;color:#A19D95;cursor:pointer}
+.thumb{display:flex;flex-direction:column;gap:8px;padding:0;border:0;background:none;color:#DAD6CF;font:inherit;text-align:left;cursor:pointer}
+.shot{position:relative;width:212px;height:132px;border-radius:12px;overflow:hidden}
+.cap{display:flex;align-items:center;gap:7px;font-size:12.5px;padding-left:2px}
+.cap svg{color:#A19D95}
+.mono{font-family:'IBM Plex Mono',ui-monospace,monospace}
+textarea::placeholder{color:#807C75}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; display: flex; background: #141413; font-family: 'Schibsted Grotesk', sans-serif; color: #ECE9E3; overflow: hidden">
+
+  <aside style="width: 236px; flex: none; display: flex; flex-direction: column; padding: 12px 10px 14px; box-sizing: border-box">
+    <div style="display: flex; align-items: center; justify-content: space-between; height: 28px; padding-left: 8px">
+      <div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span></div>
+      <button class="ib" style="width: 28px; height: 28px; border-radius: 7px" aria-label="Hide sidebar (Control-S)"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M9.5 4.5v15"></path></svg></button>
+    </div>
+    <nav aria-label="Primary" style="display: flex; flex-direction: column; gap: 1px; margin-top: 16px">
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span class="t">New chat</span><span class="k">⌘N</span></button>
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="M20 20l-4-4"></path></svg><span class="t">Search</span><span class="k">⌘K</span></button>
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="3.5" width="12" height="13" rx="2.5"></rect><path d="M5.5 7.5v10a3 3 0 003 3h8"></path></svg><span class="t">Artifacts</span></button>
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="3"></rect><path d="M7.5 9.5l3 2.5-3 2.5M12.5 15h4"></path></svg><span class="t">Terminals</span></button>
+    </nav>
+    <div style="padding: 20px 10px 6px; font-size: 11.5px; color: #77736C">Chats</div>
+    <div style="display: flex; flex-direction: column; gap: 1px; flex: 1">
+      <button class="chat" style="background: rgba(255,255,255,0.08); color: #FFFFFF"><span class="t">Pomodoro timer</span><span style="width: 6px; height: 6px; border-radius: 50%; background: #E8C547" aria-label="Running"></span></button>
+      <button class="chat"><span class="t">Field Notes landing page</span></button>
+      <button class="chat"><span class="t">RPC framing: split on LF only</span></button>
+      <button class="chat"><span class="t">Rust core vs pure Swift</span></button>
+      <button class="chat"><span class="t">Regex for ISO 8601 dates</span></button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 1px">
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg><span class="t">Agent config</span></button>
+      <button class="nav"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg><span class="t">Settings</span></button>
+    </div>
+  </aside>
+
+  <div style="flex: 1; min-width: 0; display: flex; background: #1A1A19; border-radius: 14px; margin: 8px 8px 8px 0">
+    <section aria-label="Chat" style="flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center">
+      <div style="height: 50px; flex: none; width: 100%; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #A19D95"><span style="color: #ECE9E3; font-weight: 600">Pomodoro timer</span><span style="margin: 0 8px">·</span>Opus 5.5</div>
+      <div style="flex: 1; min-height: 0; overflow: hidden; width: 680px; padding-top: 30px; display: flex; flex-direction: column; gap: 22px">
+        <div style="align-self: flex-end; max-width: 80%; padding: 10px 15px; border-radius: 18px 18px 6px 18px; background: #2C2B29; font-size: 15px; line-height: 1.55">Make a pomodoro timer I can keep open, run the tests, and show it in a browser.</div>
+        <p style="margin: 0; font-size: 15.5px; line-height: 1.7; color: #E4E0D9">Three things are open on the right: the timer itself, the test run, and a browser with the page. Click any of them to put it beside the chat, or keep them as previews while we keep going.</p>
+        <div style="align-self: flex-end; max-width: 80%; padding: 10px 15px; border-radius: 18px 18px 6px 18px; background: #2C2B29; font-size: 15px; line-height: 1.55">Make the chime quieter and re-run the tests.</div>
+        <p style="margin: 0; font-size: 15.5px; line-height: 1.7; color: #E4E0D9">Chime is at 35% now. Tests are running — you can see the terminal preview update<span style="display: inline-block; width: 7px; height: 17px; margin-left: 2px; border-radius: 2px; background: #E8C547; vertical-align: -3px" aria-hidden="true"></span></p>
+      </div>
+      <div style="width: 680px; padding: 12px 0 18px">
+        <div style="display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-radius: 22px; background: #262523">
+          <button class="ib" aria-label="Add a file or panel"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+          <label for="peekMsg" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Message</label>
+          <textarea id="peekMsg" rows="1" placeholder="Steer the run" style="flex: 1; border: 0; outline: none; resize: none; padding: 5px 4px; background: transparent; font: inherit; font-size: 15px; line-height: 1.5; color: #FFFFFF"></textarea>
+          <button aria-label="Stop" style="width: 32px; height: 32px; border: 0; border-radius: 999px; background: #ECE9E3; color: #141413; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor"></rect></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <aside aria-label="Open panels" style="width: 252px; flex: none; padding: 62px 20px 0 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+      <button class="thumb" aria-label="Pomodoro timer artifact. Open beside chat">
+        <span class="shot" style="background: #F3F1EC; color: #1A1A19; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px"><span style="font-size: 38px; font-weight: 600; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; line-height: 1">24:13</span><span style="font-size: 10px; color: #5C5A55">Focus · round 2 of 4</span></span>
+        <span class="cap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3.5" width="14" height="17" rx="2.5"></rect></svg>Pomodoro timer<span style="margin-left: auto; color: #77736C">v3</span></span>
+      </button>
+
+      <button class="thumb" aria-label="Terminal running npm test. Open beside chat" style="transform: translateX(-14px)">
+        <span class="shot mono" style="width: 240px; height: 150px; background: #0E0E0D; box-shadow: 0 0 0 2px #E8C547, 0 18px 40px rgba(0,0,0,0.45); padding: 12px 14px; box-sizing: border-box; font-size: 10.5px; line-height: 1.7; color: #CFCBC4; display: block">
+          <span style="display: block; color: #77736C">~/pomodoro $ npm test</span>
+          <span style="display: block"><span style="color: #8FCB9B">✓</span> starts at 25:00</span>
+          <span style="display: block"><span style="color: #8FCB9B">✓</span> counts down once per second</span>
+          <span style="display: block"><span style="color: #8FCB9B">✓</span> long break every fourth round</span>
+          <span style="display: block; color: #E8C547">… chime volume is 0.35</span>
+          <span style="position: absolute; right: 10px; bottom: 10px; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; background: #ECE9E3; color: #141413; font-family: 'Schibsted Grotesk', sans-serif; font-size: 11.5px; font-weight: 600">Open beside ⌘2</span>
+        </span>
+        <span class="cap" style="color: #FFFFFF"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E8C547" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 8l4 4-4 4M12 17h7"></path></svg>npm test<span style="margin-left: auto; color: #E8C547">running</span></span>
+      </button>
+
+      <button class="thumb" aria-label="Browser at localhost 5173. Open beside chat">
+        <span class="shot" style="background: #FBFAF7; color: #1A1A19">
+          <span style="position: absolute; top: 0; left: 0; right: 0; height: 18px; background: #E9E7E2; display: flex; align-items: center; gap: 4px; padding-left: 8px" aria-hidden="true"><span style="width: 5px; height: 5px; border-radius: 50%; background: #C8C4BC"></span><span style="width: 5px; height: 5px; border-radius: 50%; background: #C8C4BC"></span><span style="width: 5px; height: 5px; border-radius: 50%; background: #C8C4BC"></span></span>
+          <span style="position: absolute; top: 18px; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 600; letter-spacing: -1px; font-variant-numeric: tabular-nums">24:13</span>
+        </span>
+        <span class="cap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17"></path></svg>localhost:5173</span>
+      </button>
+
+      <button style="display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: #A19D95; font: inherit; font-size: 12.5px; cursor: pointer">
+        <span style="width: 34px; height: 34px; border-radius: 999px; background: #262523; display: inline-flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span>
+        Open a panel
+      </button>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
