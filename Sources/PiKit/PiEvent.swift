@@ -23,6 +23,40 @@ public enum ResponsePayload: Sendable {
     case models([PiModel])
     case model(PiModel)
     case thinkingLevels([String])
+    case history([HistoryMessage])
+}
+
+/// A message from a saved conversation, as `get_messages` returns it.
+public struct HistoryMessage: Sendable {
+    public enum Role: Sendable { case user, assistant }
+    public var role: Role
+    public var text: String
+    public var images: [Data]
+
+    init?(_ object: [String: Any]) {
+        switch object["role"] as? String {
+        case "user": role = .user
+        case "assistant": role = .assistant
+        default: return nil
+        }
+        var text = ""
+        var images: [Data] = []
+        if let string = object["content"] as? String {
+            text = string
+        } else if let blocks = object["content"] as? [[String: Any]] {
+            for block in blocks {
+                switch block["type"] as? String {
+                case "text": text += block["text"] as? String ?? ""
+                case "image":
+                    if let base64 = block["data"] as? String, let data = Data(base64Encoded: base64) { images.append(data) }
+                default: break
+                }
+            }
+        }
+        guard !text.isEmpty || !images.isEmpty else { return nil }
+        self.text = text
+        self.images = images
+    }
 }
 
 public struct PiModel: Hashable, Identifiable, Sendable {
@@ -129,6 +163,9 @@ extension PiEvent {
                 if let model = PiModel(data) { payload = .model(model) }
             case "get_available_thinking_levels":
                 payload = .thinkingLevels(data?["levels"] as? [String] ?? [])
+            case "get_messages":
+                let messages = data?["messages"] as? [[String: Any]] ?? []
+                payload = .history(messages.compactMap(HistoryMessage.init))
             default:
                 break
             }

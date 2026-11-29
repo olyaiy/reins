@@ -54,6 +54,10 @@ final class AppModel {
     let preferences = Preferences()
     let browser = BrowserModel()
     private(set) var chats: [ChatSession] = []
+    /// Chats Pi has saved, including ones from the terminal and earlier launches.
+    private(set) var savedSessions: [SavedSession] = []
+    /// Images the next composer picks up on appear (set by a launch hook).
+    var pendingAttachments: [ImageAttachment] = []
     var route: Route = .agentConfig {
         didSet { if case .chat(let id) = route { lastChatID = id } }
     }
@@ -80,6 +84,7 @@ final class AppModel {
     init() {
         newChat()
         installShortcuts()
+        refreshSaved()
         let environment = ProcessInfo.processInfo.environment
         // Hooks that let scripts open the app in a given state.
         if let prompt = environment["HARNESS_INITIAL_PROMPT"] {
@@ -87,6 +92,9 @@ final class AppModel {
         }
         if environment["HARNESS_INITIAL_PAGE"] == "agent-config" {
             route = .agentConfig
+        }
+        if let path = environment["HARNESS_ATTACH_IMAGE"], let image = ImageImport.fromFile(URL(fileURLWithPath: path)) {
+            pendingAttachments = [image]
         }
         if let width = environment["HARNESS_SIDEBAR_WIDTH"].flatMap(Double.init) {
             sidebarWidth = min(max(width, 200), 360)
@@ -117,6 +125,41 @@ final class AppModel {
             options.workingDirectory = URL(fileURLWithPath: preferences.workingDirectory)
         }
         let chat = ChatSession(options: options)
+        chat.onSettled = { [weak self] in self?.refreshSaved() }
+        chats.insert(chat, at: 0)
+        route = .chat(chat.id)
+    }
+
+    /// Saved chats that aren't already open.
+    var closedSessions: [SavedSession] {
+        let open = Set(chats.compactMap(\.sessionFile))
+        return savedSessions.filter { !open.contains($0.path) }
+    }
+
+    func refreshSaved() {
+        Task.detached(priority: .utility) {
+            let sessions = SavedSessions.load()
+            await MainActor.run { [weak self] in self?.savedSessions = sessions }
+        }
+    }
+
+    /// Opens a saved chat: Pi resumes it and the transcript loads from its file.
+    func open(_ saved: SavedSession) {
+        if let chat = chats.first(where: { $0.sessionFile == saved.path }) {
+            route = .chat(chat.id)
+            return
+        }
+        var options = PiProcess.Options()
+        options.agent = preferences.agent
+        options.executablePath = preferences.executablePath
+        options.sessionFile = saved.path
+        // Let Pi restore the model the chat was using instead of the default.
+        options.agent.defaultModel = ""
+        if let cwd = saved.workingDirectory, FileManager.default.fileExists(atPath: cwd) {
+            options.workingDirectory = URL(fileURLWithPath: cwd)
+        }
+        let chat = ChatSession(options: options, title: saved.title)
+        chat.onSettled = { [weak self] in self?.refreshSaved() }
         chats.insert(chat, at: 0)
         route = .chat(chat.id)
     }

@@ -120,25 +120,36 @@ private struct MessageRow: View {
     let message: ChatMessage
     @ViewState private var hovered = false
 
+    private var userBubble: some View {
+        Text(message.text)
+            .font(.system(size: 15))
+            .lineSpacing(3)
+            .textSelection(.enabled)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(
+                Theme.bubble,
+                in: UnevenRoundedRectangle(
+                    topLeadingRadius: Radius.well, bottomLeadingRadius: Radius.well,
+                    bottomTrailingRadius: Radius.mark, topTrailingRadius: Radius.well,
+                    style: .continuous
+                )
+            )
+    }
+
     var body: some View {
         switch message.role {
         case .user:
-            Text(message.text)
-                .font(.system(size: 15))
-                .lineSpacing(3)
-                .textSelection(.enabled)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(
-                    Theme.bubble,
-                    in: UnevenRoundedRectangle(
-                        topLeadingRadius: Radius.well, bottomLeadingRadius: Radius.well,
-                        bottomTrailingRadius: Radius.mark, topTrailingRadius: Radius.well,
-                        style: .continuous
-                    )
-                )
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.leading, 90)
+            VStack(alignment: .trailing, spacing: 8) {
+                if !message.images.isEmpty {
+                    MessageImages(images: message.images)
+                }
+                if !message.text.isEmpty {
+                    userBubble
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.leading, 90)
 
         case .assistant:
             VStack(alignment: .leading, spacing: 12) {
@@ -264,12 +275,20 @@ private struct Composer: View {
     @ViewState private var draft = ""
     @ViewState private var composerHeight: CGFloat = 44
     @ViewState private var sendHovered = false
+    @ViewState private var attachments: [ImageAttachment] = []
+    @ViewState private var dropTargeted = false
+    @ViewState private var paste = PasteMonitor()
     @FocusState private var focused: Bool
 
     var body: some View {
         Group {
             if large {
                 VStack(alignment: .leading, spacing: 4) {
+                    if !attachments.isEmpty {
+                        AttachmentStrip(attachments: $attachments, warning: imageWarning)
+                            .padding(.horizontal, 6)
+                            .padding(.top, 6)
+                    }
                     field
                         .font(.system(size: 16))
                         .lineLimit(3...12)
@@ -289,14 +308,21 @@ private struct Composer: View {
                         .strokeBorder(Color.white.opacity(focused ? 0.10 : 0.05))
                 )
             } else {
-                HStack(alignment: .bottom, spacing: 6) {
-                    addMenu
-                    field
-                        .font(.system(size: 15))
-                        .lineLimit(1...10)
-                        .padding(.vertical, 7)
-                    ModelPickerButton(chat: chat, isOpen: $pickerOpen)
-                    actionButton
+                VStack(alignment: .leading, spacing: 6) {
+                    if !attachments.isEmpty {
+                        AttachmentStrip(attachments: $attachments, warning: imageWarning)
+                            .padding(.horizontal, 4)
+                            .padding(.top, 4)
+                    }
+                    HStack(alignment: .bottom, spacing: 6) {
+                        addMenu
+                        field
+                            .font(.system(size: 15))
+                            .lineLimit(1...10)
+                            .padding(.vertical, 7)
+                        ModelPickerButton(chat: chat, isOpen: $pickerOpen)
+                        actionButton
+                    }
                 }
                 .padding(6)
                 .background(Theme.raised, in: .rect(cornerRadius: Radius.composer, style: .continuous))
@@ -341,9 +367,45 @@ private struct Composer: View {
                     .transition(.scale(scale: 0.97, anchor: opensUpward ? .bottomTrailing : .topTrailing).combined(with: .opacity))
             }
         }
+        .overlay {
+            if dropTargeted {
+                RoundedRectangle(cornerRadius: large ? Radius.control + 10 : Radius.composer, style: .continuous)
+                    .strokeBorder(Theme.text.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    .allowsHitTesting(false)
+            }
+        }
+        .onDrop(of: [.fileURL, .image], isTargeted: $dropTargeted) { providers in
+            ImageImport.load(providers) { add($0) }
+            return true
+        }
         .animation(.snappy(duration: 0.16), value: pickerOpen)
-        .onAppear { focused = true }
+        .animation(.snappy(duration: 0.18), value: attachments.count)
+        .onAppear {
+            focused = true
+            paste.install { add($0) }
+            if !model.pendingAttachments.isEmpty {
+                attachments += model.pendingAttachments
+                model.pendingAttachments = []
+            }
+        }
+        .onDisappear { paste.remove() }
+        .onChange(of: focused) { _, isFocused in paste.isFocused = isFocused }
         .onChange(of: pickerOpen) { _, open in if !open { focused = true } }
+    }
+
+    private func add(_ images: [ImageAttachment]) {
+        attachments.append(contentsOf: images)
+        focused = true
+    }
+
+    /// Shown when the chosen model can't look at images.
+    private var imageWarning: String? {
+        guard let current = chat.model, !current.input.contains("image") else { return nil }
+        return "\(ModelPanel.shortName(current)) can't read images. Pick a model marked Images."
+    }
+
+    private var canSend: Bool {
+        !trimmedDraft.isEmpty || (!attachments.isEmpty && imageWarning == nil)
     }
 
     private var field: some View {
@@ -355,6 +417,7 @@ private struct Composer: View {
 
     private var addMenu: some View {
         Menu {
+            Button("Attach Images…") { add(ImageImport.choose()) }
             Button("Show Browser") { if !model.panelOpen { model.togglePanel() } }
         } label: {
             Image(systemName: "plus")
@@ -377,7 +440,7 @@ private struct Composer: View {
     }
 
     @ViewBuilder private var actionButton: some View {
-        if chat.isRunning && trimmedDraft.isEmpty {
+        if chat.isRunning && trimmedDraft.isEmpty && attachments.isEmpty {
             Button(action: chat.stop) {
                 RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                     .fill(Theme.window)
@@ -393,19 +456,19 @@ private struct Composer: View {
             Button(action: send) {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(trimmedDraft.isEmpty ? Theme.tertiary : Theme.window)
+                    .foregroundStyle(canSend ? Theme.window : Theme.tertiary)
                     .frame(width: 32, height: 32)
                     .background(
-                        trimmedDraft.isEmpty ? Theme.control : (sendHovered ? Color.white : Theme.text),
+                        canSend ? (sendHovered ? Color.white : Theme.text) : Theme.control,
                         in: .rect(cornerRadius: Radius.control, style: .continuous)
                     )
-                    .scaleEffect(sendHovered && !trimmedDraft.isEmpty ? 1.06 : 1)
+                    .scaleEffect(sendHovered && canSend ? 1.06 : 1)
                     .animation(.spring(response: 0.25, dampingFraction: 0.7), value: sendHovered)
-                    .animation(.easeOut(duration: 0.15), value: trimmedDraft.isEmpty)
+                    .animation(.easeOut(duration: 0.15), value: canSend)
             }
             .onHover { sendHovered = $0 }
             .buttonStyle(PressableStyle())
-            .disabled(trimmedDraft.isEmpty)
+            .disabled(!canSend)
             .help(chat.isRunning ? "Steer" : "Send")
             .accessibilityLabel(chat.isRunning ? "Steer" : "Send")
         }
@@ -416,9 +479,11 @@ private struct Composer: View {
     }
 
     private func send() {
-        guard !trimmedDraft.isEmpty else { return }
-        chat.send(draft)
+        guard canSend else { return }
+        // Images go only to models that can read them.
+        chat.send(draft, images: imageWarning == nil ? attachments : [])
         draft = ""
+        attachments = []
     }
 }
 

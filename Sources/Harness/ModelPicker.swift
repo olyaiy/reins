@@ -107,6 +107,11 @@ struct ModelPickerButton: View {
                 if let current = chat.model {
                     ProviderMark(provider: current.provider)
                     Text(ModelCatalog.short(ModelCatalog.clean(current.name)))
+                    if chat.thinkingLevels.count > 1, !chat.thinkingLevel.isEmpty {
+                        Text(ThinkingSlider.name(chat.thinkingLevel))
+                            .foregroundStyle(Theme.tertiary)
+                            .contentTransition(.opacity)
+                    }
                 } else {
                     ProgressView().controlSize(.mini)
                     Text("Loading")
@@ -438,18 +443,10 @@ struct ModelPanel: View {
                             .frame(width: 18)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Text(entry.title)
-                                .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
-                                .foregroundStyle(isCurrent || isHighlighted ? Color.white : Color(hex: 0xCFCBC4))
-                                .lineLimit(1)
-                            if entry.model.input.contains("image") {
-                                Image(systemName: "eye")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(Theme.tertiary)
-                                    .help("Reads images")
-                            }
-                        }
+                        Text(entry.title)
+                            .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
+                            .foregroundStyle(isCurrent || isHighlighted ? Color.white : Color(hex: 0xCFCBC4))
+                            .lineLimit(1)
                         if !facts.isEmpty {
                             Text(facts)
                                 .font(.system(size: 12))
@@ -460,6 +457,7 @@ struct ModelPanel: View {
                         }
                     }
                     Spacer(minLength: 8)
+                    InputKinds(readsImages: entry.model.input.contains("image"))
                 }
                 .padding(.leading, 12)
                 .frame(maxHeight: .infinity)
@@ -726,5 +724,22 @@ private struct FavouriteStar: View {
         .onHover { hovered = $0 }
         .help(isOn ? "Remove from favourites" : "Add to favourites")
         .accessibilityLabel(isOn ? "Remove from favourites" : "Add to favourites")
+    }
+}
+
+/// Whether a model can look at images: a photo icon and "Images", or a
+/// quieter "Text only".
+private struct InputKinds: View {
+    let readsImages: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: readsImages ? "photo" : "text.alignleft")
+                .font(.system(size: 10.5))
+            Text(readsImages ? "Images" : "Text only")
+                .font(.system(size: 11.5))
+        }
+        .foregroundStyle(readsImages ? Theme.secondary : Color(hex: 0x6E6B65))
+        .help(readsImages ? "Can read images you paste or attach" : "Only reads text; images won't be sent")
     }
 }

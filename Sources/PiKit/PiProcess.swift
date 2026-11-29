@@ -11,6 +11,8 @@ public final class PiProcess: @unchecked Sendable {
         public var workingDirectory = FileManager.default.homeDirectoryForCurrentUser
         /// Overrides the search for the executable when non-empty.
         public var executablePath = ""
+        /// A saved session file to resume instead of starting a new chat.
+        public var sessionFile: String?
         public init() {}
     }
 
@@ -37,7 +39,9 @@ public final class PiProcess: @unchecked Sendable {
         (events, continuation) = AsyncStream.makeStream(of: [PiEvent].self, bufferingPolicy: .unbounded)
 
         process.executableURL = executable
-        process.arguments = ["--mode", "rpc"] + options.agent.arguments
+        var arguments = ["--mode", "rpc"] + options.agent.arguments
+        if let session = options.sessionFile { arguments += ["--session", session] }
+        process.arguments = arguments
         process.currentDirectoryURL = options.workingDirectory
         process.standardInput = stdin
         process.standardOutput = stdout

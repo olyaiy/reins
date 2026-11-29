@@ -8,8 +8,21 @@ public struct ChatMessage: Identifiable, Sendable {
     public var role: Role
     public var text: String
     public var isStreaming = false
+    /// Images attached to a user message, as encoded file data.
+    public var images: [Data] = []
     /// Parsed once when the message is final; empty while streaming.
     public var blocks: [MessageBlock] = []
+}
+
+/// An image to send with a prompt.
+public struct ImageAttachment: Identifiable, Sendable {
+    public let id = UUID()
+    public var data: Data
+    public var mimeType: String
+    public init(data: Data, mimeType: String) {
+        self.data = data
+        self.mimeType = mimeType
+    }
 }
 
 /// A final message split into prose and fenced code.
@@ -92,16 +105,23 @@ public final class ChatSession: Identifiable {
     @ObservationIgnored private var sentAt: ContinuousClock.Instant?
     @ObservationIgnored private var hasCustomTitle = false
     @ObservationIgnored private var appliedDefaultThinking = false
+    /// Called when a run settles, so the app can refresh its list of saved chats.
+    @ObservationIgnored public var onSettled: (() -> Void)?
 
     /// Spawns Pi immediately, so startup is paid before the first prompt.
-    public init(options: PiProcess.Options = PiProcess.Options()) {
+    public init(options: PiProcess.Options = PiProcess.Options(), title: String? = nil) {
         agent = options.agent
+        if let title {
+            self.title = title
+            hasCustomTitle = true
+        }
         do {
             let pi = try PiProcess(options: options)
             self.pi = pi
             pi.send(["type": "get_state"])
             pi.send(["type": "get_available_models"])
             pi.send(["type": "get_available_thinking_levels"])
+            if options.sessionFile != nil { pi.send(["type": "get_messages"]) }
             Task { [weak self] in
                 for await batch in pi.events {
                     guard let self else { break }
@@ -113,14 +133,19 @@ public final class ChatSession: Identifiable {
         }
     }
 
-    public func send(_ text: String) {
+    public func send(_ text: String, images: [ImageAttachment] = []) {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, let pi else { return }
+        guard !prompt.isEmpty || !images.isEmpty, let pi else { return }
 
-        if messages.isEmpty, !hasCustomTitle { title = String(prompt.prefix(48)) }
-        messages.append(ChatMessage(role: .user, text: prompt))
+        if messages.isEmpty, !hasCustomTitle { title = prompt.isEmpty ? "Image" : String(prompt.prefix(48)) }
+        messages.append(ChatMessage(role: .user, text: prompt, images: images.map(\.data)))
 
         var command: [String: Any] = ["type": "prompt", "message": prompt]
+        if !images.isEmpty {
+            command["images"] = images.map {
+                ["type": "image", "data": $0.data.base64EncodedString(), "mimeType": $0.mimeType]
+            }
+        }
         if isRunning {
             // Mid-run messages either redirect the run or wait for it to finish.
             command["streamingBehavior"] = queueWhileRunning ? "followUp" : "steer"
@@ -207,6 +232,7 @@ public final class ChatSession: Identifiable {
             case .agentSettled:
                 flush()
                 finishRun()
+                onSettled?()
                 // The session file exists once the first request has been made.
                 if sessionFile == nil { pi?.send(["type": "get_state"]) }
 
@@ -224,6 +250,18 @@ public final class ChatSession: Identifiable {
                     // Each model supports its own set of thinking levels.
                     pi?.send(["type": "get_available_thinking_levels"])
                     pi?.send(["type": "get_state"])
+                case .history(let history):
+                    // Only fill an untouched transcript; a live chat already has its messages.
+                    if messages.isEmpty {
+                        messages = history.map { item in
+                            switch item.role {
+                            case .user:
+                                ChatMessage(role: .user, text: item.text, images: item.images)
+                            case .assistant:
+                                ChatMessage(role: .assistant, text: item.text, blocks: MessageBlock.parse(item.text))
+                            }
+                        }
+                    }
                 case .thinkingLevels(let levels):
                     thinkingLevels = levels
                     // Start on the default thinking level once, if this model offers it.

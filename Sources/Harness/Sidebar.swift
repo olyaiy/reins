@@ -165,6 +165,9 @@ private struct Sidebar: View {
                             close: { model.close(chat) }
                         )
                     }
+                    ForEach(visibleSaved) { saved in
+                        SavedRow(session: saved) { model.open(saved) }
+                    }
                 }
             }
             .scrollIndicators(.never)
@@ -186,6 +189,12 @@ private struct Sidebar: View {
             Button("Rename") { renaming?.rename(renameText) }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    private var visibleSaved: [SavedSession] {
+        let query = model.searchText.trimmingCharacters(in: .whitespaces)
+        guard model.isSearching, !query.isEmpty else { return model.closedSessions }
+        return model.closedSessions.filter { $0.title.localizedCaseInsensitiveContains(query) }
     }
 
     private var visibleChats: [ChatSession] {
@@ -318,5 +327,37 @@ private struct ChatRow: View {
         .contentShape(.rect)
         .onHover { hovered = $0 }
         .onTapGesture(perform: open)
+    }
+}
+
+/// A chat saved by Pi that isn't open yet. Opening it resumes the session.
+private struct SavedRow: View {
+    let session: SavedSession
+    let open: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 8) {
+                Text(session.title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(hovered ? Theme.text : Color(hex: 0xBDB9B1))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if hovered {
+                    Text(session.modified, format: .relative(presentation: .numeric, unitsStyle: .narrow))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.tertiary)
+                        .transition(.opacity)
+                }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .hoverFill(hovered)
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressableStyle(scale: 0.985))
+        .onHover { hovered = $0 }
+        .help(session.workingDirectory.map { "Saved by Pi in \($0)" } ?? "Saved by Pi")
     }
 }
