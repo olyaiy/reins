@@ -244,7 +244,7 @@ struct ModelPanel: View {
 
     /// Search, footer and options take fixed room; the list gets the rest.
     private var listHeight: CGFloat {
-        let fixed: CGFloat = 46 + (thinkingLevels.count > 1 || options != nil ? 56 : 0) + (showOptions ? 106 : 0)
+        let fixed: CGFloat = 46 + (thinkingLevels.count > 1 || options != nil ? 48 : 0) + (showOptions ? 106 : 0)
         return min(340, max(180, maxHeight - fixed))
     }
 
@@ -429,7 +429,6 @@ struct ModelPanel: View {
         let isCurrent = entry.model == current
         let isHighlighted = entry.id == highlighted
         let isFavourite = favourites.contains(entry.id)
-        let facts = Self.facts(entry.model)
         // The star sits beside the row's button, not inside it, so starring
         // never picks the model.
         return HStack(spacing: 4) {
@@ -447,18 +446,7 @@ struct ModelPanel: View {
                             .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
                             .foregroundStyle(isCurrent || isHighlighted ? Color.white : Color(hex: 0xCFCBC4))
                             .lineLimit(1)
-                        HStack(spacing: 6) {
-                            if !facts.isEmpty {
-                                Text(facts)
-                                    .monospacedDigit()
-                                    .help("Context window · price per 1M tokens, input/output")
-                                Text("·")
-                            }
-                            InputKinds(readsImages: entry.model.input.contains("image"))
-                        }
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color(hex: 0x86827A))
-                        .lineLimit(1)
+                        ModelFacts(model: entry.model)
                     }
                     Spacer(minLength: 8)
                 }
@@ -519,19 +507,15 @@ struct ModelPanel: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 if thinkingLevels.count > 1 {
-                    Image(systemName: "brain")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.tertiary)
-                    Text("Thinking")
-                        .font(.system(size: 12.5))
+                    Label("Thinking", systemImage: "lightbulb")
+                        .font(.system(size: 13))
                         .foregroundStyle(Theme.secondary)
                     ThinkingSlider(levels: thinkingLevels, selected: thinkingLevel) { level in
                         pickThinking(level)
                     }
-                    .padding(.leading, 6)
-                } else {
-                    Spacer(minLength: 0)
+                    .padding(.leading, 8)
                 }
+                Spacer(minLength: 0)
                 if options != nil {
                     Button {
                         withAnimation(.snappy(duration: 0.18)) { showOptions.toggle() }
@@ -548,8 +532,9 @@ struct ModelPanel: View {
                     .accessibilityLabel("Chat options")
                 }
             }
-            .padding(.horizontal, 12)
-            .frame(height: 56)
+            .padding(.leading, 14)
+            .padding(.trailing, 10)
+            .frame(height: 48)
 
             if showOptions, let options {
                 options
@@ -644,16 +629,16 @@ struct ModelPanel: View {
 
     static let favouritesKey = "★favourites"
 
-    /// "1M context · $2/$10": what you need to choose between models.
-    static func facts(_ model: PiModel) -> String {
-        var parts: [String] = []
-        if let window = model.contextWindow {
-            parts.append(window >= 1_000_000 ? "\(window / 1_000_000)M context" : "\(window / 1000)K context")
-        }
-        if let input = model.costInput, let output = model.costOutput {
-            parts.append("\(money(input))/\(money(output))")
-        }
-        return parts.joined(separator: " · ")
+    /// "1M" or "200K".
+    static func contextSize(_ model: PiModel) -> String? {
+        guard let window = model.contextWindow else { return nil }
+        return window >= 1_000_000 ? "\(window / 1_000_000)M" : "\(window / 1000)K"
+    }
+
+    /// "$2 input / $10 output", per million tokens.
+    static func pricing(_ model: PiModel) -> String? {
+        guard let input = model.costInput, let output = model.costOutput else { return nil }
+        return "\(money(input)) input / \(money(output)) output"
     }
 
     private static func money(_ value: Double) -> String {
@@ -730,18 +715,37 @@ private struct FavouriteStar: View {
     }
 }
 
-/// Whether a model can look at images: a photo icon and "Images", or a
-/// quieter "Text only".
-private struct InputKinds: View {
-    let readsImages: Bool
+/// The line under a model's name: context window, whether it has vision,
+/// and price per million tokens. Each fact leads with its icon.
+private struct ModelFacts: View {
+    let model: PiModel
 
     var body: some View {
-        HStack(spacing: 4) {
-            Image(systemName: readsImages ? "photo" : "text.alignleft")
-                .font(.system(size: 10))
-            Text(readsImages ? "Images" : "Text only")
+        let vision = model.input.contains("image")
+        HStack(spacing: 14) {
+            if let size = ModelPanel.contextSize(model) {
+                fact(size, icon: "text.alignleft")
+                    .help("\(size) token context window")
+            }
+            fact(vision ? "Vision" : "Text only", icon: vision ? "eye" : "eye.slash")
+                .opacity(vision ? 1 : 0.75)
+                .help(vision ? "Can see images you paste or attach" : "Only reads text; images won't be sent")
+            if let price = ModelPanel.pricing(model) {
+                Text(price)
+                    .help("Price per million tokens")
+            }
         }
-        .foregroundStyle(readsImages ? Color(hex: 0x9C988F) : Color(hex: 0x6E6B65))
-        .help(readsImages ? "Can read images you paste or attach" : "Only reads text; images won't be sent")
+        .font(.system(size: 12))
+        .monospacedDigit()
+        .foregroundStyle(Color(hex: 0x86827A))
+        .lineLimit(1)
+    }
+
+    private func fact(_ text: String, icon: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 10.5))
+            Text(text)
+        }
     }
 }

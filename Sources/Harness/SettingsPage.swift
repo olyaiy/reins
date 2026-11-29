@@ -136,7 +136,6 @@ private struct ModelsSettings: View {
                     levels: ["off", "low", "medium", "high", "max"],
                     selected: model.preferences.agent.thinking.isEmpty ? "high" : model.preferences.agent.thinking
                 ) { model.preferences.agent.thinking = $0 }
-                .frame(width: 280)
             }
 
             SectionTitle(text: "Providers")
