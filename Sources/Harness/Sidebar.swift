@@ -6,13 +6,40 @@ import SwiftUI
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @ViewState private var dragStart: CGFloat?
+    @ViewState private var sidebarDragStart: CGFloat?
 
     var body: some View {
+        GeometryReader { geometry in
+            layout(width: geometry.size.width)
+        }
+        .foregroundStyle(Theme.text)
+        .background(Theme.window)
+        .background(WindowChrome())
+        .ignoresSafeArea()
+    }
+
+    /// The chat well never gets narrower than this; the sidebar and the
+    /// browser give up width first.
+    private static let minimumChatWidth: CGFloat = 420
+
+    private func sidebarWidth(in width: CGFloat) -> CGFloat {
+        min(model.sidebarWidth, max(200, width * 0.32))
+    }
+
+    private func panelWidth(in width: CGFloat) -> CGFloat {
+        let sidebar = model.sidebarVisible ? sidebarWidth(in: width) + Chrome.inset : 0
+        let room = width - sidebar - Chrome.inset * 3 - Self.minimumChatWidth
+        return max(300, min(model.panelWidth, room))
+    }
+
+    private func layout(width: CGFloat) -> some View {
         HStack(spacing: 0) {
             if model.sidebarVisible {
                 Sidebar()
-                    .frame(width: 236)
+                    .frame(width: sidebarWidth(in: width))
                     .transition(.move(edge: .leading).combined(with: .opacity))
+                // The gap between the sidebar and the well is its resize handle.
+                sidebarHandle
             }
 
             HStack(spacing: 0) {
@@ -25,25 +52,44 @@ struct ContentView: View {
                         }
                     case .agentConfig:
                         AgentConfigView()
+                    case .settings:
+                        SettingsPage()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Theme.well, in: .rect(cornerRadius: Radius.well, style: .continuous))
 
-                if model.panelOpen {
+                // The browser belongs to chats; other pages get the full width.
+                if model.panelOpen, case .chat = model.route {
                     resizeHandle
                     BrowserWell()
-                        .frame(width: model.panelWidth)
+                        .frame(width: panelWidth(in: width))
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
             .padding(Chrome.inset)
+            // The handle already provides the gap after the sidebar.
             .padding(.leading, model.sidebarVisible ? -Chrome.inset : 0)
         }
-        .foregroundStyle(Theme.text)
-        .background(Theme.window)
-        .background(WindowChrome())
-        .ignoresSafeArea()
+    }
+
+    /// The sidebar's right edge can be dragged between 200 and 360 pt.
+    private var sidebarHandle: some View {
+        Color.clear
+            .frame(width: Chrome.inset)
+            .frame(maxHeight: .infinity)
+            .contentShape(.rect)
+            .pointerStyle(.columnResize)
+            .gesture(
+                DragGesture(coordinateSpace: .global)
+                    .onChanged { value in
+                        let start = sidebarDragStart ?? model.sidebarWidth
+                        sidebarDragStart = start
+                        model.sidebarWidth = min(max(start + value.translation.width, 200), 360)
+                    }
+                    .onEnded { _ in sidebarDragStart = nil }
+            )
+            .accessibilityLabel("Resize sidebar")
     }
 
     /// The gap between the wells doubles as the resize handle.
@@ -127,10 +173,9 @@ private struct Sidebar: View {
                 SidebarItem(icon: "slider.horizontal.3", title: "Agent config", isSelected: model.route == .agentConfig) {
                     model.route = .agentConfig
                 }
-                SettingsLink {
-                    SidebarItemLabel(icon: "gearshape", title: "Settings", shortcut: "⌘,", isSelected: false)
+                SidebarItem(icon: "gearshape", title: "Settings", shortcut: "⌘,", isSelected: model.route == .settings) {
+                    model.route = .settings
                 }
-                .buttonStyle(.plain)
             }
             .padding(.top, 8)
         }

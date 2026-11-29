@@ -132,19 +132,22 @@ struct ModelPickerButton: View {
     }
 }
 
-/// A provider's initial on a soft tint of its colour.
+/// A provider's logo on a soft square, or bare when small.
 struct ProviderMark: View {
     let provider: String
     var size: CGFloat = 18
 
     var body: some View {
-        let color = ProviderBadge.color(provider)
-        Text(String(ProviderBadge.displayName(provider).prefix(1)))
-            .font(.system(size: size * 0.55, weight: .semibold, design: .rounded))
-            .foregroundStyle(color)
-            .frame(width: size, height: size)
-            .background(color.opacity(0.18), in: .rect(cornerRadius: size * 0.3, style: .continuous))
-            .accessibilityHidden(true)
+        if size >= 24 {
+            ProviderLogo(provider: provider, size: size * 0.56)
+                .foregroundStyle(Theme.text)
+                .frame(width: size, height: size)
+                .background(Theme.raised, in: .rect(cornerRadius: Radius.row, style: .continuous))
+        } else {
+            ProviderLogo(provider: provider, size: size * 0.8)
+                .foregroundStyle(Theme.text)
+                .frame(width: size, height: size)
+        }
     }
 }
 
@@ -154,8 +157,12 @@ struct ProviderMark: View {
 /// line on what it's for; older versions behind "More models"; search and
 /// arrow keys throughout; thinking level at the foot.
 struct ModelPanel: View {
-    @Environment(AppModel.self) private var model
-    let chat: ChatSession
+    let models: [PiModel]
+    let current: PiModel?
+    var thinkingLevels: [String] = []
+    var thinkingLevel = ""
+    let pickModel: (PiModel) -> Void
+    var pickThinking: (String) -> Void = { _ in }
     let close: () -> Void
     @ViewState private var query = ""
     @ViewState private var highlighted: String?
@@ -163,7 +170,7 @@ struct ModelPanel: View {
     @FocusState private var searchFocused: Bool
 
     var body: some View {
-        let catalog = ModelCatalog(models: chat.availableModels, current: chat.model)
+        let catalog = ModelCatalog(models: models, current: current)
         let rows = visibleRows(catalog)
 
         VStack(alignment: .leading, spacing: 0) {
@@ -202,7 +209,7 @@ struct ModelPanel: View {
                 }
             }
 
-            if chat.thinkingLevels.count > 1 {
+            if thinkingLevels.count > 1 {
                 thinking
             }
         }
@@ -215,7 +222,7 @@ struct ModelPanel: View {
         .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
         .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
         .onAppear {
-            highlighted = chat.model?.id ?? catalog.latest.first?.id
+            highlighted = current?.id ?? catalog.latest.first?.id
             searchFocused = true
         }
         .onChange(of: query) { _, _ in highlighted = visibleRows(catalog).first?.id }
@@ -241,7 +248,7 @@ struct ModelPanel: View {
     }
 
     private func row(_ entry: ModelCatalog.Entry, detailed: Bool) -> some View {
-        let isCurrent = entry.model == chat.model
+        let isCurrent = entry.model == current
         let isHighlighted = entry.id == highlighted
         return Button {
             pick(entry.model)
@@ -309,10 +316,10 @@ struct ModelPanel: View {
                 .foregroundStyle(Theme.secondary)
             Spacer(minLength: 0)
             HStack(spacing: 0) {
-                ForEach(chat.thinkingLevels, id: \.self) { level in
-                    let isOn = level == chat.thinkingLevel
+                ForEach(thinkingLevels, id: \.self) { level in
+                    let isOn = level == thinkingLevel
                     Button {
-                        withAnimation(.snappy(duration: 0.15)) { chat.setThinkingLevel(level) }
+                        withAnimation(.snappy(duration: 0.15)) { pickThinking(level) }
                     } label: {
                         Text(level.capitalized)
                             .font(.system(size: 11.5, weight: isOn ? .semibold : .regular))
@@ -348,21 +355,19 @@ struct ModelPanel: View {
     }
 
     private func move(_ step: Int) {
-        let rows = visibleRows(ModelCatalog(models: chat.availableModels, current: chat.model))
+        let rows = visibleRows(ModelCatalog(models: models, current: current))
         guard !rows.isEmpty else { return }
         let index = rows.firstIndex { $0.id == highlighted } ?? -step
         highlighted = rows[min(max(index + step, 0), rows.count - 1)].id
     }
 
     private func pickHighlighted() {
-        let rows = visibleRows(ModelCatalog(models: chat.availableModels, current: chat.model))
+        let rows = visibleRows(ModelCatalog(models: models, current: current))
         if let entry = rows.first(where: { $0.id == highlighted }) ?? rows.first { pick(entry.model) }
     }
 
     private func pick(_ option: PiModel) {
-        chat.setModel(option)
-        // New chats start on the model picked last.
-        model.preferences.agent.defaultModel = option.id
+        pickModel(option)
         close()
     }
 

@@ -294,7 +294,22 @@ private struct Composer: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
         .overlay(alignment: opensUpward ? .bottomTrailing : .topTrailing) {
             if pickerOpen {
-                ModelPanel(chat: chat) { pickerOpen = false }
+                ModelPanel(
+                    models: chat.availableModels,
+                    current: chat.model,
+                    thinkingLevels: chat.thinkingLevels,
+                    thinkingLevel: chat.thinkingLevel,
+                    pickModel: { option in
+                        chat.setModel(option)
+                        // New chats start on the model picked last.
+                        model.preferences.agent.defaultModel = option.id
+                    },
+                    pickThinking: { level in
+                        chat.setThinkingLevel(level)
+                        model.preferences.agent.thinking = level
+                    },
+                    close: { pickerOpen = false }
+                )
                     // 8 pt clear of the composer, right edges aligned.
                     .offset(x: -38, y: opensUpward ? -(composerHeight + 6) : composerHeight + 6)
                     .transition(.scale(scale: 0.97, anchor: opensUpward ? .bottomTrailing : .topTrailing).combined(with: .opacity))
@@ -307,7 +322,8 @@ private struct Composer: View {
 
     private var placeholder: String {
         if chat.isRunning { return "Steer the run" }
-        return chat.messages.isEmpty ? "Message \(chat.model.map(ModelPanel.shortName) ?? "the agent")" : "Reply"
+        // The model is named on the button beside the field, so keep this short.
+        return chat.messages.isEmpty ? "Message" : "Reply"
     }
 
     @ViewBuilder private var actionButton: some View {

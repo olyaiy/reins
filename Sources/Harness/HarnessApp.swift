@@ -11,7 +11,7 @@ struct HarnessApp: App {
         WindowGroup {
             ContentView()
                 .environment(model)
-                .frame(minWidth: 760, minHeight: 500)
+                .frame(minWidth: 900, minHeight: 540)
                 .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1280, height: 820)
@@ -32,12 +32,10 @@ struct HarnessApp: App {
                 Button("Agent Config") { model.route = .agentConfig }
                     .keyboardShortcut(",", modifiers: [.command, .shift])
             }
-        }
-
-        Settings {
-            SettingsView()
-                .environment(model)
-                .preferredColorScheme(.dark)
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { model.route = .settings }
+                    .keyboardShortcut(",")
+            }
         }
     }
 }
@@ -45,6 +43,7 @@ struct HarnessApp: App {
 enum Route: Hashable {
     case chat(ChatSession.ID)
     case agentConfig
+    case settings
 }
 
 /// The open chats and what the window is showing. Each chat owns its own
@@ -59,6 +58,7 @@ final class AppModel {
         didSet { if case .chat(let id) = route { lastChatID = id } }
     }
     var sidebarVisible = true
+    var sidebarWidth: CGFloat = 236
     var panelOpen = false
     var panelWidth: CGFloat = 560
     var isSearching = false
@@ -87,6 +87,12 @@ final class AppModel {
         }
         if environment["HARNESS_INITIAL_PAGE"] == "agent-config" {
             route = .agentConfig
+        }
+        if let width = environment["HARNESS_SIDEBAR_WIDTH"].flatMap(Double.init) {
+            sidebarWidth = min(max(width, 200), 360)
+        }
+        if let width = environment["HARNESS_PANEL_WIDTH"].flatMap(Double.init) {
+            panelWidth = min(max(width, 320), 960)
         }
         if let address = environment["HARNESS_OPEN_BROWSER"] {
             panelOpen = true
@@ -136,6 +142,19 @@ final class AppModel {
             MainActor.assumeIsolated { self?.toggleSidebar() }
             return nil
         }
+    }
+
+    /// Restarts untouched chats so they pick up new credentials or settings.
+    func reloadAgent() {
+        let fresh = chats.filter { $0.messages.isEmpty }
+        for chat in fresh {
+            chat.close()
+            chats.removeAll { $0.id == chat.id }
+        }
+        let wasOnChat = if case .chat = route { true } else { false }
+        let previous = route
+        newChat()
+        if !wasOnChat { route = previous }
     }
 
     func toggleSidebar() {

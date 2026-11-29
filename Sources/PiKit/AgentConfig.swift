@@ -13,8 +13,25 @@ public struct AgentConfig: Codable, Equatable, Sendable {
     public var contextFilesEnabled = false
     /// "provider/id"; empty uses the harness's own default.
     public var defaultModel = ""
+    /// Thinking level new chats start on, when the model supports it; empty
+    /// keeps the harness's default.
+    public var thinking = ""
 
     public init() {}
+
+    // Decode field by field so settings saved by older builds still load.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let base = AgentConfig()
+        systemPrompt = try c.decodeIfPresent(String.self, forKey: .systemPrompt) ?? base.systemPrompt
+        enabledTools = try c.decodeIfPresent(Set<String>.self, forKey: .enabledTools) ?? base.enabledTools
+        skillsEnabled = try c.decodeIfPresent(Bool.self, forKey: .skillsEnabled) ?? base.skillsEnabled
+        extensionsEnabled = try c.decodeIfPresent(Bool.self, forKey: .extensionsEnabled) ?? base.extensionsEnabled
+        mcpEnabled = try c.decodeIfPresent(Bool.self, forKey: .mcpEnabled) ?? base.mcpEnabled
+        contextFilesEnabled = try c.decodeIfPresent(Bool.self, forKey: .contextFilesEnabled) ?? base.contextFilesEnabled
+        defaultModel = try c.decodeIfPresent(String.self, forKey: .defaultModel) ?? base.defaultModel
+        thinking = try c.decodeIfPresent(String.self, forKey: .thinking) ?? base.thinking
+    }
 
     /// The command-line flags this configuration turns into.
     public var arguments: [String] {

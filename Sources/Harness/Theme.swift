@@ -64,7 +64,7 @@ struct ProviderBadge: View {
             .accessibilityHidden(true)
     }
 
-    static func color(_ provider: String) -> Color {
+    nonisolated static func color(_ provider: String) -> Color {
         switch provider {
         case "anthropic": Color(hex: 0xC9744A)
         case "deepseek": Color(hex: 0x3B6FE0)
@@ -76,7 +76,7 @@ struct ProviderBadge: View {
         }
     }
 
-    static func displayName(_ provider: String) -> String {
+    nonisolated static func displayName(_ provider: String) -> String {
         switch provider {
         case "anthropic": "Anthropic"
         case "deepseek": "DeepSeek"

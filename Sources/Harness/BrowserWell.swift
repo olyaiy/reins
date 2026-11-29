@@ -39,7 +39,7 @@ final class BrowserModel: NSObject, WKNavigationDelegate {
     }
 
     static func url(for text: String) -> URL? {
-        if text.hasPrefix("http://") || text.hasPrefix("https://") || text.hasPrefix("file://") {
+        if text.hasPrefix("http://") || text.hasPrefix("https://") || text.hasPrefix("file://") || text.hasPrefix("about:") {
             return URL(string: text)
         }
         let isLocal = text.hasPrefix("localhost") || text.hasPrefix("127.0.0.1") || text.hasPrefix("[::1]")

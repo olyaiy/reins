@@ -84,6 +84,7 @@ public final class ChatSession: Identifiable {
     @ObservationIgnored private var pi: PiProcess?
     @ObservationIgnored private var sentAt: ContinuousClock.Instant?
     @ObservationIgnored private var hasCustomTitle = false
+    @ObservationIgnored private var appliedDefaultThinking = false
 
     /// Spawns Pi immediately, so startup is paid before the first prompt.
     public init(options: PiProcess.Options = PiProcess.Options()) {
@@ -207,6 +208,13 @@ public final class ChatSession: Identifiable {
                     pi?.send(["type": "get_state"])
                 case .thinkingLevels(let levels):
                     thinkingLevels = levels
+                    // Start on the default thinking level once, if this model offers it.
+                    if !appliedDefaultThinking, !agent.thinking.isEmpty {
+                        appliedDefaultThinking = true
+                        if levels.contains(agent.thinking), agent.thinking != thinkingLevel {
+                            setThinkingLevel(agent.thinking)
+                        }
+                    }
                 case .none:
                     if !success {
                         flush()
