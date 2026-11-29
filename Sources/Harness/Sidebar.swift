@@ -153,20 +153,22 @@ private struct Sidebar: View {
 
             ScrollView {
                 VStack(spacing: 1) {
-                    ForEach(visibleChats) { chat in
-                        ChatRow(
-                            chat: chat,
-                            isSelected: model.route == .chat(chat.id),
-                            open: { model.route = .chat(chat.id) },
-                            rename: {
-                                renameText = chat.title
-                                renaming = chat
-                            },
-                            close: { model.close(chat) }
-                        )
-                    }
-                    ForEach(visibleSaved) { saved in
-                        SavedRow(session: saved) { model.open(saved) }
+                    ForEach(entries) { entry in
+                        switch entry {
+                        case .open(let chat):
+                            ChatRow(
+                                chat: chat,
+                                isSelected: model.route == .chat(chat.id),
+                                open: { model.route = .chat(chat.id) },
+                                rename: {
+                                    renameText = chat.title
+                                    renaming = chat
+                                },
+                                close: { model.close(chat) }
+                            )
+                        case .saved(let saved):
+                            SavedRow(session: saved) { model.open(saved) }
+                        }
                     }
                 }
             }
@@ -189,6 +191,12 @@ private struct Sidebar: View {
             Button("Rename") { renaming?.rename(renameText) }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    /// Open and saved chats in one list, most recently used first.
+    private var entries: [SidebarEntry] {
+        (visibleChats.map(SidebarEntry.open) + visibleSaved.map(SidebarEntry.saved))
+            .sorted { $0.date > $1.date }
     }
 
     private var visibleSaved: [SavedSession] {
@@ -359,5 +367,24 @@ private struct SavedRow: View {
         .buttonStyle(PressableStyle(scale: 0.985))
         .onHover { hovered = $0 }
         .help(session.workingDirectory.map { "Saved by Pi in \($0)" } ?? "Saved by Pi")
+    }
+}
+
+private enum SidebarEntry: Identifiable {
+    case open(ChatSession)
+    case saved(SavedSession)
+
+    var id: String {
+        switch self {
+        case .open(let chat): "open-\(chat.id)"
+        case .saved(let saved): "saved-\(saved.path)"
+        }
+    }
+
+    @MainActor var date: Date {
+        switch self {
+        case .open(let chat): chat.lastActivity
+        case .saved(let saved): saved.modified
+        }
     }
 }

@@ -84,6 +84,8 @@ public final class ChatSession: Identifiable {
 
     public private(set) var messages: [ChatMessage] = []
     public private(set) var title = "New chat"
+    /// When this chat last had a message; the sidebar sorts by it.
+    public private(set) var lastActivity: Date
     public private(set) var isRunning = false
     public private(set) var status: Status = .ready
     public private(set) var model: PiModel?
@@ -109,8 +111,9 @@ public final class ChatSession: Identifiable {
     @ObservationIgnored public var onSettled: (() -> Void)?
 
     /// Spawns Pi immediately, so startup is paid before the first prompt.
-    public init(options: PiProcess.Options = PiProcess.Options(), title: String? = nil) {
+    public init(options: PiProcess.Options = PiProcess.Options(), title: String? = nil, lastActivity: Date = .now) {
         agent = options.agent
+        self.lastActivity = lastActivity
         if let title {
             self.title = title
             hasCustomTitle = true
@@ -138,6 +141,7 @@ public final class ChatSession: Identifiable {
         guard !prompt.isEmpty || !images.isEmpty, let pi else { return }
 
         if messages.isEmpty, !hasCustomTitle { title = prompt.isEmpty ? "Image" : String(prompt.prefix(48)) }
+        lastActivity = .now
         messages.append(ChatMessage(role: .user, text: prompt, images: images.map(\.data)))
 
         var command: [String: Any] = ["type": "prompt", "message": prompt]

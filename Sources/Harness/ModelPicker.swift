@@ -447,17 +447,20 @@ struct ModelPanel: View {
                             .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
                             .foregroundStyle(isCurrent || isHighlighted ? Color.white : Color(hex: 0xCFCBC4))
                             .lineLimit(1)
-                        if !facts.isEmpty {
-                            Text(facts)
-                                .font(.system(size: 12))
-                                .monospacedDigit()
-                                .foregroundStyle(Color(hex: 0x86827A))
-                                .lineLimit(1)
-                                .help("Context window · price per 1M tokens, input/output")
+                        HStack(spacing: 6) {
+                            if !facts.isEmpty {
+                                Text(facts)
+                                    .monospacedDigit()
+                                    .help("Context window · price per 1M tokens, input/output")
+                                Text("·")
+                            }
+                            InputKinds(readsImages: entry.model.input.contains("image"))
                         }
+                        .font(.system(size: 12))
+                        .foregroundStyle(Color(hex: 0x86827A))
+                        .lineLimit(1)
                     }
                     Spacer(minLength: 8)
-                    InputKinds(readsImages: entry.model.input.contains("image"))
                 }
                 .padding(.leading, 12)
                 .frame(maxHeight: .infinity)
@@ -480,7 +483,7 @@ struct ModelPanel: View {
                 .padding(.trailing, 12)
                 .accessibilityHidden(true)
         }
-        .frame(height: facts.isEmpty ? 36 : 48)
+        .frame(height: 48)
         .hoverFill(isHighlighted)
         .contentShape(.rect)
         .animation(.easeOut(duration: 0.12), value: isHighlighted)
@@ -735,11 +738,10 @@ private struct InputKinds: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: readsImages ? "photo" : "text.alignleft")
-                .font(.system(size: 10.5))
+                .font(.system(size: 10))
             Text(readsImages ? "Images" : "Text only")
-                .font(.system(size: 11.5))
         }
-        .foregroundStyle(readsImages ? Theme.secondary : Color(hex: 0x6E6B65))
+        .foregroundStyle(readsImages ? Color(hex: 0x9C988F) : Color(hex: 0x6E6B65))
         .help(readsImages ? "Can read images you paste or attach" : "Only reads text; images won't be sent")
     }
 }

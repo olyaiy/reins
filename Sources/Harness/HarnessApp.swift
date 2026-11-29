@@ -158,7 +158,8 @@ final class AppModel {
         if let cwd = saved.workingDirectory, FileManager.default.fileExists(atPath: cwd) {
             options.workingDirectory = URL(fileURLWithPath: cwd)
         }
-        let chat = ChatSession(options: options, title: saved.title)
+        // Keep its place in the sidebar: it hasn't been used just by opening it.
+        let chat = ChatSession(options: options, title: saved.title, lastActivity: saved.modified)
         chat.onSettled = { [weak self] in self?.refreshSaved() }
         chats.insert(chat, at: 0)
         route = .chat(chat.id)
