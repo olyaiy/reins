@@ -127,6 +127,7 @@ final class Appearance {
     @ObservationIgnored private var systemObservation: NSKeyValueObservation?
 
     private init() {
+        SettingsMigration.run()
         let defaults = UserDefaults.standard
         let stored = defaults.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(AppearanceSettings.self, from: $0) } ?? AppearanceSettings()

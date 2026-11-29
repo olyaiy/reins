@@ -28,7 +28,7 @@ public final class PiProcess: @unchecked Sendable {
     private let process = Process()
     private let stdin = Pipe()
     private let stdout = Pipe()
-    private let writeQueue = DispatchQueue(label: "harness.pi.stdin")
+    private let writeQueue = DispatchQueue(label: "reins.pi.stdin")
     private let continuation: AsyncStream<[PiEvent]>.Continuation
 
     public init(options: Options = Options()) throws {

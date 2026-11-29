@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "Harness",
+    name: "Reins",
     platforms: [.macOS("26.0")],
     targets: [
         // Everything that talks to Pi; no UI.
         .target(name: "PiKit"),
         // The macOS app.
-        .executableTarget(name: "Harness", dependencies: ["PiKit"]),
+        .executableTarget(name: "Reins", dependencies: ["PiKit"]),
         // Headless check: sends one prompt and prints the stream with timings.
         .executableTarget(name: "pi-smoke", dependencies: ["PiKit"]),
     ]

@@ -13,6 +13,14 @@ struct ContentView: View {
             layout(width: geometry.size.width)
         }
         .foregroundStyle(Theme.text)
+        .preferredColorScheme(Appearance.shared.isDark ? .dark : .light)
+        .transaction { [animate = Appearance.shared.animations] transaction in
+            // Animations off: every change lands instantly.
+            guard !animate else { return }
+            transaction.animation = nil
+            transaction.disablesAnimations = true
+        }
+        .onAppear { Appearance.shared.watchSystemAppearance() }
         .background(WindowBackdrop())
         .background(WindowChrome())
         .ignoresSafeArea()

@@ -4,7 +4,7 @@ import PiKit
 import SwiftUI
 
 @main
-struct HarnessApp: App {
+struct ReinsApp: App {
     @ViewState private var model = AppModel()
 
     var body: some Scene {
@@ -39,27 +39,6 @@ struct HarnessApp: App {
     }
 }
 
-/// Applies the light or dark scheme, and drops every animation when
-/// they're turned off in Appearance.
-struct ThemedRoot<Content: View>: View {
-    @ViewBuilder var content: () -> Content
-    private var appearance = Appearance.shared
-
-    init(@ViewBuilder content: @escaping () -> Content) { self.content = content }
-
-    var body: some View {
-        let animate = appearance.animations
-        content()
-            .preferredColorScheme(appearance.isDark ? .dark : .light)
-            .onAppear { appearance.watchSystemAppearance() }
-            .transaction { transaction in
-                guard !animate else { return }
-                transaction.animation = nil
-                transaction.disablesAnimations = true
-            }
-    }
-}
-
 enum Route: Hashable {
     case chat(ChatSession.ID)
     case agentConfig
@@ -88,6 +67,9 @@ final class AppModel {
     var panelWidth: CGFloat = 560
     var isSearching = false
     var searchText = ""
+    /// What Pi can load (tools, MCP servers, skills, extensions); nil until asked.
+    private(set) var capabilities: Capabilities?
+    @ObservationIgnored private var loadingCapabilities = false
     private var lastChatID: ChatSession.ID?
 
     /// The chat on screen, or the one last on screen while another page is open.
@@ -110,24 +92,24 @@ final class AppModel {
         refreshSaved()
         let environment = ProcessInfo.processInfo.environment
         // Hooks that let scripts open the app in a given state.
-        if let prompt = environment["HARNESS_INITIAL_PROMPT"] {
+        if let prompt = environment["REINS_INITIAL_PROMPT"] {
             chats.first?.send(prompt)
         }
-        switch environment["HARNESS_INITIAL_PAGE"] {
+        switch environment["REINS_INITIAL_PAGE"] {
         case "agent-config": route = .agentConfig
         case "appearance": route = .appearance
         default: break
         }
-        if let path = environment["HARNESS_ATTACH_IMAGE"], let image = ImageImport.fromFile(URL(fileURLWithPath: path)) {
+        if let path = environment["REINS_ATTACH_IMAGE"], let image = ImageImport.fromFile(URL(fileURLWithPath: path)) {
             pendingAttachments = [image]
         }
-        if let width = environment["HARNESS_SIDEBAR_WIDTH"].flatMap(Double.init) {
+        if let width = environment["REINS_SIDEBAR_WIDTH"].flatMap(Double.init) {
             sidebarWidth = min(max(width, 200), 360)
         }
-        if let width = environment["HARNESS_PANEL_WIDTH"].flatMap(Double.init) {
+        if let width = environment["REINS_PANEL_WIDTH"].flatMap(Double.init) {
             panelWidth = min(max(width, 320), 960)
         }
-        if let address = environment["HARNESS_OPEN_BROWSER"] {
+        if let address = environment["REINS_OPEN_BROWSER"] {
             panelOpen = true
             browser.load(address)
         }
@@ -226,6 +208,22 @@ final class AppModel {
         if !wasOnChat { route = previous }
     }
 
+    /// Asks Pi what it can load. MCP servers connect to report their tools,
+    /// so this runs in the background and is kept until asked again.
+    func loadCapabilities(force: Bool = false) {
+        guard force || capabilities == nil, !loadingCapabilities else { return }
+        loadingCapabilities = true
+        if force { capabilities = nil }
+        let path = preferences.executablePath
+        Task.detached(priority: .userInitiated) {
+            let result = await Capabilities.load(executablePath: path)
+            await MainActor.run { [weak self] in
+                self?.capabilities = result
+                self?.loadingCapabilities = false
+            }
+        }
+    }
+
     func toggleSidebar() {
         withAnimation(.easeOut(duration: 0.12)) { sidebarVisible.toggle() }
     }
@@ -278,6 +276,7 @@ final class Preferences {
     private static let key = "preferences"
 
     init() {
+        SettingsMigration.run()
         let stored = UserDefaults.standard.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(Stored.self, from: $0) } ?? Stored()
         agent = stored.agent
@@ -296,5 +295,23 @@ final class Preferences {
             recentModels: recentModels
         )
         UserDefaults.standard.set(try? JSONEncoder().encode(stored), forKey: Self.key)
+    }
+}
+
+/// The app was called Harness, with the bundle id local.harness. Settings
+/// saved under that id move over once, the first time Reins starts.
+enum SettingsMigration {
+    @MainActor private static var done = false
+
+    @MainActor static func run() {
+        guard !done else { return }
+        done = true
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: "preferences") == nil,
+              let old = UserDefaults(suiteName: "local.harness")?.persistentDomain(forName: "local.harness")
+        else { return }
+        for key in ["preferences", "appearance", "appearanceMode", "animationsOff"] {
+            if let value = old[key] { defaults.set(value, forKey: key) }
+        }
     }
 }
