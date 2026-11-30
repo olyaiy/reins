@@ -13,6 +13,8 @@ public final class PiProcess: @unchecked Sendable {
         public var executablePath = ""
         /// A saved session file to resume instead of starting a new chat.
         public var sessionFile: String?
+        /// A saved session to copy into a new one, with its history.
+        public var forkFile: String?
         public init() {}
     }
 
@@ -41,6 +43,7 @@ public final class PiProcess: @unchecked Sendable {
         process.executableURL = executable
         var arguments = ["--mode", "rpc"] + options.agent.arguments
         if let session = options.sessionFile { arguments += ["--session", session] }
+        if let fork = options.forkFile { arguments += ["--fork", fork] }
         process.arguments = arguments
         process.currentDirectoryURL = options.workingDirectory
         process.standardInput = stdin

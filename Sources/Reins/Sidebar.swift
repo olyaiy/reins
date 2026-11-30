@@ -129,8 +129,10 @@ struct ContentView: View {
 
 private struct Sidebar: View {
     @Environment(AppModel.self) private var model
-    @ViewState private var renaming: ChatSession?
-    @ViewState private var renameText = ""
+    /// The row being renamed in place, by entry id.
+    @ViewState private var editing: String?
+    @ViewState private var editText = ""
+    @ViewState private var showArchived = false
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -157,35 +159,47 @@ private struct Sidebar: View {
             }
             .padding(.top, 14)
 
-            Text(model.isSearching && !model.searchText.isEmpty ? "Results" : "Chats")
-                .font(.system(size: 11.5))
-                .foregroundStyle(Theme.tertiary)
-                .padding(.leading, 10)
-                .padding(.top, 20)
-                .padding(.bottom, 6)
-
             ScrollView {
-                VStack(spacing: 1) {
-                    ForEach(entries) { entry in
-                        switch entry.kind {
-                        case .open(let chat):
-                            ChatRow(
-                                chat: chat,
-                                isSelected: model.route == .chat(chat.id),
-                                open: { model.route = .chat(chat.id) },
-                                rename: {
-                                    renameText = chat.title
-                                    renaming = chat
-                                },
-                                close: { model.close(chat) }
-                            )
-                        case .saved(let saved):
-                            SavedRow(session: saved) { model.open(saved) }
+                VStack(alignment: .leading, spacing: 1) {
+                    let all = entries
+                    let pinned = all.filter { $0.isPinned && !$0.isArchived }
+                    let rest = all.filter { !$0.isPinned && !$0.isArchived }
+                    let archived = all.filter(\.isArchived)
+                    if !pinned.isEmpty {
+                        listHeading("Pinned")
+                        ForEach(pinned) { row(for: $0) }
+                    }
+                    listHeading(model.isSearching && !model.searchText.isEmpty ? "Results" : "Chats")
+                    ForEach(rest) { row(for: $0) }
+                    if !archived.isEmpty {
+                        Button {
+                            withAnimation(.snappy(duration: 0.2)) { showArchived.toggle() }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "archivebox").font(.system(size: 11))
+                                Text("Archived")
+                                Text("\(archived.count)").foregroundStyle(Theme.tertiary)
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .rotationEffect(.degrees(showArchived ? 90 : 0))
+                                Spacer(minLength: 0)
+                            }
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.tertiary)
+                            .padding(.horizontal, 10)
+                            .frame(height: 28)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(PressableStyle())
+                        .padding(.top, 12)
+                        if showArchived {
+                            ForEach(archived) { row(for: $0).opacity(0.75) }
                         }
                     }
                 }
             }
             .scrollIndicators(.never)
+            .padding(.top, 8)
 
             VStack(spacing: 1) {
                 SidebarItem(icon: "slider.horizontal.3", title: "Agent config", isSelected: model.route == .agentConfig) {
@@ -202,22 +216,33 @@ private struct Sidebar: View {
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 14)
-        .alert("Rename Chat", isPresented: renameBinding) {
-            TextField("Name", text: $renameText)
-            Button("Rename") { renaming?.rename(renameText) }
-            Button("Cancel", role: .cancel) {}
-        }
     }
 
     /// Open and saved chats in one list, most recently used first.
     private var entries: [SidebarEntry] {
         // A chat keeps one identity whether it's saved or open (its file),
         // so opening it doesn't make SwiftUI remove one row and insert another.
+        let prefs = model.preferences
         let open = visibleChats.map { chat in
-            SidebarEntry(id: chat.sessionFile.map { "file-\($0)" } ?? "open-\(chat.id)", date: chat.lastActivity, kind: .open(chat))
+            SidebarEntry(
+                id: chat.sessionFile.map { "file-\($0)" } ?? "open-\(chat.id)",
+                date: chat.lastActivity, kind: .open(chat), title: chat.title, file: chat.sessionFile,
+                isPinned: chat.sessionFile.map(prefs.pinnedChats.contains) ?? false,
+                isArchived: chat.sessionFile.map(prefs.archivedChats.contains) ?? false
+            )
         }
-        let saved = visibleSaved.map { SidebarEntry(id: "file-\($0.path)", date: $0.modified, kind: .saved($0)) }
-        return (open + saved).sorted { $0.date > $1.date }
+        let saved = visibleSaved.map { saved in
+            SidebarEntry(
+                id: "file-\(saved.path)", date: saved.modified, kind: .saved(saved), title: model.title(of: saved),
+                file: saved.path, isPinned: prefs.pinnedChats.contains(saved.path), isArchived: prefs.archivedChats.contains(saved.path)
+            )
+        }
+        let pinOrder = Dictionary(uniqueKeysWithValues: prefs.pinnedChats.enumerated().map { ($1, $0) })
+        return (open + saved).sorted { a, b in
+            // Pinned chats keep the order they were pinned in.
+            if let x = a.file.flatMap({ pinOrder[$0] }), let y = b.file.flatMap({ pinOrder[$0] }) { return x < y }
+            return a.date > b.date
+        }
     }
 
     private var visibleSaved: [SavedSession] {
@@ -230,6 +255,55 @@ private struct Sidebar: View {
         let query = model.searchText.trimmingCharacters(in: .whitespaces)
         guard model.isSearching, !query.isEmpty else { return model.chats }
         return model.chats.filter { $0.title.localizedCaseInsensitiveContains(query) }
+    }
+
+    private func listHeading(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11.5))
+            .foregroundStyle(Theme.tertiary)
+            .padding(.leading, 10)
+            .padding(.top, 12)
+            .padding(.bottom, 6)
+    }
+
+    @ViewBuilder private func row(for entry: SidebarEntry) -> some View {
+        let chat: ChatSession? = if case .open(let chat) = entry.kind { chat } else { nil }
+        let saved: SavedSession? = if case .saved(let saved) = entry.kind { saved } else { nil }
+        ChatListRow(
+            title: entry.title,
+            date: saved?.modified,
+            isSelected: chat.map { model.route == .chat($0.id) } ?? false,
+            isRunning: chat?.isRunning ?? false,
+            isPinned: entry.isPinned,
+            isArchived: entry.isArchived,
+            hasFile: entry.file != nil,
+            isEditing: editing == entry.id,
+            editText: $editText,
+            open: {
+                if let chat { model.route = .chat(chat.id) } else if let saved { model.open(saved) }
+            },
+            startRename: {
+                editText = entry.title
+                editing = entry.id
+            },
+            commitRename: {
+                if editing == entry.id {
+                    if let chat { model.rename(chat, to: editText) } else if let saved { model.rename(saved, to: editText) }
+                }
+                editing = nil
+            },
+            cancelRename: { editing = nil },
+            pin: { if let file = entry.file { model.togglePin(file) } },
+            duplicate: {
+                if let file = entry.file {
+                    model.duplicate(file, title: entry.title, workingDirectory: saved?.workingDirectory)
+                }
+            },
+            archive: { if let file = entry.file { model.toggleArchive(file) } },
+            delete: {
+                if let file = entry.file { model.delete(file) } else if let chat { model.close(chat) }
+            }
+        )
     }
 
     private var searchField: some View {
@@ -262,9 +336,6 @@ private struct Sidebar: View {
         model.searchText = ""
     }
 
-    private var renameBinding: Binding<Bool> {
-        Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
-    }
 }
 
 /// One icon-led row: an icon, a title, and an optional shortcut hint.
@@ -314,31 +385,65 @@ private struct SidebarItemLabel: View {
     }
 }
 
-private struct ChatRow: View {
-    let chat: ChatSession
+/// One chat in the sidebar, open or saved. Click to open; the menu (or a
+/// right-click) pins, renames in place, duplicates, archives or deletes.
+private struct ChatListRow: View {
+    let title: String
+    let date: Date?
     let isSelected: Bool
+    let isRunning: Bool
+    let isPinned: Bool
+    let isArchived: Bool
+    let hasFile: Bool
+    let isEditing: Bool
+    @Binding var editText: String
     let open: () -> Void
-    let rename: () -> Void
-    let close: () -> Void
+    let startRename: () -> Void
+    let commitRename: () -> Void
+    let cancelRename: () -> Void
+    let pin: () -> Void
+    let duplicate: () -> Void
+    let archive: () -> Void
+    let delete: () -> Void
     @ViewState private var hovered = false
+    @FocusState private var fieldFocused: Bool
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(chat.title)
-                .font(.system(size: 13))
-                .foregroundStyle(isSelected ? Theme.ink : Theme.nav)
-                .lineLimit(1)
+            if isPinned {
+                Image(systemName: "pin.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(Theme.tertiary)
+                    .rotationEffect(.degrees(45))
+            }
+            if isEditing {
+                TextField("Name", text: $editText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .focused($fieldFocused)
+                    .onSubmit(commitRename)
+                    .onExitCommand(perform: cancelRename)
+                    .onAppear { fieldFocused = true }
+                    .onChange(of: fieldFocused) { _, focused in if !focused { commitRename() } }
+            } else {
+                Text(title)
+                    .font(.system(size: 13))
+                    .foregroundStyle(isSelected ? Theme.ink : hovered ? Theme.text : Theme.nav)
+                    .lineLimit(1)
+            }
             Spacer(minLength: 0)
-            if chat.isRunning {
+            if isRunning {
                 Circle()
                     .fill(Theme.live)
                     .frame(width: 6, height: 6)
                     .accessibilityLabel("Running")
-            } else if hovered {
-                Menu {
-                    Button("Rename…", action: rename)
-                    Button("Close Chat", action: close)
-                } label: {
+            } else if hovered && !isEditing {
+                if let date {
+                    Text(date, format: .relative(presentation: .numeric, unitsStyle: .narrow))
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.tertiary)
+                }
+                Menu { menuItems } label: {
                     Image(systemName: "ellipsis")
                         .foregroundStyle(Theme.secondary)
                         .frame(width: 20, height: 20)
@@ -348,46 +453,45 @@ private struct ChatRow: View {
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .fixedSize()
+                .accessibilityLabel("More")
             }
         }
         .padding(.horizontal, 10)
         .frame(height: 30)
-        .background(isSelected ? Theme.selected : hovered ? Theme.hover : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
+        .background(
+            isEditing ? Theme.ink.opacity(0.06) : isSelected ? Theme.selected : hovered ? Theme.hover : .clear,
+            in: .rect(cornerRadius: Radius.row, style: .continuous)
+        )
+        .overlay {
+            if isEditing {
+                RoundedRectangle(cornerRadius: Radius.row, style: .continuous).strokeBorder(Theme.ink.opacity(0.18))
+            }
+        }
         .contentShape(.rect)
         .onHover { hovered = $0 }
-        .onTapGesture(perform: open)
+        .onTapGesture { if !isEditing { open() } }
+        .contextMenu { menuItems }
+        .animation(.easeOut(duration: 0.12), value: hovered)
     }
-}
 
-/// A chat saved by Pi that isn't open yet. Opening it resumes the session.
-private struct SavedRow: View {
-    let session: SavedSession
-    let open: () -> Void
-    @ViewState private var hovered = false
-
-    var body: some View {
-        Button(action: open) {
-            HStack(spacing: 8) {
-                Text(session.title)
-                    .font(.system(size: 13))
-                    .foregroundStyle(hovered ? Theme.text : Theme.nav)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                if hovered {
-                    Text(session.modified, format: .relative(presentation: .numeric, unitsStyle: .narrow))
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.tertiary)
-                        .transition(.opacity)
-                }
+    @ViewBuilder private var menuItems: some View {
+        if hasFile {
+            Button(action: pin) {
+                Label(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin")
             }
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            .hoverFill(hovered)
-            .contentShape(.rect)
         }
-        .buttonStyle(PressableStyle(scale: 0.985))
-        .onHover { hovered = $0 }
-        .help(session.workingDirectory.map { "Saved by Pi in \($0)" } ?? "Saved by Pi")
+        Button(action: startRename) { Label("Rename", systemImage: "pencil") }
+        if hasFile {
+            Button(action: duplicate) { Label("Duplicate", systemImage: "plus.square.on.square") }
+            Divider()
+            Button(action: archive) {
+                Label(isArchived ? "Unarchive" : "Archive", systemImage: isArchived ? "tray.and.arrow.up" : "archivebox")
+            }
+            Button(role: .destructive, action: delete) { Label("Delete", systemImage: "trash") }
+        } else {
+            Divider()
+            Button(role: .destructive, action: delete) { Label("Close", systemImage: "xmark") }
+        }
     }
 }
 
@@ -399,4 +503,9 @@ private struct SidebarEntry: Identifiable {
     let id: String
     let date: Date
     let kind: Kind
+    let title: String
+    /// The session file, once there is one.
+    let file: String?
+    let isPinned: Bool
+    let isArchived: Bool
 }

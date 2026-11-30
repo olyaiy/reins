@@ -14,6 +14,14 @@ public struct ChatMessage: Identifiable, Sendable {
     public var blocks: [MessageBlock] = []
 }
 
+/// A message sent mid-reply that Pi hasn't taken yet.
+public struct QueuedMessage: Identifiable, Sendable {
+    public let id = UUID()
+    public var text: String
+    public var images: [Data]
+    public var mode: ChatSession.SendMode
+}
+
 /// An image to send with a prompt.
 public struct ImageAttachment: Identifiable, Sendable {
     public let id = UUID()
@@ -101,7 +109,8 @@ public final class ChatSession: Identifiable {
     public private(set) var autoRetry = true
     /// What a message sent while the agent is working does: redirect the
     /// current run, or wait and go after it.
-    public var queueWhileRunning = false
+    /// Messages sent while a reply was running, waiting for Pi to take them.
+    public private(set) var queued: [QueuedMessage] = []
     /// Time from pressing send to the first visible token of the last reply.
     public private(set) var timeToFirstToken: Duration?
 
@@ -139,13 +148,23 @@ public final class ChatSession: Identifiable {
         }
     }
 
-    public func send(_ text: String, images: [ImageAttachment] = []) {
+    /// While a reply runs, a message either waits for it to finish (queue)
+    /// or is slipped in at the next step to redirect it (steer).
+    public enum SendMode: Sendable { case queue, steer }
+
+    public func send(_ text: String, images: [ImageAttachment] = [], mode: SendMode = .queue) {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty || !images.isEmpty, let pi else { return }
 
         if messages.isEmpty, !hasCustomTitle { title = prompt.isEmpty ? "Image" : String(prompt.prefix(48)) }
         lastActivity = .now
-        messages.append(ChatMessage(role: .user, text: prompt, images: images.map(\.data)))
+        // Mid-run messages wait above the composer until Pi takes them, so
+        // they land in the transcript where they really happened.
+        if isRunning {
+            queued.append(QueuedMessage(text: prompt, images: images.map(\.data), mode: mode))
+        } else {
+            messages.append(ChatMessage(role: .user, text: prompt, images: images.map(\.data)))
+        }
 
         var command: [String: Any] = ["type": "prompt", "message": prompt]
         if !images.isEmpty {
@@ -154,8 +173,7 @@ public final class ChatSession: Identifiable {
             }
         }
         if isRunning {
-            // Mid-run messages either redirect the run or wait for it to finish.
-            command["streamingBehavior"] = queueWhileRunning ? "followUp" : "steer"
+            command["streamingBehavior"] = mode == .steer ? "steer" : "followUp"
         } else {
             isRunning = true
             sentAt = .now
@@ -236,9 +254,23 @@ public final class ChatSession: Identifiable {
                 }
                 if let error { messages.append(ChatMessage(role: .error, text: error)) }
 
+            case .userMessage(let text):
+                // Pi took a queued or steering message: close the reply so far,
+                // then show the message and start a new reply under it.
+                guard !queued.isEmpty else { break }
+                flush()
+                let index = queued.firstIndex { $0.text == text } ?? 0
+                let next = queued.remove(at: index)
+                finishStreamingMessage()
+                messages.append(ChatMessage(role: .user, text: next.text, images: next.images))
+                messages.append(ChatMessage(role: .assistant, text: "", isStreaming: true))
+                isRunning = true
+
             case .agentSettled:
                 flush()
                 finishRun()
+                // Anything still waiting was dropped, for example by Stop.
+                queued.removeAll()
                 onSettled?()
                 // The session file exists once the first request has been made.
                 if sessionFile == nil { pi?.send(["type": "get_state"]) }
@@ -305,6 +337,10 @@ public final class ChatSession: Identifiable {
     private func finishRun() {
         isRunning = false
         sentAt = nil
+        finishStreamingMessage()
+    }
+
+    private func finishStreamingMessage() {
         if let last = messages.indices.last, messages[last].isStreaming {
             if messages[last].text.isEmpty {
                 messages.remove(at: last)

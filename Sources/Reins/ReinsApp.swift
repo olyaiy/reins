@@ -166,7 +166,74 @@ final class AppModel {
             options.workingDirectory = URL(fileURLWithPath: cwd)
         }
         // Keep its place in the sidebar: it hasn't been used just by opening it.
-        let chat = ChatSession(options: options, title: saved.title, lastActivity: saved.modified)
+        let chat = ChatSession(options: options, title: title(of: saved), lastActivity: saved.modified)
+        chat.onSettled = { [weak self] in self?.refreshSaved() }
+        chats.insert(chat, at: 0)
+        route = .chat(chat.id)
+    }
+
+    // MARK: Chat actions
+
+    func title(of saved: SavedSession) -> String {
+        preferences.chatNames[saved.path] ?? saved.title
+    }
+
+    func rename(_ chat: ChatSession, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        chat.rename(name)
+        if let file = chat.sessionFile { preferences.chatNames[file] = name }
+    }
+
+    func rename(_ saved: SavedSession, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        preferences.chatNames[saved.path] = name
+    }
+
+    func togglePin(_ file: String) {
+        if let index = preferences.pinnedChats.firstIndex(of: file) {
+            preferences.pinnedChats.remove(at: index)
+        } else {
+            preferences.pinnedChats.insert(file, at: 0)
+            preferences.archivedChats.remove(file)
+        }
+    }
+
+    /// Archiving hides a chat from the list and closes it; the file stays.
+    func toggleArchive(_ file: String) {
+        if preferences.archivedChats.contains(file) {
+            preferences.archivedChats.remove(file)
+        } else {
+            preferences.archivedChats.insert(file)
+            preferences.pinnedChats.removeAll { $0 == file }
+            if let chat = chats.first(where: { $0.sessionFile == file }) { close(chat) }
+        }
+    }
+
+    /// Moves the session file to the Trash, so it can still be recovered.
+    func delete(_ file: String) {
+        if let chat = chats.first(where: { $0.sessionFile == file }) { close(chat) }
+        try? FileManager.default.trashItem(at: URL(fileURLWithPath: file), resultingItemURL: nil)
+        preferences.pinnedChats.removeAll { $0 == file }
+        preferences.archivedChats.remove(file)
+        preferences.chatNames[file] = nil
+        savedSessions.removeAll { $0.path == file }
+    }
+
+    /// A new chat with the same history, made by Pi's fork.
+    func duplicate(_ file: String, title: String, workingDirectory: String?) {
+        var options = PiProcess.Options()
+        options.agent = preferences.agent
+        options.agent.defaultModel = ""
+        options.executablePath = preferences.executablePath
+        options.forkFile = file
+        if let cwd = workingDirectory, FileManager.default.fileExists(atPath: cwd) {
+            options.workingDirectory = URL(fileURLWithPath: cwd)
+        }
+        let name = title + " copy"
+        let chat = ChatSession(options: options, title: name)
+        chat.rename(name)
         chat.onSettled = { [weak self] in self?.refreshSaved() }
         chats.insert(chat, at: 0)
         route = .chat(chat.id)
@@ -249,6 +316,9 @@ final class Preferences {
         /// Optional so settings saved before favourites existed still load.
         var favouriteModels: [String]?
         var recentModels: [String]?
+        var pinnedChats: [String]?
+        var archivedChats: [String]?
+        var chatNames: [String: String]?
     }
 
     var agent: AgentConfig { didSet { save() } }
@@ -256,6 +326,12 @@ final class Preferences {
     var favouriteModels: [String] { didSet { save() } }
     /// Models picked in chats, most recent first.
     var recentModels: [String] { didSet { save() } }
+    /// Session files pinned to the top of the sidebar, in pin order.
+    var pinnedChats: [String] { didSet { save() } }
+    /// Session files hidden from the main list but kept on disk.
+    var archivedChats: Set<String> { didSet { save() } }
+    /// Names given in Reins, by session file. Pi learns them too when the chat is open.
+    var chatNames: [String: String] { didSet { save() } }
 
     func noteRecent(_ id: String) {
         var list = recentModels.filter { $0 != id }
@@ -291,6 +367,9 @@ final class Preferences {
         workingDirectory = stored.workingDirectory
         favouriteModels = stored.favouriteModels ?? []
         recentModels = stored.recentModels ?? []
+        pinnedChats = stored.pinnedChats ?? []
+        archivedChats = Set(stored.archivedChats ?? [])
+        chatNames = stored.chatNames ?? [:]
     }
 
     private func save() {
@@ -299,7 +378,10 @@ final class Preferences {
             executablePath: executablePath,
             workingDirectory: workingDirectory,
             favouriteModels: favouriteModels,
-            recentModels: recentModels
+            recentModels: recentModels,
+            pinnedChats: pinnedChats,
+            archivedChats: archivedChats.sorted(),
+            chatNames: chatNames
         )
         UserDefaults.standard.set(try? JSONEncoder().encode(stored), forKey: Self.key)
     }

@@ -13,6 +13,9 @@ public enum PiEvent: Sendable {
     /// Pi has no automatic work left for this run.
     case agentSettled(aborted: Bool)
     case thinkingLevelChanged(String)
+    /// A user message entered the conversation: the first prompt, or a
+    /// queued or steering message Pi has just taken.
+    case userMessage(text: String)
     /// The Pi process went away.
     case exited(code: Int32)
 }
@@ -131,6 +134,12 @@ extension PiEvent {
                 stopReason: message["stopReason"] as? String ?? "stop",
                 error: message["errorMessage"] as? String
             )
+
+        case "message_start":
+            guard let message = object["message"] as? [String: Any], message["role"] as? String == "user" else { return nil }
+            if let text = message["content"] as? String { return .userMessage(text: text) }
+            let blocks = message["content"] as? [[String: Any]] ?? []
+            return .userMessage(text: blocks.compactMap { $0["text"] as? String }.joined())
 
         case "agent_start":
             return .agentStart

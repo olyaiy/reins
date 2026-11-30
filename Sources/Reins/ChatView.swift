@@ -284,6 +284,7 @@ private struct Composer: View {
         Group {
             if large {
                 VStack(alignment: .leading, spacing: 4) {
+                    QueuedStrip(queued: chat.queued)
                     if !attachments.isEmpty {
                         AttachmentStrip(attachments: $attachments, warning: imageWarning)
                             .padding(.horizontal, 6)
@@ -309,6 +310,7 @@ private struct Composer: View {
                 )
             } else {
                 VStack(alignment: .leading, spacing: 6) {
+                    QueuedStrip(queued: chat.queued)
                     if !attachments.isEmpty {
                         AttachmentStrip(attachments: $attachments, warning: imageWarning)
                             .padding(.horizontal, 4)
@@ -385,6 +387,7 @@ private struct Composer: View {
         .onAppear {
             focused = true
             paste.install { add($0) }
+            paste.onCommandReturn = { send(.steer) }
             if !model.pendingAttachments.isEmpty {
                 attachments += model.pendingAttachments
                 model.pendingAttachments = []
@@ -414,7 +417,7 @@ private struct Composer: View {
         TextField(placeholder, text: $draft, axis: .vertical)
             .textFieldStyle(.plain)
             .focused($focused)
-            .onSubmit(send)
+            .onSubmit { send(.queue) }
     }
 
     private var addMenu: some View {
@@ -436,7 +439,7 @@ private struct Composer: View {
     }
 
     private var placeholder: String {
-        if chat.isRunning { return "Steer the run" }
+        if chat.isRunning { return "Queue a message, or ⌘↩ to steer" }
         // The model is named on the button beside the field, so keep this short.
         return chat.messages.isEmpty ? "Message" : "Reply"
     }
@@ -455,7 +458,7 @@ private struct Composer: View {
             .keyboardShortcut(".", modifiers: .command)
             .accessibilityLabel("Stop")
         } else {
-            Button(action: send) {
+            Button { send(.queue) } label: {
                 Image(systemName: "arrow.up")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(canSend ? Theme.window : Theme.tertiary)
@@ -471,8 +474,8 @@ private struct Composer: View {
             .onHover { sendHovered = $0 }
             .buttonStyle(PressableStyle())
             .disabled(!canSend)
-            .help(chat.isRunning ? "Steer" : "Send")
-            .accessibilityLabel(chat.isRunning ? "Steer" : "Send")
+            .help(chat.isRunning ? "Queue (↩) · Steer now (⌘↩)" : "Send")
+            .accessibilityLabel(chat.isRunning ? "Queue" : "Send")
         }
     }
 
@@ -480,10 +483,12 @@ private struct Composer: View {
         draft.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private func send() {
+    /// Return queues behind a running reply; ⌘Return steers it now. With
+    /// nothing running, both just send.
+    private func send(_ mode: ChatSession.SendMode) {
         guard canSend else { return }
         // Images go only to models that can read them.
-        chat.send(draft, images: imageWarning == nil ? attachments : [])
+        chat.send(draft, images: imageWarning == nil ? attachments : [], mode: mode)
         draft = ""
         attachments = []
     }
@@ -495,13 +500,6 @@ private struct ChatOptions: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            row("Messages sent while it works", "arrow.turn.down.right") {
-                ThinkingSegments(
-                    levels: ["steer", "queue"],
-                    selected: chat.queueWhileRunning ? "queue" : "steer"
-                ) { chat.queueWhileRunning = $0 == "queue" }
-                .help("Steer redirects the current reply; Queue sends it when the reply finishes")
-            }
             row("Compact long chats", "rectangle.compress.vertical") {
                 Toggle("", isOn: Binding(get: { chat.autoCompaction }, set: { chat.setAutoCompaction($0) }))
                     .toggleStyle(.switch)
@@ -566,5 +564,41 @@ private struct Greeting: View {
                 }
             }
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Messages waiting for Pi to take them: queued ones go after the reply,
+/// steering ones at its next step.
+private struct QueuedStrip: View {
+    let queued: [QueuedMessage]
+
+    var body: some View {
+        if !queued.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(queued) { item in
+                    HStack(spacing: 8) {
+                        Image(systemName: item.mode == .steer ? "arrow.turn.down.right" : "clock")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(item.mode == .steer ? Theme.live : Theme.secondary)
+                            .frame(width: 14)
+                        Text(item.mode == .steer ? "Steering" : "Queued")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(Theme.secondary)
+                        Text(item.text.isEmpty ? "Image" : item.text)
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Theme.nav)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(Theme.ink.opacity(0.04), in: .rect(cornerRadius: Radius.row, style: .continuous))
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
+            }
+            .padding(.horizontal, 4)
+            .padding(.top, 4)
+            .animation(.snappy(duration: 0.18), value: queued.map(\.id))
+        }
     }
 }

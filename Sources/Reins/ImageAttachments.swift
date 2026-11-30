@@ -110,13 +110,24 @@ enum ImageImport {
 @MainActor
 final class PasteMonitor {
     var isFocused = false
+    /// Runs on ⌘Return while the composer has focus.
+    var onCommandReturn: (() -> Void)?
     private var token: Any?
 
     func install(_ add: @escaping @MainActor ([ImageAttachment]) -> Void) {
         guard token == nil else { return }
         token = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            let isPaste = event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
-                && event.charactersIgnoringModifiers?.lowercased() == "v"
+            let command = event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+            // ⌘Return: Return and Enter key codes.
+            if command, event.keyCode == 36 || event.keyCode == 76 {
+                let handled = MainActor.assumeIsolated { () -> Bool in
+                    guard let self, self.isFocused, let action = self.onCommandReturn else { return false }
+                    action()
+                    return true
+                }
+                return handled ? nil : event
+            }
+            let isPaste = command && event.charactersIgnoringModifiers?.lowercased() == "v"
             guard isPaste else { return event }
             let handled = MainActor.assumeIsolated { () -> Bool in
                 guard let self, self.isFocused else { return false }
