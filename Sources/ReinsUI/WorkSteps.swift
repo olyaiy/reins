@@ -4,11 +4,12 @@ import SwiftUI
 
 /// What the agent did between pieces of its reply: thinking and tool calls.
 ///
-/// While it works, each step is one quiet line: an icon for the kind of
-/// step, a verb and what it touched, with the step under way pulsing and
-/// thinking streaming in grey beneath it. When the run is over the steps fold
-/// into one line with an icon per step; click it to see them again, and
-/// click any step to open what it saw.
+/// While it works: a "Working" line with an amber dot, a running clock and
+/// what it's doing now, then an outline. Each thought is one line named by
+/// its first sentence, and the tools it led to hang beneath it on a faint
+/// guide, with what each found on the right. When the run is over it all
+/// folds into one plain line saying what was done; click it to see the
+/// outline again. No boxes anywhere: hovering only brightens text.
 struct WorkGroupView: View, Equatable {
     let message: ChatMessage
     let isLive: Bool
@@ -18,24 +19,25 @@ struct WorkGroupView: View, Equatable {
     }
 
     @ViewState private var expanded = false
-    @ViewState private var openStep: String?
+    @ViewState private var open: Set<String> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !isLive {
-                SummaryRow(steps: message.steps, expanded: expanded) {
+            if isLive {
+                LiveHeader(steps: message.steps)
+                    .padding(.bottom, 6)
+            } else {
+                FoldedLine(steps: message.steps, expanded: expanded) {
                     withAnimation(.snappy(duration: 0.18)) { expanded.toggle() }
                 }
             }
             if isLive || expanded {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(message.steps) { step in
-                        StepRow(step: step, isOpen: openStep == step.id) {
-                            withAnimation(.snappy(duration: 0.18)) { openStep = openStep == step.id ? nil : step.id }
-                        }
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(StepGroup.make(message.steps)) { group in
+                        GroupView(group: group, open: $open)
                     }
                 }
-                .padding(.leading, isLive ? 0 : 10)
+                .padding(.top, isLive ? 0 : 10)
                 .transition(.opacity)
             }
         }
@@ -43,187 +45,346 @@ struct WorkGroupView: View, Equatable {
     }
 }
 
-// MARK: Summary
+/// A thought and the tools it led to. Tools before any thought form a group
+/// with no thought of its own.
+struct StepGroup: Identifiable {
+    var thought: WorkStep?
+    var tools: [WorkStep] = []
+    var id: String { thought?.id ?? tools.first?.id ?? "empty" }
 
-private struct SummaryRow: View {
-    let steps: [WorkStep]
-    let expanded: Bool
-    let toggle: () -> Void
-
-    private var tools: Int { steps.filter { $0.kind != .thinking }.count }
-    private var thoughts: Int { steps.count - tools }
-    private var failed: Int { steps.filter { $0.status == .failed }.count }
-
-    private var label: String {
-        let total = steps.compactMap(\.duration).reduce(0, +)
-        let verb = tools == 0 ? "Thought" : "Worked"
-        return total >= 1 ? "\(verb) for \(StepText.seconds(total))" : verb
+    static func make(_ steps: [WorkStep]) -> [StepGroup] {
+        var groups: [StepGroup] = []
+        for step in steps {
+            if step.kind == .thinking {
+                groups.append(StepGroup(thought: step))
+            } else if groups.isEmpty {
+                groups.append(StepGroup(tools: [step]))
+            } else {
+                groups[groups.count - 1].tools.append(step)
+            }
+        }
+        return groups
     }
+}
 
-    private var counts: String {
-        var parts: [String] = []
-        if thoughts > 0 { parts.append(thoughts == 1 ? "1 thought" : "\(thoughts) thoughts") }
-        if tools > 0 { parts.append(tools == 1 ? "1 tool" : "\(tools) tools") }
-        if failed > 0 { parts.append("\(failed) failed") }
-        return parts.joined(separator: " · ")
+// MARK: Live header
+
+private struct LiveHeader: View {
+    let steps: [WorkStep]
+
+    private var started: Date? { steps.compactMap(\.startedAt).min() }
+    private var now: String {
+        guard let step = steps.last(where: { $0.status == .running }) ?? steps.last else { return "Starting" }
+        if step.status != .running { return "Thinking" }
+        let (verb, target) = StepText.describe(step)
+        guard case .tool(let name) = step.kind else { return verb }
+        // "Running curl", "Reading NousResearch.swift": the verb and the first word it acts on.
+        let object = name == "bash" ? (target.split(separator: " ").first.map(String.init) ?? "") : target
+        return object.isEmpty ? verb : "\(verb) \(object)"
     }
 
     var body: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(Theme.live)
+                .frame(width: 7, height: 7)
+                .background(Circle().fill(Theme.live.opacity(0.18)).frame(width: 15, height: 15))
+                .frame(width: 16)
+            Text("Working")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+            if let started {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(StepText.seconds(max(0, context.date.timeIntervalSince(started))))
+                        .font(.system(size: 13))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.tertiary)
+                }
+            }
+            Text("·").foregroundStyle(Theme.tertiary)
+            Text(now)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        }
+        .frame(height: 26)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: Folded
+
+/// One plain line once the reply is done: what was done, and how long.
+private struct FoldedLine: View {
+    let steps: [WorkStep]
+    let expanded: Bool
+    let toggle: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        let failed = steps.contains { $0.status == .failed }
         Button(action: toggle) {
             HStack(spacing: 8) {
-                Text(label)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Theme.secondary)
-                // One icon per step, so the shape of the work shows at a glance.
-                HStack(spacing: 6) {
-                    ForEach(steps.prefix(12)) { step in
-                        Image(systemName: StepText.icon(step))
-                            .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(step.status == .failed ? Theme.danger.opacity(0.8) : Theme.tertiary)
-                    }
-                    if steps.count > 12 {
-                        Text("+\(steps.count - 12)").font(.system(size: 11)).foregroundStyle(Theme.tertiary)
-                    }
+                Image(systemName: "sparkle")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.tertiary)
+                    .frame(width: 16)
+                Text(StepText.summary(steps))
+                    .font(.system(size: 13))
+                    .foregroundStyle(hovered ? Theme.ink : Theme.secondary)
+                    .lineLimit(1)
+                if let time = StepText.totalTime(steps) {
+                    Text(time)
+                        .font(.system(size: 12.5))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.tertiary)
+                }
+                if failed {
+                    Image(systemName: "exclamationmark.circle")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.danger.opacity(0.85))
                 }
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(Theme.tertiary)
+                    .foregroundStyle(hovered ? Theme.secondary : Theme.tertiary)
                     .rotationEffect(.degrees(expanded ? 90 : 0))
-                Spacer(minLength: 8)
-                Text(counts)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(Theme.tertiary)
             }
-            .padding(.horizontal, 8)
-            .frame(height: 30)
+            .frame(height: 26)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .hoverHighlight()
-        .padding(.horizontal, -8)
-        .accessibilityLabel("\(label), \(counts)")
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovered)
         .accessibilityHint(expanded ? "Hides the steps" : "Shows the steps")
     }
 }
 
-// MARK: Step
+// MARK: Outline
 
-private struct StepRow: View {
+private struct GroupView: View {
+    let group: StepGroup
+    @Binding var open: Set<String>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let thought = group.thought {
+                ThoughtLine(step: thought, isOpen: open.contains(thought.id)) { flip(thought.id) }
+            }
+            if !group.tools.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(group.tools) { tool in
+                        ToolLine(step: tool, isOpen: open.contains(tool.id), guided: group.thought != nil) { flip(tool.id) }
+                    }
+                }
+                .padding(.leading, group.thought == nil ? 0 : 22)
+                .padding(.top, group.thought == nil ? 0 : 5)
+            }
+        }
+    }
+
+    private func flip(_ id: String) {
+        withAnimation(.snappy(duration: 0.18)) {
+            if open.contains(id) { open.remove(id) } else { open.insert(id) }
+        }
+    }
+}
+
+/// A thought, named by its first sentence. While it's under way the words
+/// stream in grey beneath; click a finished one to read all of it.
+private struct ThoughtLine: View {
     let step: WorkStep
     let isOpen: Bool
     let toggle: () -> Void
+    @ViewState private var hovered = false
 
     private var running: Bool { step.status == .running }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: toggle) {
-                HStack(spacing: 9) {
+                HStack(spacing: 8) {
                     ZStack {
-                        if running {
-                            ProgressView().controlSize(.mini)
-                        } else {
-                            Image(systemName: StepText.icon(step))
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(step.status == .failed ? Theme.danger : Theme.tertiary)
+                        if running { Spinner() } else {
+                            Image(systemName: "sparkle")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Theme.tertiary)
                         }
                     }
                     .frame(width: 16)
-                    title
-                    if isOpen {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 8.5, weight: .bold))
-                            .foregroundStyle(Theme.tertiary)
-                    }
+                    Text(running ? "Thinking" : StepText.gist(step.text))
+                        .font(.system(size: 13, weight: running ? .semibold : .regular))
+                        .foregroundStyle(running ? Theme.ink : (hovered ? Theme.ink : Theme.secondary))
+                        .lineLimit(1)
+                        .modifier(Pulse(active: running))
                     Spacer(minLength: 8)
-                    Text(meta)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(step.status == .failed ? Theme.danger.opacity(0.85) : Theme.tertiary)
-                        .monospacedDigit()
+                    if let duration = step.duration, !running, duration >= 0.95 {
+                        Text(StepText.seconds(duration))
+                            .font(.system(size: 11.5))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.tertiary.opacity(0.8))
+                    }
                 }
-                .padding(.horizontal, 8)
-                .frame(height: 28)
+                .frame(height: 24)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .hoverHighlight()
-            .padding(.horizontal, -8)
+            .disabled(running || step.text.isEmpty)
+            .onHover { hovered = $0 }
 
-            // Thinking streams in beneath its line while it's under way.
-            if step.kind == .thinking, running, !step.text.isEmpty, !isOpen {
+            if running, !step.text.isEmpty {
                 Text(StepText.tail(step.text))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.tertiary)
                     .lineSpacing(2)
                     .lineLimit(3)
-                    .padding(.leading, 25)
-                    .padding(.bottom, 6)
+                    .padding(.leading, 24)
+                    .padding(.top, 2)
+            } else if isOpen {
+                Text(step.text)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.tertiary)
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.leading, 24)
+                    .padding(.top, 2)
+                    .padding(.bottom, 4)
             }
-            if isOpen { detail.padding(.leading, 25).padding(.bottom, 8) }
         }
     }
+}
 
-    @ViewBuilder private var title: some View {
-        let (verb, target) = StepText.describe(step)
-        HStack(spacing: 6) {
-            Text(verb)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(step.kind == .thinking ? Theme.tertiary : Theme.secondary)
-                .modifier(Pulse(active: running))
-            if !target.isEmpty {
-                Text(target)
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Theme.tertiary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+/// One tool call: icon, verb, what it touched, and what it found.
+private struct ToolLine: View {
+    let step: WorkStep
+    let isOpen: Bool
+    /// Hangs from its thought's guide line.
+    var guided = false
+    let toggle: () -> Void
+    @ViewState private var hovered = false
+
+    private var running: Bool { step.status == .running }
+    private var failed: Bool { step.status == .failed }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: toggle) {
+                HStack(spacing: 8) {
+                    ZStack {
+                        if running { Spinner(size: 11) } else {
+                            Image(systemName: StepText.icon(step))
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(failed ? Theme.danger : Theme.tertiary)
+                        }
+                    }
+                    .frame(width: 14)
+                    let (verb, target) = StepText.describe(step)
+                    Text(verb)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(running || hovered ? Theme.ink : Theme.secondary)
+                    if !target.isEmpty {
+                        Text(target)
+                            .font(.system(size: 11.5, design: .monospaced))
+                            .foregroundStyle(Theme.tertiary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    Spacer(minLength: 8)
+                    Text(meta)
+                        .font(.system(size: 11.5))
+                        .monospacedDigit()
+                        .foregroundStyle(failed ? Theme.danger.opacity(0.85) : Theme.tertiary.opacity(0.8))
+                }
+                .frame(height: 24)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .onHover { hovered = $0 }
+
+            if isOpen { detail.padding(.leading, 22).padding(.top, 2).padding(.bottom, 8) }
+        }
+        .background(alignment: .topLeading) {
+            if guided {
+                GuideSegment(curved: running)
+                    .stroke(Theme.ink.opacity(running ? 0.16 : 0.08), lineWidth: 1)
+                    .frame(width: 13)
+                    .offset(x: -16)
             }
         }
     }
 
     private var meta: String {
-        if step.status == .failed { return running ? "" : "Failed" }
-        if running { return step.kind == .thinking ? "" : "Running" }
-        if step.kind == .thinking { return "" }
+        if running { return "" }
+        if failed { return "Failed" }
         let summary = StepText.resultSummary(step)
         let time = step.duration.map { $0 >= 0.95 ? StepText.seconds($0) : "" } ?? ""
         return [summary, time].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     @ViewBuilder private var detail: some View {
-        switch step.kind {
-        case .thinking:
-            Text(step.text)
-                .font(.system(size: 12.5))
-                .foregroundStyle(Theme.tertiary)
-                .lineSpacing(3)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        case .tool:
-            VStack(alignment: .leading, spacing: 8) {
-                if let input = StepText.input(step) {
-                    Text(input)
-                        .font(.system(size: 11.5, design: .monospaced))
-                        .foregroundStyle(Theme.secondary)
-                        .textSelection(.enabled)
-                        .lineLimit(8)
-                }
-                if !step.text.isEmpty {
-                    ScrollView {
-                        Text(step.text)
-                            .font(.system(size: 11.5, design: .monospaced))
-                            .foregroundStyle(step.status == .failed ? Theme.danger : Theme.tertiary)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(maxHeight: 220)
-                    .fixedSize(horizontal: false, vertical: true)
-                }
+        VStack(alignment: .leading, spacing: 8) {
+            if let input = StepText.input(step) {
+                Text(input)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .foregroundStyle(Theme.secondary)
+                    .textSelection(.enabled)
+                    .lineLimit(8)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.code, in: .rect(cornerRadius: Radius.control, style: .continuous))
+            if !step.text.isEmpty {
+                ScrollView {
+                    Text(step.text)
+                        .font(.system(size: 11.5, design: .monospaced))
+                        .foregroundStyle(failed ? Theme.danger : Theme.tertiary)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 220)
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.code, in: .rect(cornerRadius: Radius.control, style: .continuous))
+    }
+}
+
+/// One row's piece of a thought's guide line: straight past finished tools,
+/// curving into the one under way so the eye lands on it.
+private struct GuideSegment: Shape {
+    let curved: Bool
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 0.5, y: 0))
+        if curved {
+            let mid: CGFloat = 12
+            path.addLine(to: CGPoint(x: 0.5, y: mid - 6))
+            path.addQuadCurve(to: CGPoint(x: 6.5, y: mid), control: CGPoint(x: 0.5, y: mid))
+            path.addLine(to: CGPoint(x: rect.maxX, y: mid))
+        } else {
+            path.addLine(to: CGPoint(x: 0.5, y: rect.maxY))
+        }
+        return path
+    }
+}
+
+/// A small amber ring that turns while a step is under way.
+private struct Spinner: View {
+    var size: CGFloat = 12
+    @ViewState private var turning = false
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Theme.live.opacity(0.22), lineWidth: 1.6)
+            Circle().trim(from: 0, to: 0.28)
+                .stroke(Theme.live, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+                .rotationEffect(.degrees(turning ? 360 : 0))
+        }
+        .frame(width: size, height: size)
+        .animation(.linear(duration: 0.9).repeatForever(autoreverses: false), value: turning)
+        .onAppear { turning = true }
     }
 }
 
@@ -320,8 +481,62 @@ enum StepText {
         }
     }
 
+    /// A thought named by its first sentence.
+    static func gist(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "Thought" }
+        let firstLine = trimmed.split(separator: "\n").first.map(String.init) ?? trimmed
+        if let end = firstLine.range(of: ". ") { return String(firstLine[..<end.lowerBound]) + "." }
+        return firstLine
+    }
+
+    /// The folded line: what was done, written from the steps.
+    /// "Read 2 files, searched the code and ran 3 commands".
+    static func summary(_ steps: [WorkStep]) -> String {
+        var counts: [String: Int] = [:]
+        var order: [String] = []
+        for step in steps {
+            guard case .tool(let name) = step.kind else { continue }
+            let tool = name.lowercased()
+            let key: String
+            switch tool {
+            case "read": key = "read"
+            case "write", "edit": key = "edit"
+            case "bash": key = "bash"
+            case "grep", "find", "ls": key = "search"
+            default:
+                if tool.contains("web") || tool.contains("fetch") || tool.contains("browser") || tool.contains("aside") || tool.contains("search") {
+                    key = "web"
+                } else { key = "other" }
+            }
+            if counts[key] == nil { order.append(key) }
+            counts[key, default: 0] += 1
+        }
+        let parts: [String] = order.map { key in
+            let n = counts[key] ?? 0
+            switch key {
+            case "read": return n == 1 ? "read a file" : "read \(n) files"
+            case "edit": return n == 1 ? "edited a file" : "edited \(n) files"
+            case "bash": return n == 1 ? "ran a command" : "ran \(n) commands"
+            case "search": return "searched the code"
+            case "web": return "looked things up online"
+            default: return n == 1 ? "used a tool" : "used \(n) tools"
+            }
+        }
+        guard !parts.isEmpty else { return "Thought it through" }
+        var sentence = parts.count == 1 ? parts[0] : parts.dropLast().joined(separator: ", ") + " and " + parts.last!
+        sentence = sentence.prefix(1).uppercased() + sentence.dropFirst()
+        return sentence
+    }
+
+    /// How long the whole run took, when Pi said.
+    static func totalTime(_ steps: [WorkStep]) -> String? {
+        let total = steps.compactMap(\.duration).reduce(0, +)
+        return total >= 0.95 ? seconds(total) : nil
+    }
+
     static func seconds(_ value: TimeInterval) -> String {
-        value < 60 ? "\(Int(value.rounded())) s" : "\(Int(value / 60)) min \(Int(value.truncatingRemainder(dividingBy: 60))) s"
+        value < 60 ? "\(Int(value.rounded()))s" : "\(Int(value / 60))m \(Int(value.truncatingRemainder(dividingBy: 60)))s"
     }
 
     /// The last few lines of thinking, while it's still coming in.
