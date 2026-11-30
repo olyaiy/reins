@@ -35,7 +35,8 @@ struct ModelCatalog {
             return Entry(
                 model: model, title: short, family: family, summary: Self.summary(for: family),
                 version: Self.version(short),
-                searchText: (short + " " + model.modelID + " " + Provider.displayName(model.provider)).lowercased()
+                searchText: [short, model.modelID, model.provider, Provider.displayName(model.provider), Provider.named(model.provider).name]
+                    .joined(separator: " ").lowercased()
             )
         }
 
@@ -246,6 +247,8 @@ struct ModelPanel: View {
     @ViewState private var connectError: String?
     @ViewState private var justConnected: String?
     @ViewState private var showSearch = false
+    /// Search results narrowed to one provider; nil searches them all.
+    @ViewState private var searchScope: String?
     @FocusState private var searchFocused: Bool
     @FocusState private var panelFocused: Bool
 
@@ -315,7 +318,10 @@ struct ModelPanel: View {
             panelFocused = true
         }
         .onChange(of: query) { _, _ in highlighted = visibleRows().first?.id }
-        .onChange(of: provider) { _, _ in
+        .onChange(of: searchScope) { _, _ in highlighted = visibleRows().first?.id }
+        .onChange(of: provider) { _, new in
+            // Choosing a provider in the rail while searching narrows the search.
+            if !query.isEmpty { searchScope = new.flatMap { connectedProviders.contains($0) ? $0 : nil } }
             showOlder = false
             apiKey = ""
             connectError = nil
@@ -336,7 +342,7 @@ struct ModelPanel: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Theme.tertiary)
-            TextField("Search all models", text: $query)
+            TextField(searchScope.map { "Search \(Provider.named($0).name)" } ?? "Search all models", text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .focused($searchFocused)
@@ -351,6 +357,8 @@ struct ModelPanel: View {
     }
 
     private func openSearch() {
+        // Searching from a provider's list looks in that provider first.
+        if let provider, connectedProviders.contains(provider) { searchScope = provider }
         withAnimation(.snappy(duration: 0.15)) { showSearch = true }
         DispatchQueue.main.async { searchFocused = true }
     }
@@ -358,6 +366,7 @@ struct ModelPanel: View {
     /// Esc in search clears and hides it; a second Esc closes the picker.
     private func closeSearch() {
         query = ""
+        searchScope = nil
         withAnimation(.snappy(duration: 0.15)) { showSearch = false }
         panelFocused = true
     }
@@ -401,10 +410,11 @@ struct ModelPanel: View {
 
     @ViewBuilder private func content(_ rows: [ModelCatalog.Entry]) -> some View {
         if !query.isEmpty {
+            providerFilter
             if rows.isEmpty {
-                note("No models match “\(query)”")
+                note(searchScope.map { "No \(Provider.named($0).name) models match “\(query)”" } ?? "No models match “\(query)”")
             } else {
-                ForEach(rows) { entry in row(entry, detailed: true, showLogo: true) }
+                ForEach(rows) { entry in row(entry, detailed: true, showLogo: true, showProvider: true) }
             }
         } else if provider == Self.favouritesKey {
             let starred = favouriteEntries
@@ -556,10 +566,11 @@ struct ModelPanel: View {
             .padding(.vertical, 12)
     }
 
-    private func row(_ entry: ModelCatalog.Entry, detailed: Bool, showLogo: Bool) -> some View {
+    private func row(_ entry: ModelCatalog.Entry, detailed: Bool, showLogo: Bool, showProvider: Bool = false) -> some View {
         ModelRow(
             entry: entry,
             showLogo: showLogo,
+            showProvider: showProvider,
             isCurrent: entry.model.id == current?.id,
             isHighlighted: entry.id == highlighted,
             isFavourite: favourites.contains(entry.id),
@@ -670,9 +681,9 @@ struct ModelPanel: View {
     private func visibleRows() -> [ModelCatalog.Entry] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         if !q.isEmpty {
-            // Every word must match somewhere: "gpt 5 mini", "sonnet open".
-            let words = q.split(separator: " ")
-            return index.searchable.filter { entry in words.allSatisfy { entry.searchText.contains($0) } }
+            let matches = searchMatches(q)
+            guard let searchScope else { return matches }
+            return matches.filter { $0.model.provider == searchScope }
         }
         if provider == Self.favouritesKey {
             return favouriteEntries + recentEntries
@@ -680,6 +691,39 @@ struct ModelPanel: View {
         if let provider, !connectedProviders.contains(provider) { return [] }
         let scoped = catalog(for: provider)
         return scoped.latest + (showOlder ? scoped.older : [])
+    }
+
+    /// Every word must match somewhere: "gpt 5 mini", "sonnet openrouter".
+    private func searchMatches(_ q: String) -> [ModelCatalog.Entry] {
+        let words = q.split(separator: " ")
+        return index.searchable.filter { entry in words.allSatisfy { entry.searchText.contains($0) } }
+    }
+
+    /// Providers among the matches, most matches first, for narrowing down.
+    private func providerCounts(_ q: String) -> [(provider: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for entry in searchMatches(q) { counts[entry.model.provider, default: 0] += 1 }
+        return counts.map { ($0.key, $0.value) }.sorted { ($1.count, $0.provider) < ($0.count, $1.provider) }
+    }
+
+    private var providerFilter: some View {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let counts = providerCounts(q)
+        let total = counts.reduce(0) { $0 + $1.count }
+        return ScrollView(.horizontal) {
+            HStack(spacing: 4) {
+                FilterChip(title: "All", count: total, provider: nil, isOn: searchScope == nil) { searchScope = nil }
+                ForEach(counts, id: \.provider) { item in
+                    FilterChip(title: Provider.named(item.provider).name, count: item.count, provider: item.provider,
+                               isOn: searchScope == item.provider) {
+                        searchScope = searchScope == item.provider ? nil : item.provider
+                    }
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+        .scrollIndicators(.never)
+        .padding(.bottom, 4)
     }
 
     private func move(_ step: Int) {
@@ -843,9 +887,45 @@ private struct ModelFacts: View {
 
 /// One model in the picker. Hover is kept here, so pointing at a row
 /// redraws that row and nothing else.
+/// One provider in the search filter: its logo, name and how many match.
+private struct FilterChip: View {
+    let title: String
+    let count: Int
+    let provider: String?
+    let isOn: Bool
+    let action: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let provider {
+                    ProviderLogo(provider: provider, size: 11)
+                } else {
+                    Image(systemName: "square.grid.2x2").font(.system(size: 9.5, weight: .medium))
+                }
+                Text(title).lineLimit(1)
+                Text("\(count)").foregroundStyle(Theme.tertiary).monospacedDigit()
+            }
+            .font(.system(size: 11.5, weight: isOn ? .semibold : .regular))
+            .foregroundStyle(isOn ? Theme.text : Theme.secondary)
+            .padding(.horizontal, 8)
+            .frame(height: 24)
+            .background(isOn ? Theme.selected : hovered ? Theme.hover : .clear,
+                        in: .rect(cornerRadius: Radius.mark, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
 private struct ModelRow: View, Equatable {
     let entry: ModelCatalog.Entry
     let showLogo: Bool
+    /// In search results, which provider the model comes through.
+    var showProvider = false
     let isCurrent: Bool
     /// Chosen with the arrow keys.
     let isHighlighted: Bool
@@ -855,7 +935,7 @@ private struct ModelRow: View, Equatable {
     @ViewState private var hovered = false
 
     nonisolated static func == (a: ModelRow, b: ModelRow) -> Bool {
-        a.entry.id == b.entry.id && a.showLogo == b.showLogo && a.isCurrent == b.isCurrent
+        a.entry.id == b.entry.id && a.showLogo == b.showLogo && a.showProvider == b.showProvider && a.isCurrent == b.isCurrent
             && a.isHighlighted == b.isHighlighted && a.isFavourite == b.isFavourite
             && (a.toggleFavourite == nil) == (b.toggleFavourite == nil)
     }
@@ -873,10 +953,18 @@ private struct ModelRow: View, Equatable {
                             .frame(width: 18)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.title)
-                            .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
-                            .foregroundStyle(isCurrent || lit ? Theme.ink : Theme.nav)
-                            .lineLimit(1)
+                        HStack(spacing: 7) {
+                            Text(entry.title)
+                                .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
+                                .foregroundStyle(isCurrent || lit ? Theme.ink : Theme.nav)
+                                .lineLimit(1)
+                            if showProvider {
+                                Text(Provider.named(entry.model.provider).name)
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(Theme.tertiary)
+                                    .lineLimit(1)
+                            }
+                        }
                         ModelFacts(model: entry.model)
                     }
                     Spacer(minLength: 8)

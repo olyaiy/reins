@@ -68,6 +68,8 @@ struct ContentView: View {
                         AppearancePage()
                     case .settings:
                         SettingsPage()
+                    case .allChats:
+                        AllChatsPage()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -134,6 +136,8 @@ private struct Sidebar: View {
     @ViewState private var editing: String?
     @ViewState private var editText = ""
     @ViewState private var showArchived = false
+    @AppStorage("sidebar.chatsCollapsed") private var chatsCollapsed = false
+    private static let visibleChats = 9
     @FocusState private var searchFocused: Bool
 
     var body: some View {
@@ -170,8 +174,29 @@ private struct Sidebar: View {
                         listHeading("Pinned")
                         ForEach(pinned) { row(for: $0) }
                     }
-                    listHeading(model.isSearching && !model.searchText.isEmpty ? "Results" : "Chats")
-                    ForEach(rest) { row(for: $0) }
+                    if model.isSearching && !model.searchText.isEmpty {
+                        listHeading("Results")
+                        ForEach(rest) { row(for: $0) }
+                    } else {
+                        chatsHeading(count: rest.count)
+                        if !chatsCollapsed {
+                            // Nine at a time; the rest scroll, and the whole
+                            // history has its own page.
+                            if rest.count > Self.visibleChats {
+                                let rowHeight = DesignValues.shared.number("sidebar.chatRowHeight") + 1
+                                ScrollView {
+                                    VStack(alignment: .leading, spacing: 1) { ForEach(rest) { row(for: $0) } }
+                                }
+                                .scrollIndicators(.automatic)
+                                .frame(height: rowHeight * CGFloat(Self.visibleChats) - 1)
+                                SidebarItem(icon: "list.bullet", title: "All chats", shortcut: "\(rest.count)",
+                                            isSelected: model.route == .allChats) { model.route = .allChats }
+                                    .padding(.top, 4)
+                            } else {
+                                ForEach(rest) { row(for: $0) }
+                            }
+                        }
+                    }
                     if !archived.isEmpty {
                         Button {
                             withAnimation(.snappy(duration: 0.2)) { showArchived.toggle() }
@@ -235,7 +260,7 @@ private struct Sidebar: View {
         }
         let saved = visibleSaved.map { saved in
             SidebarEntry(
-                id: "file-\(saved.path)", date: saved.modified, kind: .saved(saved), title: model.title(of: saved),
+                id: "file-\(saved.path)", date: saved.active, kind: .saved(saved), title: model.title(of: saved),
                 file: saved.path, isPinned: prefs.pinnedChats.contains(saved.path), isArchived: prefs.archivedChats.contains(saved.path)
             )
         }
@@ -261,6 +286,32 @@ private struct Sidebar: View {
         return chats.filter { $0.title.localizedCaseInsensitiveContains(query) }
     }
 
+    /// "Chats", which folds the list away.
+    private func chatsHeading(count: Int) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.2)) { chatsCollapsed.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Text("Chats")
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8, weight: .bold))
+                    .rotationEffect(.degrees(chatsCollapsed ? 0 : 90))
+                Spacer(minLength: 0)
+                if chatsCollapsed { Text("\(count)").monospacedDigit() }
+            }
+            .font(.system(size: 11.5))
+            .foregroundStyle(Theme.tertiary)
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .contentShape(.rect)
+            .hoverHighlight()
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 8)
+        .padding(.bottom, 2)
+        .accessibilityLabel(chatsCollapsed ? "Show chats" : "Hide chats")
+    }
+
     private func listHeading(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 11.5))
@@ -275,7 +326,7 @@ private struct Sidebar: View {
         let saved: SavedSession? = if case .saved(let saved) = entry.kind { saved } else { nil }
         ChatListRow(
             title: entry.title,
-            date: saved?.modified,
+            date: saved?.active,
             isSelected: chat.map { model.route == .chat($0.id) } ?? false,
             isRunning: chat?.isRunning ?? false,
             isPinned: entry.isPinned,

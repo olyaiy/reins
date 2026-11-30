@@ -6,6 +6,10 @@ struct SavedSession: Identifiable, Hashable, Sendable {
     let title: String
     let workingDirectory: String?
     let modified: Date
+    /// When a message was last sent in it. Opening, renaming or switching
+    /// models rewrites the file, so its modified date says nothing about use;
+    /// this is what the sidebar sorts by.
+    let active: Date
     var id: String { path }
 }
 
@@ -32,7 +36,28 @@ enum SavedSessions {
             }
         }
         files.sort { $0.1 > $1.1 }
-        return files.prefix(limit).compactMap { read($0.0, modified: $0.1) }
+        return files.prefix(limit).compactMap { cached($0.0, modified: $0.1) }
+    }
+
+    /// Files are read again only when they change, so refreshing the list
+    /// after every reply costs a directory listing, not a read of every chat.
+    private final class Cache: @unchecked Sendable {
+        let lock = NSLock()
+        var entries: [String: (modified: Date, size: Int, session: SavedSession?)] = [:]
+    }
+    private static let cache = Cache()
+
+    private static func cached(_ file: URL, modified: Date) -> SavedSession? {
+        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+        cache.lock.lock()
+        let hit = cache.entries[file.path]
+        cache.lock.unlock()
+        if let hit, hit.modified == modified, hit.size == size { return hit.session }
+        let session = read(file, modified: modified)
+        cache.lock.lock()
+        cache.entries[file.path] = (modified, size, session)
+        cache.lock.unlock()
+        return session
     }
 
     /// One saved chat by path, for reopening it after a restart.
@@ -47,7 +72,12 @@ enum SavedSessions {
         var cwd: String?
         var name: String?
         var firstMessage: String?
+        var started: Date?
+        var lastSent: Date?
         for line in contents.split(separator: "\n") {
+            // A message you sent: note when. Big lines (images) are only
+            // searched, not parsed.
+            if line.contains("\"role\":\"user\""), let time = timestamp(in: line) { lastSent = time }
             // Skip big lines (images, long replies) without parsing them.
             guard line.count < 20_000,
                   let entry = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
@@ -55,6 +85,7 @@ enum SavedSessions {
             switch entry["type"] as? String {
             case "session":
                 cwd = entry["cwd"] as? String
+                started = (entry["timestamp"] as? String).flatMap(parseDate)
             case "session_info":
                 name = entry["name"] as? String
             case "message" where firstMessage == nil:
@@ -75,7 +106,29 @@ enum SavedSessions {
             path: file.path,
             title: String(oneLine.prefix(60)),
             workingDirectory: cwd,
-            modified: modified
+            modified: modified,
+            active: lastSent ?? started ?? modified
         )
+    }
+
+    /// The entry's own `"timestamp":"…"`, the first one on the line.
+    private static func timestamp(in line: Substring) -> Date? {
+        guard let start = line.range(of: "\"timestamp\":\"") else { return nil }
+        let rest = line[start.upperBound...]
+        guard let end = rest.firstIndex(of: "\"") else { return nil }
+        return parseDate(String(rest[..<end]))
+    }
+
+    private nonisolated(unsafe) static let isoFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+    private static let parseLock = NSLock()
+
+    private static func parseDate(_ text: String) -> Date? {
+        parseLock.lock()
+        defer { parseLock.unlock() }
+        return isoFormatter.date(from: text)
     }
 }

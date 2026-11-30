@@ -8,6 +8,7 @@ enum Route: Hashable {
     case agentConfig
     case appearance
     case settings
+    case allChats
 }
 
 /// The open chats and what the window is showing. Each chat owns its own
@@ -125,6 +126,7 @@ final class AppModel {
         case .agentConfig: page = "agent-config"
         case .appearance: page = "appearance"
         case .settings: page = "settings"
+        case .allChats: page = "all-chats"
         }
         let window = NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible && $0.contentView != nil }
         var drafts: [String: Draft] = [:]
@@ -170,6 +172,7 @@ final class AppModel {
         case "agent-config": route = .agentConfig
         case "appearance": route = .appearance
         case "settings": route = .settings
+        case "all-chats": route = .allChats
         default:
             if let current = state.current, let chat = chats.first(where: { $0.sessionFile == current }) {
                 route = .chat(chat.id)
@@ -248,7 +251,7 @@ final class AppModel {
             options.workingDirectory = URL(fileURLWithPath: cwd)
         }
         // Keep its place in the sidebar: it hasn't been used just by opening it.
-        let chat = ChatSession(options: options, title: title(of: saved), lastActivity: saved.modified)
+        let chat = ChatSession(options: options, title: title(of: saved), lastActivity: saved.active)
         chat.onSettled = { [weak self] in self?.refreshSaved() }
         chats.insert(chat, at: 0)
         route = .chat(chat.id)
