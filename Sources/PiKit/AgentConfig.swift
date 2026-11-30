@@ -39,8 +39,8 @@ public enum Selection: Codable, Equatable, Sendable {
 /// The defaults are deliberately minimal: a one-line prompt and nothing else.
 public struct AgentConfig: Codable, Equatable, Sendable {
     public var systemPrompt = "You are a useful assistant."
-    /// Built-in tools that are on, by name.
-    public var enabledTools: Set<String> = []
+    /// Built-in tools that are on, by name. All of them to start with.
+    public var enabledTools: Set<String> = Set(Capabilities.builtInTools)
     public var skills: Selection = .none
     /// Extension files in the agent folder. Pi's own built-in extensions
     /// (MCP and the rest) follow `mcpEnabled` instead.

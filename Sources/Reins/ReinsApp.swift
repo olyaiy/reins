@@ -279,7 +279,14 @@ final class Preferences {
         SettingsMigration.run()
         let stored = UserDefaults.standard.data(forKey: Self.key)
             .flatMap { try? JSONDecoder().decode(Stored.self, from: $0) } ?? Stored()
-        agent = stored.agent
+        var loaded = stored.agent
+        // Built-in tools became on by default; settings saved before that
+        // stored them all off, so turn them on once.
+        if !UserDefaults.standard.bool(forKey: "builtInToolsOnByDefault") {
+            UserDefaults.standard.set(true, forKey: "builtInToolsOnByDefault")
+            if loaded.enabledTools.isEmpty { loaded.enabledTools = Set(Capabilities.builtInTools) }
+        }
+        agent = loaded
         executablePath = stored.executablePath
         workingDirectory = stored.workingDirectory
         favouriteModels = stored.favouriteModels ?? []
