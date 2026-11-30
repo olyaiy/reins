@@ -15,8 +15,47 @@ struct AppearanceSettings: Codable, Equatable, Sendable {
     var shade = 0.32
     /// How much of the desktop shows through behind the sidebar.
     var translucency = 0.0
+    /// How much shows through the main window: the chat and page wells.
+    var windowTranslucency = 0.0
     /// Film grain over the window background.
     var grain = 0.0
+
+    init(hue: Double = 45.0 / 360, tint: Double = 0.09, shade: Double = 0.32, translucency: Double = 0, windowTranslucency: Double = 0, grain: Double = 0) {
+        self.hue = hue
+        self.tint = tint
+        self.shade = shade
+        self.translucency = translucency
+        self.windowTranslucency = windowTranslucency
+        self.grain = grain
+    }
+
+    // Field by field, so settings saved before a field existed still load.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let base = AppearanceSettings()
+        hue = try c.decodeIfPresent(Double.self, forKey: .hue) ?? base.hue
+        tint = try c.decodeIfPresent(Double.self, forKey: .tint) ?? base.tint
+        shade = try c.decodeIfPresent(Double.self, forKey: .shade) ?? base.shade
+        translucency = try c.decodeIfPresent(Double.self, forKey: .translucency) ?? 0
+        windowTranslucency = try c.decodeIfPresent(Double.self, forKey: .windowTranslucency) ?? 0
+        grain = try c.decodeIfPresent(Double.self, forKey: .grain) ?? 0
+    }
+}
+
+/// How fast animations run, or whether they run at all.
+enum AnimationSpeed: String, CaseIterable, Identifiable {
+    case off, fast, normal, relaxed
+    var id: Self { self }
+    var title: String { rawValue.capitalized }
+    /// How much longer than normal each animation takes.
+    var scale: Double {
+        switch self {
+        case .off: 0
+        case .fast: 0.5
+        case .normal: 1
+        case .relaxed: 1.8
+        }
+    }
 }
 
 /// Every colour one setting produces, in light or dark.
@@ -109,8 +148,8 @@ final class Appearance {
         didSet { refresh(); UserDefaults.standard.set(mode.rawValue, forKey: "appearanceMode") }
     }
     /// Off turns every animation and transition in the app into an instant change.
-    var animations: Bool {
-        didSet { UserDefaults.standard.set(!animations, forKey: "animationsOff") }
+    var animationSpeed: AnimationSpeed {
+        didSet { UserDefaults.standard.set(animationSpeed.rawValue, forKey: "animationSpeed") }
     }
     private(set) var palette: Palette
     /// Whether macOS is in dark mode, for the System setting.
@@ -133,7 +172,8 @@ final class Appearance {
             .flatMap { try? JSONDecoder().decode(AppearanceSettings.self, from: $0) } ?? AppearanceSettings()
         settings = stored
         mode = defaults.string(forKey: "appearanceMode").flatMap(AppearanceMode.init) ?? .dark
-        animations = !defaults.bool(forKey: "animationsOff")
+        animationSpeed = defaults.string(forKey: "animationSpeed").flatMap(AnimationSpeed.init)
+            ?? (defaults.bool(forKey: "animationsOff") ? .off : .normal)
         palette = Palette(stored)
         refresh()
     }
@@ -167,8 +207,8 @@ struct AppearancePreset: Identifiable {
     let settings: AppearanceSettings
     var id: String { name }
 
-    private static func make(_ name: String, hue: Double, tint: Double, shade: Double, translucency: Double = 0, grain: Double = 0) -> Self {
-        Self(name: name, settings: AppearanceSettings(hue: hue / 360, tint: tint, shade: shade, translucency: translucency, grain: grain))
+    private static func make(_ name: String, hue: Double, tint: Double, shade: Double, translucency: Double = 0, windowTranslucency: Double = 0, grain: Double = 0) -> Self {
+        Self(name: name, settings: AppearanceSettings(hue: hue / 360, tint: tint, shade: shade, translucency: translucency, windowTranslucency: windowTranslucency, grain: grain))
     }
 
     static let all: [Self] = [
@@ -181,7 +221,7 @@ struct AppearancePreset: Identifiable {
         make("Dune", hue: 32, tint: 0.5, shade: 0.42, grain: 0.6),
         make("Ember", hue: 12, tint: 0.55, shade: 0.28),
         make("Plum", hue: 300, tint: 0.4, shade: 0.28),
-        make("Glass", hue: 220, tint: 0.12, shade: 0.35, translucency: 0.7),
+        make("Glass", hue: 220, tint: 0.12, shade: 0.35, translucency: 0.7, windowTranslucency: 0.45),
     ]
 }
 
@@ -288,7 +328,7 @@ struct AppearancePage: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    SectionTitle(text: "Mode").padding(.top, -16)
+                    SectionTitle(text: "Mode").padding(.top, 4)
                     ModePicker(mode: $appearance.mode)
                         .padding(.horizontal, 10)
 
@@ -308,10 +348,15 @@ struct AppearancePage: View {
                     }
                     .padding(.top, 8)
 
-                    SectionTitle(text: "Sidebar")
-                    SettingRow(title: "Translucency", subtitle: "Let the desktop show through behind the sidebar") {
+                    SectionTitle(text: "Window")
+                    SettingRow(title: "Sidebar", subtitle: "How much of the desktop shows behind the sidebar") {
                         TrackSlider(value: $appearance.settings.translucency, leading: "square.fill", trailing: "square.dashed") {
                             TranslucencyTrack(color: appearance.palette.window)
+                        }
+                    }
+                    SettingRow(title: "Main window", subtitle: "How much shows through the chat and pages") {
+                        TrackSlider(value: $appearance.settings.windowTranslucency, leading: "square.fill", trailing: "square.dashed") {
+                            TranslucencyTrack(color: appearance.palette.well)
                         }
                     }
                     SettingRow(title: "Grain", subtitle: "A fine film texture, like paper") {
@@ -321,11 +366,8 @@ struct AppearancePage: View {
                     }
 
                     SectionTitle(text: "Motion")
-                    SettingRow(title: "Animations", subtitle: "Turn off to make every change instant") {
-                        Toggle("Animations", isOn: $appearance.animations)
-                            .toggleStyle(.switch)
-                            .labelsHidden()
-                            .controlSize(.small)
+                    SettingRow(title: "Animations", subtitle: "How quickly things move, or not at all") {
+                        SpeedPicker(speed: $appearance.animationSpeed)
                     }
                 }
                 .frame(maxWidth: 640, alignment: .leading)
@@ -663,7 +705,7 @@ private struct ShadeTrack: View {
             colors: stride(from: 0.0, through: 1.0, by: 0.25).map { shade in
                 var s = settings
                 s.shade = shade
-                return Palette(s).raised
+                return Palette(s, dark: Appearance.shared.isDark).window
             },
             startPoint: .leading,
             endPoint: .trailing
@@ -699,5 +741,69 @@ private struct GrainTrack: View {
                 .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing))
                 .scaleEffect(1.6)
         }
+    }
+}
+
+/// Off, Fast, Normal, Relaxed. Each choice previews itself: its dot slides
+/// across at that speed when you point at it.
+private struct SpeedPicker: View {
+    @Binding var speed: AnimationSpeed
+    @ViewState private var hovered: AnimationSpeed?
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(AnimationSpeed.allCases) { option in
+                let on = option == speed
+                Button { speed = option } label: {
+                    HStack(spacing: 7) {
+                        SpeedGlyph(speed: option, moving: hovered == option)
+                        Text(option.title).font(.system(size: 12.5, weight: on ? .semibold : .regular))
+                    }
+                    .foregroundStyle(on ? Theme.text : Theme.secondary)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .background(on ? Theme.controlHover : .clear, in: .rect(cornerRadius: Radius.row - 1, style: .continuous))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(PressableStyle())
+                .onHover { hovered = $0 ? option : (hovered == option ? nil : hovered) }
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(Theme.raised, in: .rect(cornerRadius: Radius.control, style: .continuous))
+    }
+}
+
+/// A dot on a short track. On hover it slides to the end at the speed it
+/// stands for; Off doesn't move.
+private struct SpeedGlyph: View {
+    let speed: AnimationSpeed
+    let moving: Bool
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule().fill(Theme.ink.opacity(0.12)).frame(width: 18, height: 3)
+            Circle().frame(width: 6, height: 6)
+                .offset(x: moving && speed != .off ? 12 : 0)
+                .animation(speed == .off ? nil : .easeInOut(duration: 0.35 * speed.scale).repeatForever(autoreverses: true), value: moving)
+        }
+        .frame(width: 18)
+        .opacity(speed == .off ? 0.5 : 1)
+    }
+}
+
+/// A well's fill. With main-window translucency the desktop shows through,
+/// blurred, under a thinner coat of the theme colour.
+struct WellBackground: View {
+    var radius: CGFloat = Radius.well
+
+    var body: some View {
+        let amount = Appearance.shared.settings.windowTranslucency
+        ZStack {
+            if amount > 0 { VisualEffectBackground() }
+            Theme.well.opacity(1 - amount * 0.75)
+        }
+        .clipShape(.rect(cornerRadius: radius, style: .continuous))
     }
 }

@@ -14,11 +14,14 @@ struct ContentView: View {
         }
         .foregroundStyle(Theme.text)
         .preferredColorScheme(Appearance.shared.isDark ? .dark : .light)
-        .transaction { [animate = Appearance.shared.animations] transaction in
-            // Animations off: every change lands instantly.
-            guard !animate else { return }
-            transaction.animation = nil
-            transaction.disablesAnimations = true
+        .transaction { [scale = Appearance.shared.animationSpeed.scale] transaction in
+            // Off: every change lands instantly. Otherwise stretch or shrink each animation.
+            if scale == 0 {
+                transaction.animation = nil
+                transaction.disablesAnimations = true
+            } else if scale != 1, let animation = transaction.animation {
+                transaction.animation = animation.speed(1 / scale)
+            }
         }
         .onAppear { Appearance.shared.watchSystemAppearance() }
         .background(WindowBackdrop())
@@ -67,7 +70,7 @@ struct ContentView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Theme.well, in: .rect(cornerRadius: Radius.well, style: .continuous))
+                .background(WellBackground())
 
                 // The browser belongs to chats; other pages get the full width.
                 if model.panelOpen, case .chat = model.route {

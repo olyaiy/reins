@@ -129,7 +129,7 @@ struct BrowserWell: View {
             .clipShape(.rect(cornerRadius: Radius.well - 8, style: .continuous))
             .padding([.horizontal, .bottom], 8)
         }
-        .background(Theme.well, in: .rect(cornerRadius: Radius.well, style: .continuous))
+        .background(WellBackground())
         .onAppear {
             editing = browser.address
             if !browser.hasPage { addressFocused = true }
