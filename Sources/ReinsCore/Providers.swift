@@ -29,7 +29,7 @@ struct Provider: Identifiable, Hashable {
         Provider(id: "google", name: "Google Gemini", blurb: "Gemini models"),
         Provider(id: "deepseek", name: "DeepSeek", blurb: "DeepSeek models"),
         Provider(id: "openrouter", name: "OpenRouter", blurb: "One key for models from many providers", account: "OpenRouter"),
-        Provider(id: "nous", name: "Nous Research", blurb: "Hermes models"),
+        Provider(id: "nous", name: "Nous Research", blurb: "Hermes models, on your Nous Portal account or an API key", account: "Nous Portal"),
         Provider(id: "vercel-ai-gateway", name: "Vercel AI Gateway", blurb: "Route requests through your gateway"),
         Provider(id: "mistral", name: "Mistral", blurb: "Mistral models"),
         Provider(id: "groq", name: "Groq", blurb: "Fast open models"),
@@ -89,6 +89,13 @@ enum ProviderAccounts {
             "type": "api_key",
             "key": "!security find-generic-password -s '\(keychainService(provider))' -w",
         ]
+        try writeAuth(auth)
+    }
+
+    /// Saves an account sign-in the way Pi stores its own OAuth credentials.
+    static func saveOAuth(_ provider: String, access: String, refresh: String, expires: Int) throws {
+        var auth = readAuth()
+        auth[provider] = ["type": "oauth", "access": access, "refresh": refresh, "expires": expires]
         try writeAuth(auth)
     }
 
@@ -161,12 +168,20 @@ final class AccountSignIn {
         }
     }
     @ObservationIgnored private var output = ""
+    /// Nous Portal sign-in, which Reins runs itself.
+    @ObservationIgnored private var nativeTask: Task<Void, Never>? {
+        didSet {
+            if oldValue == nil, nativeTask != nil { Self.active += 1 }
+            if oldValue != nil, nativeTask == nil { Self.active -= 1 }
+        }
+    }
 
     init(provider: String) { self.provider = provider }
 
     /// `pi auth login` insists on a terminal, so it runs under `script`,
     /// which gives it one.
     func start(executablePath: String) {
+        if provider == NousResearch.provider { return startNousPortal() }
         guard let pi = PiProcess.locate(override: executablePath) else {
             state = .failed("Couldn't find Pi.")
             return
@@ -211,6 +226,30 @@ final class AccountSignIn {
         let running = process
         process = nil
         running?.terminate()
+        nativeTask?.cancel()
+        nativeTask = nil
+    }
+
+    private func startNousPortal() {
+        nativeTask = Task { @MainActor [weak self] in
+            do {
+                let device = try await NousPortal.start()
+                guard let self, !Task.isCancelled else { return }
+                self.state = .waiting(page: device.page, code: device.code)
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(device.code, forType: .string)
+                NSWorkspace.shared.open(device.page)
+                let tokens = try await NousPortal.waitForApproval(device)
+                try await NousPortal.finish(tokens)
+                guard !Task.isCancelled else { return }
+                self.nativeTask = nil
+                self.state = .finished
+            } catch {
+                guard let self, !Task.isCancelled else { return }
+                self.nativeTask = nil
+                self.state = .failed(error.localizedDescription)
+            }
+        }
     }
 
     /// Picks out the sign-in page, and the short code when the provider uses

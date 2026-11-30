@@ -41,13 +41,10 @@ enum NousResearch {
     /// Registers Nous's own API with the Hermes models this key can use.
     /// The key itself stays in the keychain; Pi reads it with a command.
     static func connect(keychainCommand: String, apiKey: String) async throws {
-        guard let models = await fetchModels(from: baseURL.appending(path: "models"), apiKey: apiKey) else {
+        guard let chosen = await hermesModels(token: apiKey) else {
             throw NSError(domain: "Reins", code: 1, userInfo: [NSLocalizedDescriptionKey: "Nous didn't accept the key, or couldn't be reached."])
         }
-        // Nous also serves other labs' models; keep its own Hermes family,
-        // and everything only if it lists no Hermes model by name.
-        let hermes = models.filter(isHermes)
-        let chosen = hermes.isEmpty ? models : hermes
+        NousPortal.signOut()
         update { file in
             var providers = file["providers"] as? [String: Any] ?? [:]
             providers[provider] = [
@@ -55,7 +52,7 @@ enum NousResearch {
                 "baseUrl": baseURL.absoluteString,
                 "api": "openai-completions",
                 "apiKey": keychainCommand,
-                "models": chosen.map(entry),
+                "models": chosen,
             ]
             file["providers"] = providers
         }
@@ -67,6 +64,15 @@ enum NousResearch {
             providers.removeValue(forKey: provider)
             file["providers"] = providers
         }
+    }
+
+    /// The Hermes models a key or Portal token can use, as Pi model entries.
+    /// Nous also serves other labs' models; this keeps its own Hermes family,
+    /// and everything only if it lists no Hermes model by name.
+    static func hermesModels(token: String) async -> [[String: Any]]? {
+        guard let models = await fetchModels(from: baseURL.appending(path: "models"), apiKey: token) else { return nil }
+        let hermes = models.filter(isHermes)
+        return (hermes.isEmpty ? models : hermes).map(entry)
     }
 
     // MARK: Helpers

@@ -81,6 +81,13 @@ public struct AgentConfig: Codable, Equatable, Sendable {
     private enum LegacyKeys: String, CodingKey { case skillsEnabled, extensionsEnabled }
 
     /// The command-line flags this configuration turns into.
+    /// Extensions Reins installs to add providers, while they're in use.
+    static var providerExtensions: [String] {
+        let folder = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".pi/agent/reins")
+        guard FileManager.default.fileExists(atPath: folder.appending(path: "nous-models.json").path) else { return [] }
+        return [folder.appending(path: "nous-portal.ts").path]
+    }
+
     public var arguments: [String] {
         var arguments = ["--system-prompt", systemPrompt, "--no-prompt-templates", "--no-themes"]
 
@@ -108,6 +115,10 @@ public struct AgentConfig: Codable, Equatable, Sendable {
             if case .only(let paths) = extensions { for path in paths { arguments += ["-e", path] } }
             if mcpEnabled { arguments += ["-e", "builtin:mcp"] }
         }
+
+        // Providers Reins adds through an extension (Nous Portal sign-in)
+        // load whatever the extension choice above.
+        arguments += Self.providerExtensions.flatMap { ["-e", $0] }
 
         if mcpEnabled {
             let excluded = disabledServers.sorted().map { "mcp__" + $0.replacingOccurrences(of: "-", with: "_") + "__*" }

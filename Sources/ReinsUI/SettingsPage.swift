@@ -176,7 +176,7 @@ private struct ModelsSettings: View {
                     signOut: {
                         do {
                             for id in provider.ids where connected.contains(id) { try ProviderAccounts.disconnect(id) }
-                            if provider.id == NousResearch.provider { NousResearch.disconnect() }
+                            if provider.id == NousResearch.provider { NousResearch.disconnect(); NousPortal.signOut() }
                             refresh()
                         } catch {
                             self.error = error.localizedDescription

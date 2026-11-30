@@ -84,6 +84,7 @@ final class AppModel {
 
     /// With OpenRouter connected, make its Hermes models available too.
     private func addHermesIfOpenRouter() {
+        if NousPortal.isSignedIn { NousPortal.installExtension() }
         guard ProviderAccounts.connected().contains("openrouter") else { return }
         Task {
             if await NousResearch.addOpenRouterHermes() { reloadAgent() }
