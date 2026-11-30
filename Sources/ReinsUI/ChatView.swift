@@ -283,6 +283,13 @@ private struct Composer: View {
     @ViewState private var paste = PasteMonitor()
     @FocusState private var focused: Bool
 
+    private func focusSoon() {
+        DispatchQueue.main.async {
+            NSApp.keyWindow?.makeFirstResponder(nil)
+            focused = true
+        }
+    }
+
     var body: some View {
         Group {
             if large {
@@ -398,6 +405,11 @@ private struct Composer: View {
         }
         .onDisappear { paste.remove() }
         .onChange(of: focused) { _, isFocused in paste.isFocused = isFocused }
+        // Opening or switching to a chat puts the cursor in the box, ready
+        // to type. Deferred a tick so it wins over the sidebar click.
+        .onChange(of: chat.id) { _, _ in focusSoon() }
+        .onChange(of: large) { _, _ in focusSoon() }
+        .task { focusSoon() }
         .onChange(of: pickerOpen) { _, open in if !open { focused = true } }
     }
 
