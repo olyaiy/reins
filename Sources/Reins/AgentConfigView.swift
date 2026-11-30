@@ -202,7 +202,9 @@ struct AgentConfigView: View {
 
     private func mcpSource(_ server: Capabilities.MCPServer) -> some View {
         let agent = model.preferences.agent
-        let on = agent.mcpEnabled && !agent.disabledServers.contains(server.name)
+        let enabled = agent.mcpEnabled && !agent.disabledServers.contains(server.name)
+        // The group reads "anything inside is on".
+        let on = enabled && (server.tools.isEmpty || server.tools.contains { !agent.disabledMCPTools.contains(server.toolPrefix + $0.name) })
         let direct = server.tools.filter { $0.exposure == "direct" }.count
         var meta: [SourceRow<EmptyView>.Meta] = [.init(icon: "point.3.connected.trianglepath.dotted", text: "MCP server"),
                                                  .init(icon: "wrench.adjustable", text: server.tools.count == 1 ? "1 tool" : "\(server.tools.count) tools")]
@@ -228,12 +230,10 @@ struct AgentConfigView: View {
                     icon: Self.toolIcon(tool.name), name: tool.name, detail: "",
                     tag: Self.toolRisk[tool.name], load: tool.exposure == "direct" ? .always : .whenNeeded,
                     isOn: Binding {
-                        !model.preferences.agent.disabledMCPTools.contains(full)
-                    } set: { value in
-                        if value { self.agent.wrappedValue.disabledMCPTools.remove(full) } else { self.agent.wrappedValue.disabledMCPTools.insert(full) }
-                    }
+                        let config = model.preferences.agent
+                        return config.mcpEnabled && !config.disabledServers.contains(server.name) && !config.disabledMCPTools.contains(full)
+                    } set: { value in setTool(full, of: server, value) }
                 )
-                .disabled(!on)
             }
         }
     }
@@ -301,8 +301,40 @@ struct AgentConfigView: View {
         }
     }
 
+    /// Turning a server on or off turns all of its tools on or off with it.
     private func setServer(_ name: String, _ on: Bool) {
         var config = model.preferences.agent
+        enable(name, on, in: &config)
+        if let server = model.capabilities?.mcpServers.first(where: { $0.name == name }) {
+            config.disabledMCPTools.subtract(server.tools.map { server.toolPrefix + $0.name })
+        }
+        model.preferences.agent = config
+    }
+
+    /// Turning one tool on also turns its server on, but leaves the server's
+    /// other tools as they were (off, if the server was off). Turning the last
+    /// one off turns the server off.
+    private func setTool(_ full: String, of server: Capabilities.MCPServer, _ on: Bool) {
+        var config = model.preferences.agent
+        let all = Set(server.tools.map { server.toolPrefix + $0.name })
+        let enabled = config.mcpEnabled && !config.disabledServers.contains(server.name)
+        if on {
+            if !enabled {
+                enable(server.name, true, in: &config)
+                config.disabledMCPTools.formUnion(all)
+            }
+            config.disabledMCPTools.remove(full)
+        } else {
+            config.disabledMCPTools.insert(full)
+            if all.isSubset(of: config.disabledMCPTools) {
+                enable(server.name, false, in: &config)
+                config.disabledMCPTools.subtract(all)
+            }
+        }
+        model.preferences.agent = config
+    }
+
+    private func enable(_ name: String, _ on: Bool, in config: inout AgentConfig) {
         let servers = model.capabilities?.mcpServers.map(\.name) ?? []
         if on {
             if !config.mcpEnabled {
@@ -320,7 +352,6 @@ struct AgentConfigView: View {
                 config.disabledServers = []
             }
         }
-        model.preferences.agent = config
     }
 
     // MARK: Words and icons
