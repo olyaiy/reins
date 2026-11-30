@@ -5,7 +5,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 @testable import ReinsCore
 
-/// Catches ⌘V while the composer has focus. When the clipboard holds an
+/// Catches keys the composer handles itself while it has focus: ⌘V for
+/// images, ⌘Return to steer, Shift-Return for a new line. When the clipboard holds an
 /// image it becomes an attachment; plain text pastes as usual.
 @MainActor
 final class PasteMonitor {
@@ -17,7 +18,19 @@ final class PasteMonitor {
     func install(_ add: @escaping @MainActor ([ImageAttachment]) -> Void) {
         guard token == nil else { return }
         token = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            let command = event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let command = flags == .command
+            // Shift-Return: a new line at the cursor instead of sending.
+            if flags == .shift, event.keyCode == 36 || event.keyCode == 76 {
+                let handled = MainActor.assumeIsolated { () -> Bool in
+                    guard let self, self.isFocused,
+                          let editor = NSApp.keyWindow?.firstResponder as? NSTextView
+                    else { return false }
+                    editor.insertNewlineIgnoringFieldEditor(nil)
+                    return true
+                }
+                return handled ? nil : event
+            }
             // ⌘Return: Return and Enter key codes.
             if command, event.keyCode == 36 || event.keyCode == 76 {
                 let handled = MainActor.assumeIsolated { () -> Bool in

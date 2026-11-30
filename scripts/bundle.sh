@@ -14,7 +14,10 @@ swift build -c "$config" --product Reins --disable-dead-strip
 bin_dir=$(swift build -c "$config" --show-bin-path)
 source_root=$(pwd)
 
-app=build/Reins.app
+# Assemble beside the live app, then swap it in at the end, so a running
+# copy keeps its files until the new one is complete.
+final=build/Reins.app
+app=build/Reins.app.next
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "$bin_dir/Reins" "$app/Contents/MacOS/Reins"
@@ -50,7 +53,12 @@ for module in ReinsCore PiKit; do
 done
 
 # Where the live reloader finds the sources and those modules.
-/usr/bin/sed -i '' "s|SOURCE_ROOT|$source_root|; s|BUILD_PRODUCTS|$(pwd)/$modules|" "$app/Contents/Info.plist"
+/usr/bin/sed -i '' "s|SOURCE_ROOT|$source_root|; s|BUILD_PRODUCTS|$(pwd)/$final/Contents/Resources/LiveModules|" "$app/Contents/Info.plist"
 
 codesign --force --sign - "$app" >/dev/null 2>&1
-echo "$app"
+
+rm -rf "$final.old"
+if [ -d "$final" ]; then mv "$final" "$final.old"; fi
+mv "$app" "$final"
+rm -rf "$final.old"
+echo "$final"

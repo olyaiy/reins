@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import PiKit
 import Security
 import SwiftUI
 
@@ -8,14 +9,26 @@ struct Provider: Identifiable, Hashable {
     let id: String
     let name: String
     let blurb: String
+    /// Set when Pi can sign in with an account instead of an API key:
+    /// the account's name, as in "Sign in with ChatGPT".
+    var account: String? = nil
+    /// False for providers that only work by signing in.
+    var takesAPIKey = true
+    /// The Pi provider an account sign-in connects, when it differs: signing
+    /// in to OpenAI with ChatGPT connects `openai-codex`.
+    var accountProvider: String? = nil
 
-    /// Providers Pi supports with a single API key, in the order Settings offers them.
+    /// Every Pi provider id this row stands for.
+    var ids: [String] { [id] + (accountProvider.map { [$0] } ?? []) }
+
+    /// Providers Pi supports, in the order Settings offers them.
     static let known: [Provider] = [
         Provider(id: "anthropic", name: "Anthropic", blurb: "Claude models"),
-        Provider(id: "openai", name: "OpenAI", blurb: "GPT models"),
+        Provider(id: "openai", name: "OpenAI", blurb: "GPT models, on your ChatGPT plan or an API key", account: "ChatGPT", accountProvider: "openai-codex"),
+        Provider(id: "github-copilot", name: "GitHub Copilot", blurb: "Models on your Copilot plan", account: "GitHub", takesAPIKey: false),
         Provider(id: "google", name: "Google Gemini", blurb: "Gemini models"),
         Provider(id: "deepseek", name: "DeepSeek", blurb: "DeepSeek models"),
-        Provider(id: "openrouter", name: "OpenRouter", blurb: "One key for models from many providers"),
+        Provider(id: "openrouter", name: "OpenRouter", blurb: "One key for models from many providers", account: "OpenRouter"),
         Provider(id: "vercel-ai-gateway", name: "Vercel AI Gateway", blurb: "Route requests through your gateway"),
         Provider(id: "mistral", name: "Mistral", blurb: "Mistral models"),
         Provider(id: "groq", name: "Groq", blurb: "Fast open models"),
@@ -114,5 +127,110 @@ enum ProviderAccounts {
                 NSLocalizedDescriptionKey: "Couldn't save the key to your keychain (\(status)).",
             ])
         }
+    }
+}
+
+
+/// Signing in to a provider with an account, through Pi's device-code flow:
+/// Pi prints a page and a short code, the person enters the code there, and
+/// Pi saves the credential when they're done. Shown inline, no dialogs.
+@MainActor
+@Observable
+final class AccountSignIn {
+    enum State: Equatable {
+        case starting
+        case waiting(page: URL, code: String)
+        case finished
+        case failed(String)
+    }
+
+    let provider: String
+    private(set) var state: State = .starting
+    /// Sign-ins in progress; a rebuilt app waits for them before taking over.
+    private(set) static var active = 0
+    @ObservationIgnored private var process: Process? {
+        didSet {
+            if oldValue == nil, process != nil { Self.active += 1 }
+            if oldValue != nil, process == nil { Self.active -= 1 }
+        }
+    }
+    @ObservationIgnored private var output = ""
+
+    init(provider: String) { self.provider = provider }
+
+    /// `pi auth login` insists on a terminal, so it runs under `script`,
+    /// which gives it one.
+    func start(executablePath: String) {
+        guard let pi = PiProcess.locate(override: executablePath) else {
+            state = .failed("Couldn't find Pi.")
+            return
+        }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/script")
+        process.arguments = ["-q", "/dev/null", pi.path, "auth", "login", provider, "--no-browser"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        process.standardInput = Pipe()
+        pipe.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let chunk = String(decoding: handle.availableData, as: UTF8.self)
+            guard !chunk.isEmpty else { handle.readabilityHandler = nil; return }
+            Task { @MainActor in
+                guard let self else { return }
+                self.output += chunk
+                self.read(self.output)
+            }
+        }
+        process.terminationHandler = { [weak self] process in
+            let ok = process.terminationStatus == 0
+            Task { @MainActor in
+                guard let self, self.process != nil else { return }
+                self.process = nil
+                if ok { self.state = .finished } else if case .waiting = self.state {
+                    self.state = .failed("Sign-in didn't finish. Try again.")
+                } else if self.state != .finished {
+                    self.state = .failed(Self.lastLine(self.output) ?? "Sign-in failed.")
+                }
+            }
+        }
+        do {
+            try process.run()
+            self.process = process
+        } catch {
+            state = .failed("Couldn't start Pi.")
+        }
+    }
+
+    func cancel() {
+        let running = process
+        process = nil
+        running?.terminate()
+    }
+
+    /// Picks out the sign-in page, and the short code when the provider uses
+    /// one ("Open <page> and enter code: ABCD-12345"). Providers that sign in
+    /// through the browser only give a page.
+    private func read(_ output: String) {
+        let clean = output.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
+        guard case .starting = state,
+              let line = clean.components(separatedBy: .newlines).first(where: { $0.contains("https://") }),
+              let urlText = line.split(separator: " ").first(where: { $0.hasPrefix("https://") }),
+              let url = URL(string: String(urlText))
+        else { return }
+        let code = line.range(of: "code:").map { line[$0.upperBound...].trimmingCharacters(in: .whitespaces) } ?? ""
+        let looksLikeCode = code.range(of: "^[A-Za-z0-9]{3,10}(-[A-Za-z0-9]{3,10})?$", options: .regularExpression) != nil
+        state = .waiting(page: url, code: looksLikeCode ? code : "")
+        // Copy the code so it's ready to paste, and open the page in the
+        // default browser right away.
+        if looksLikeCode {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(code, forType: .string)
+        }
+        NSWorkspace.shared.open(url)
+    }
+
+    private static func lastLine(_ output: String) -> String? {
+        output.replacingOccurrences(of: "\u{1B}\\[[0-9;?]*[A-Za-z]", with: "", options: .regularExpression)
+            .components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.last { !$0.isEmpty }
     }
 }

@@ -46,11 +46,7 @@ private struct LiveStatusPill: View {
                         .font(.system(size: 12))
                         .lineLimit(2)
                         .frame(maxWidth: 320, alignment: .leading)
-                    if live.status == .needsRestart {
-                        Button("Restart") { live.restart(saving: model) }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                    }
+
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
@@ -83,7 +79,8 @@ private struct LiveStatusPill: View {
         case .reloaded(let seconds): ("checkmark.circle.fill", String(format: "Reloaded in %.1f s", seconds), .green)
         case .failed(let message, let file): ("exclamationmark.triangle.fill", (file.map { "\($0): " } ?? "") + message, .orange)
         case .needsRestart: ("arrow.clockwise.circle", "App code changed", .secondary)
-        case .restarting: ("arrow.clockwise", "Rebuilding the app…", .secondary)
+        case .restarting: ("hammer", "Building the update…", .secondary)
+        case .waitingForReply: ("clock", "Update ready, applies when you're done", .secondary)
         }
     }
 }

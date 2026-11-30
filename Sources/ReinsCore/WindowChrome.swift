@@ -34,6 +34,8 @@ final class ChromeView: NSView {
         NotificationCenter.default.removeObserver(self)
         watchedContainer = nil
         guard let window else { return }
+        // A rebuilt copy taking over stays invisible until it's ready.
+        Handoff.prepare(window)
         for name in [
             NSWindow.didResizeNotification,
             NSWindow.didEndLiveResizeNotification,

@@ -28,7 +28,10 @@ final class LiveReload {
         case failed(message: String, file: String?)
         /// Files outside the UI changed; they need the app rebuilt.
         case needsRestart
+        /// Building the new app in the background; this one keeps working.
         case restarting
+        /// Built; waiting for a reply to finish before swapping.
+        case waitingForReply
     }
 
     private(set) var status: Status = .idle
@@ -46,6 +49,11 @@ final class LiveReload {
     @ObservationIgnored private var building = false
     @ObservationIgnored private var debounce: Task<Void, Never>?
     @ObservationIgnored private var loadedHandles: [UnsafeMutableRawPointer] = []
+    @ObservationIgnored private weak var model: AppModel?
+    @ObservationIgnored private var restartDebounce: Task<Void, Never>?
+
+    /// The model to save and wait on when swapping in a rebuilt app.
+    func attach(_ model: AppModel) { self.model = model }
 
     private init() {}
 
@@ -143,7 +151,16 @@ final class LiveReload {
         let swift = paths.filter { $0.hasSuffix(".swift") }
         guard !swift.isEmpty, let ui = uiSources?.path.lowercased() else { return }
         if swift.contains(where: { !$0.lowercased().hasPrefix(ui + "/") }) {
+            // App code changed: build the new app in the background, then
+            // swap it in seamlessly. Edits often come in bursts; wait for a pause.
+            guard status != .restarting, status != .waitingForReply else { return }
             status = .needsRestart
+            restartDebounce?.cancel()
+            restartDebounce = Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                guard !Task.isCancelled, let model = self.model else { return }
+                self.restart(saving: model)
+            }
             return
         }
         // Editors often write a file in several steps; wait for them to settle.
@@ -292,38 +309,58 @@ final class LiveReload {
 
     // MARK: Restart
 
-    /// Rebuilds the app (incrementally), then relaunches it into the same
-    /// chats and page. The new copy is built while this one keeps running.
+    /// Builds the new app (incrementally) while this one keeps working,
+    /// waits until no reply is streaming, then hands over to it: it opens
+    /// hidden in this window's place with the same chats and page, and this
+    /// copy quits the moment it's ready. No visible quit and relaunch.
     func restart(saving model: AppModel) {
-        guard let root = Self.sourceRoot else { return }
+        guard let root = Self.sourceRoot, status != .restarting, status != .waitingForReply else { return }
+        self.model = model
         status = .restarting
-        model.saveForRestart()
-        Task.detached {
+        // This copy's modules are about to be replaced; don't reload against them.
+        if let stream {
+            FSEventStreamStop(stream)
+            FSEventStreamInvalidate(stream)
+            FSEventStreamRelease(stream)
+            self.stream = nil
+            isActive = false
+        }
+        Task {
+            let result = await Self.buildApp(root: root)
+            guard result.ok else {
+                status = .failed(message: result.message, file: nil)
+                startWatching()
+                return
+            }
+            while model.chats.contains(where: \.isRunning) || AccountSignIn.active > 0 {
+                status = .waitingForReply
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            model.saveForRestart()
+            let tookOver = await Handoff.launch(root.appending(path: "build/Reins.app"))
+            if !tookOver {
+                status = .failed(message: "The rebuilt app didn't start.", file: nil)
+                startWatching()
+            }
+        }
+    }
+
+    nonisolated private static func buildApp(root: URL) async -> (ok: Bool, message: String) {
+        await withCheckedContinuation { continuation in
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
-            // The incremental debug build: 1-3 s for a one-file change.
+            // The incremental debug build: a few seconds for a one-file change.
             process.arguments = [root.appending(path: "scripts/bundle.sh").path, "--dev"]
             process.currentDirectoryURL = root
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe
-            try? process.run()
-            process.waitUntilExit()
-            let log = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            let ok = process.terminationStatus == 0
-            await MainActor.run {
-                guard ok else {
-                    let line = log.split(separator: "\n").first { $0.contains("error:") }.map(String.init) ?? "The app didn't build."
-                    self.status = .failed(message: line, file: nil)
-                    return
-                }
-                let app = root.appending(path: "build/Reins.app")
-                let configuration = NSWorkspace.OpenConfiguration()
-                configuration.createsNewApplicationInstance = true
-                NSWorkspace.shared.openApplication(at: app, configuration: configuration) { _, _ in
-                    DispatchQueue.main.async { NSApp.terminate(nil) }
-                }
+            process.terminationHandler = { process in
+                let log = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                let line = log.split(separator: "\n").first { $0.contains("error:") }.map(String.init) ?? "The app didn't build."
+                continuation.resume(returning: (process.terminationStatus == 0, line))
             }
+            do { try process.run() } catch { continuation.resume(returning: (false, "Couldn't start the build.")) }
         }
     }
 }

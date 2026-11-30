@@ -1,0 +1,113 @@
+import AppKit
+import Foundation
+
+/// Swapping in a rebuilt Reins without the person seeing it quit.
+///
+/// The running copy builds the new one in the background, then launches it
+/// hidden with a token. The new copy restores the same chats and page, puts
+/// its window exactly where the old one was, waits until the open chat has
+/// loaded, then shows itself and posts the token. The old copy quits the
+/// moment it hears it. Two identical windows in the same place, swapped in
+/// one frame.
+@MainActor
+enum Handoff {
+    static let notification = Notification.Name("app.reins.handoff.ready")
+    private static let environmentKey = "REINS_HANDOFF"
+
+    /// Set in the new copy while it's taking over.
+    private(set) static var incoming: (token: String, frame: NSRect?, activate: Bool)?
+    private static weak var model: AppModel?
+
+    // MARK: New copy
+
+    /// Called when the restored state is read, before any window exists.
+    static func receive(frame: NSRect?, activate: Bool, model: AppModel) {
+        guard let token = ProcessInfo.processInfo.environment[environmentKey] else { return }
+        incoming = (token, frame, activate)
+        self.model = model
+    }
+
+    /// Called when the window appears: keep it invisible in the old one's
+    /// place until it has something to show.
+    static func prepare(_ window: NSWindow) {
+        guard let incoming else { return }
+        window.alphaValue = 0
+        if let frame = incoming.frame { window.setFrame(frame, display: false) }
+        Task { @MainActor in
+            await waitUntilLoaded()
+            window.alphaValue = 1
+            if incoming.activate {
+                NSApp.activate()
+                window.makeKeyAndOrderFront(nil)
+            } else {
+                window.orderFront(nil)
+            }
+            DistributedNotificationCenter.default().postNotificationName(
+                notification, object: incoming.token, userInfo: nil, deliverImmediately: true
+            )
+            Self.incoming = nil
+        }
+    }
+
+    /// The open chat's history comes from Pi a moment after launch; showing
+    /// the window before then would flash an empty transcript.
+    private static func waitUntilLoaded() async {
+        let deadline = Date().addingTimeInterval(3)
+        try? await Task.sleep(for: .milliseconds(120))
+        while Date() < deadline {
+            guard let model, case .chat(let id) = model.route,
+                  let chat = model.chats.first(where: { $0.id == id })
+            else { return }
+            if !chat.messages.isEmpty || chat.isUntouched { return }
+            try? await Task.sleep(for: .milliseconds(40))
+        }
+    }
+
+    // MARK: Old copy
+
+    /// Launches the new build hidden and quits once it has taken over.
+    /// Returns false if it didn't take over in time.
+    static func launch(_ app: URL) async -> Bool {
+        let tookOver = await HandoffWaiter().launch(app, environmentKey: environmentKey)
+        if tookOver { NSApp.terminate(nil) }
+        return tookOver
+    }
+}
+
+/// Waits for the new copy's "ready" signal, or gives up after a while.
+@MainActor
+private final class HandoffWaiter {
+    private var continuation: CheckedContinuation<Bool, Never>?
+    private var observer: NSObjectProtocol?
+
+    func launch(_ app: URL, environmentKey: String) async -> Bool {
+        let token = UUID().uuidString
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.activates = false
+        configuration.environment = [environmentKey: token]
+        return await withCheckedContinuation { continuation in
+            self.continuation = continuation
+            observer = DistributedNotificationCenter.default().addObserver(
+                forName: Handoff.notification, object: token, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.finish(true) }
+            }
+            NSWorkspace.shared.openApplication(at: app, configuration: configuration) { [weak self] _, error in
+                guard error != nil else { return }
+                Task { @MainActor in self?.finish(false) }
+            }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(20))
+                self?.finish(false)
+            }
+        }
+    }
+
+    private func finish(_ ok: Bool) {
+        guard let continuation else { return }
+        self.continuation = nil
+        if let observer { DistributedNotificationCenter.default().removeObserver(observer) }
+        continuation.resume(returning: ok)
+    }
+}

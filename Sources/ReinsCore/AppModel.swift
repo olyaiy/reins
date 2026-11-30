@@ -51,6 +51,7 @@ final class AppModel {
     init() {
         // Load the theme before any view draws, so the first frame uses it.
         _ = Appearance.shared
+        LiveReload.shared.attach(self)
         newChat()
         installShortcuts()
         refreshSaved()
@@ -88,6 +89,10 @@ final class AppModel {
         var page: String?
         var sidebarVisible: Bool
         var sidebarWidth: Double
+        /// The window's frame and whether Reins was frontmost, so a new copy
+        /// can take over exactly in place.
+        var frame: String?
+        var wasActive: Bool?
     }
 
     private static let restoreKey = "restoreAfterRestart"
@@ -104,7 +109,11 @@ final class AppModel {
         case .appearance: page = "appearance"
         case .settings: page = "settings"
         }
-        let state = RestoreState(chats: files, current: current, page: page, sidebarVisible: sidebarVisible, sidebarWidth: sidebarWidth)
+        let window = NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible && $0.contentView != nil }
+        let state = RestoreState(
+            chats: files, current: current, page: page, sidebarVisible: sidebarVisible, sidebarWidth: sidebarWidth,
+            frame: window.map { NSStringFromRect($0.frame) }, wasActive: NSApp.isActive
+        )
         UserDefaults.standard.set(try? JSONEncoder().encode(state), forKey: Self.restoreKey)
     }
 
@@ -113,6 +122,7 @@ final class AppModel {
               let state = try? JSONDecoder().decode(RestoreState.self, from: data)
         else { return }
         UserDefaults.standard.removeObject(forKey: Self.restoreKey)
+        Handoff.receive(frame: state.frame.map(NSRectFromString), activate: state.wasActive ?? true, model: self)
         sidebarVisible = state.sidebarVisible
         sidebarWidth = state.sidebarWidth
         for file in state.chats.reversed() {
