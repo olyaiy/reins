@@ -167,7 +167,7 @@ private struct Sidebar: View {
             ScrollView {
                 VStack(spacing: 1) {
                     ForEach(entries) { entry in
-                        switch entry {
+                        switch entry.kind {
                         case .open(let chat):
                             ChatRow(
                                 chat: chat,
@@ -211,8 +211,13 @@ private struct Sidebar: View {
 
     /// Open and saved chats in one list, most recently used first.
     private var entries: [SidebarEntry] {
-        (visibleChats.map(SidebarEntry.open) + visibleSaved.map(SidebarEntry.saved))
-            .sorted { $0.date > $1.date }
+        // A chat keeps one identity whether it's saved or open (its file),
+        // so opening it doesn't make SwiftUI remove one row and insert another.
+        let open = visibleChats.map { chat in
+            SidebarEntry(id: chat.sessionFile.map { "file-\($0)" } ?? "open-\(chat.id)", date: chat.lastActivity, kind: .open(chat))
+        }
+        let saved = visibleSaved.map { SidebarEntry(id: "file-\($0.path)", date: $0.modified, kind: .saved($0)) }
+        return (open + saved).sorted { $0.date > $1.date }
     }
 
     private var visibleSaved: [SavedSession] {
@@ -386,21 +391,12 @@ private struct SavedRow: View {
     }
 }
 
-private enum SidebarEntry: Identifiable {
-    case open(ChatSession)
-    case saved(SavedSession)
-
-    var id: String {
-        switch self {
-        case .open(let chat): "open-\(chat.id)"
-        case .saved(let saved): "saved-\(saved.path)"
-        }
+private struct SidebarEntry: Identifiable {
+    enum Kind {
+        case open(ChatSession)
+        case saved(SavedSession)
     }
-
-    @MainActor var date: Date {
-        switch self {
-        case .open(let chat): chat.lastActivity
-        case .saved(let saved): saved.modified
-        }
-    }
+    let id: String
+    let date: Date
+    let kind: Kind
 }

@@ -92,6 +92,8 @@ public final class ChatSession: Identifiable {
     public private(set) var availableModels: [PiModel] = []
     public private(set) var thinkingLevel = ""
     public private(set) var thinkingLevels: [String] = []
+    /// The session file Pi writes to. Known straight away for a resumed
+    /// chat; for a new one, once Pi reports it after the first request.
     public private(set) var sessionFile: String?
     /// Pi summarises older messages when the context window is nearly full.
     public private(set) var autoCompaction = true
@@ -114,6 +116,7 @@ public final class ChatSession: Identifiable {
     public init(options: PiProcess.Options = PiProcess.Options(), title: String? = nil, lastActivity: Date = .now) {
         agent = options.agent
         self.lastActivity = lastActivity
+        sessionFile = options.sessionFile
         if let title {
             self.title = title
             hasCustomTitle = true
@@ -245,7 +248,7 @@ public final class ChatSession: Identifiable {
                 case .state(let state):
                     model = state.model ?? model
                     thinkingLevel = state.thinkingLevel ?? thinkingLevel
-                    sessionFile = state.sessionFile
+                    sessionFile = state.sessionFile ?? sessionFile
                     autoCompaction = state.autoCompaction ?? autoCompaction
                 case .models(let models):
                     availableModels = models
