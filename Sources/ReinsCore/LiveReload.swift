@@ -338,15 +338,25 @@ final class LiveReload {
                 startWatching()
                 return
             }
-            while model.chats.contains(where: \.isRunning) || AccountSignIn.active > 0 {
-                status = .waitingForReply
-                try? await Task.sleep(for: .milliseconds(300))
-            }
-            model.saveForRestart()
-            let tookOver = await Handoff.launch(root.appending(path: "build/Reins.app"))
-            if !tookOver {
-                status = .failed(message: "The rebuilt app didn't start.", file: nil)
-                startWatching()
+            let idle: @MainActor () -> Bool = { !model.chats.contains(where: \.isRunning) && AccountSignIn.active == 0 }
+            while true {
+                while !idle() {
+                    status = .waitingForReply
+                    try? await Task.sleep(for: .milliseconds(300))
+                }
+                status = .restarting
+                model.saveForRestart()
+                switch await Handoff.launch(root.appending(path: "build/Reins.app"), stillIdle: idle) {
+                case .tookOver:
+                    return
+                case .busy:
+                    // Something started during the swap; wait for it to finish.
+                    continue
+                case .failed:
+                    status = .failed(message: "The rebuilt app didn't start.", file: nil)
+                    startWatching()
+                    return
+                }
             }
         }
     }

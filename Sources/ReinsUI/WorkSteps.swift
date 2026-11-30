@@ -249,7 +249,7 @@ private struct ThoughtLine: View {
                     .padding(.leading, 24)
                     .padding(.top, 2)
             } else if isOpen {
-                Text(step.text)
+                Text(StepText.markdown(step.text.trimmingCharacters(in: .whitespacesAndNewlines)))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.tertiary)
                     .lineSpacing(3)
@@ -272,7 +272,7 @@ private struct ThinkingStream: View {
 
     var body: some View {
         ScrollView {
-            Text(text.trimmingCharacters(in: .whitespacesAndNewlines))
+            Text(StepText.markdown(text.trimmingCharacters(in: .whitespacesAndNewlines)))
                 .font(.system(size: 12.5))
                 .foregroundStyle(Theme.secondary.opacity(0.85))
                 .lineSpacing(3.5)
@@ -523,11 +523,29 @@ enum StepText {
 
     /// A thought named by its first sentence.
     static func gist(_ text: String) -> String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // The title is plain: markdown markers go, their words stay.
+        let opening = text.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "\n").first.map(String.init) ?? ""
+        let unmarked = opening.replacingOccurrences(of: "^(#{1,6}|[-*+]|\\d+[.)])\\s+", with: "", options: .regularExpression)
+        let trimmed = String(markdown(unmarked).characters).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return "Thought" }
         let firstLine = trimmed.split(separator: "\n").first.map(String.init) ?? trimmed
         if let end = firstLine.range(of: ". ") { return String(firstLine[..<end.lowerBound]) + "." }
         return firstLine
+    }
+
+    /// Inline markdown (bold, italics, `code`, links) with line breaks kept.
+    /// An unclosed `**` or backtick at the end of streaming text is dropped
+    /// so markers never flash on screen.
+    static func markdown(_ text: String) -> AttributedString {
+        var text = text
+        if text.components(separatedBy: "**").count % 2 == 0, let range = text.range(of: "**", options: .backwards) {
+            text.removeSubrange(range)
+        }
+        if text.filter({ $0 == "`" }).count % 2 == 1, let index = text.lastIndex(of: "`") {
+            text.remove(at: index)
+        }
+        return (try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            ?? AttributedString(text)
     }
 
     /// The folded line: what was done, written from the steps.

@@ -203,6 +203,7 @@ public final class ChatSession: Identifiable {
 
         func flush() {
             guard !pendingText.isEmpty else { return }
+            endThinking()
             if let sentAt, timeToFirstToken == nil { timeToFirstToken = .now - sentAt }
             if let last = messages.indices.last, messages[last].isStreaming {
                 messages[last].text += pendingText
@@ -239,11 +240,31 @@ public final class ChatSession: Identifiable {
             change(&messages[group].steps[index])
         }
 
+        /// The thought still under way, wherever its run sits: Pi can report
+        /// a thought's end after the reply's text has started.
         func lastThinking(_ change: (inout WorkStep) -> Void) {
-            guard let group = messages.indices.last, messages[group].role == .work,
-                  let index = messages[group].steps.lastIndex(where: { $0.kind == .thinking })
+            guard let group = messages.indices.last(where: { messages[$0].role == .work }),
+                  let index = messages[group].steps.lastIndex(where: { $0.kind == .thinking && $0.status == .running })
+                      ?? messages[group].steps.lastIndex(where: { $0.kind == .thinking })
             else { return }
             change(&messages[group].steps[index])
+            // Thinking that said nothing isn't worth a line.
+            let step = messages[group].steps[index]
+            if step.status != .running, step.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                messages[group].steps.remove(at: index)
+                if messages[group].steps.isEmpty { messages.remove(at: group) }
+            }
+        }
+
+        /// Text or a tool call means the thought before it is over, whether
+        /// or not Pi has said so yet.
+        func endThinking() {
+            guard let group = messages.indices.last(where: { messages[$0].role == .work }) else { return }
+            for index in messages[group].steps.indices.reversed()
+            where messages[group].steps[index].kind == .thinking && messages[group].steps[index].status == .running {
+                messages[group].steps[index].status = .done
+                messages[group].steps[index].duration = messages[group].steps[index].startedAt.map { Date.now.timeIntervalSince($0) }
+            }
         }
 
         for event in batch {
@@ -265,18 +286,14 @@ public final class ChatSession: Identifiable {
             case .thinkingEnd(let text):
                 lastThinking { step in
                     if !text.isEmpty { step.text = text }
-                    step.status = .done
-                    step.duration = step.startedAt.map { Date.now.timeIntervalSince($0) }
-                }
-                // Thinking that said nothing isn't worth a line.
-                if let group = messages.indices.last, messages[group].role == .work,
-                   messages[group].steps.last?.kind == .thinking,
-                   messages[group].steps.last?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
-                    messages[group].steps.removeLast()
-                    if messages[group].steps.isEmpty { messages.remove(at: group) }
+                    if step.status == .running {
+                        step.status = .done
+                        step.duration = step.startedAt.map { Date.now.timeIntervalSince($0) }
+                    }
                 }
 
             case .toolCallStart(let id, let name):
+                endThinking()
                 let group = workIndex()
                 if !messages[group].steps.contains(where: { $0.id == id }) {
                     messages[group].steps.append(WorkStep(id: id, kind: .tool(name: name)))

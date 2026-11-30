@@ -40,7 +40,9 @@ enum Handoff {
                 NSApp.activate()
                 window.makeKeyAndOrderFront(nil)
             } else {
-                window.orderFront(nil)
+                // Launched in the background: plain orderFront can leave the
+                // window off screen until the app is activated.
+                window.orderFrontRegardless()
             }
             DistributedNotificationCenter.default().postNotificationName(
                 notification, object: incoming.token, userInfo: nil, deliverImmediately: true
@@ -65,20 +67,31 @@ enum Handoff {
 
     // MARK: Old copy
 
-    /// Launches the new build hidden and quits once it has taken over.
-    /// Returns false if it didn't take over in time.
-    static func launch(_ app: URL) async -> Bool {
-        let tookOver = await HandoffWaiter().launch(app, environmentKey: environmentKey)
-        if tookOver { NSApp.terminate(nil) }
-        return tookOver
+    enum Outcome { case tookOver, busy, failed }
+
+    /// Launches the new build hidden and quits once it has taken over. The
+    /// swap takes a few seconds; if something starts in the meantime (a
+    /// message sent, a sign-in), the new copy is closed instead, so nothing
+    /// running is ever cut off, and the caller tries again later.
+    static func launch(_ app: URL, stillIdle: @escaping @MainActor () -> Bool) async -> Outcome {
+        let waiter = HandoffWaiter()
+        guard await waiter.launch(app, environmentKey: environmentKey) else { return .failed }
+        guard stillIdle() else {
+            waiter.newCopy?.terminate()
+            return .busy
+        }
+        NSApp.terminate(nil)
+        return .tookOver
     }
 }
 
 /// Waits for the new copy's "ready" signal, or gives up after a while.
 @MainActor
-private final class HandoffWaiter {
+final class HandoffWaiter {
     private var continuation: CheckedContinuation<Bool, Never>?
     private var observer: NSObjectProtocol?
+    /// The copy that was launched, so it can be closed if it can't take over.
+    private(set) var newCopy: NSRunningApplication?
 
     func launch(_ app: URL, environmentKey: String) async -> Bool {
         let token = UUID().uuidString
@@ -93,9 +106,11 @@ private final class HandoffWaiter {
             ) { [weak self] _ in
                 MainActor.assumeIsolated { self?.finish(true) }
             }
-            NSWorkspace.shared.openApplication(at: app, configuration: configuration) { [weak self] _, error in
-                guard error != nil else { return }
-                Task { @MainActor in self?.finish(false) }
+            NSWorkspace.shared.openApplication(at: app, configuration: configuration) { [weak self] running, error in
+                Task { @MainActor in
+                    self?.newCopy = running
+                    if error != nil { self?.finish(false) }
+                }
             }
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(20))
