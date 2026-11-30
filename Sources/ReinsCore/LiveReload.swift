@@ -292,7 +292,8 @@ final class LiveReload {
 
     // MARK: Restart
 
-    /// Rebuilds the whole app, then relaunches it into the same chats and page.
+    /// Rebuilds the app (incrementally), then relaunches it into the same
+    /// chats and page. The new copy is built while this one keeps running.
     func restart(saving model: AppModel) {
         guard let root = Self.sourceRoot else { return }
         status = .restarting
@@ -300,7 +301,8 @@ final class LiveReload {
         Task.detached {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
-            process.arguments = [root.appending(path: "scripts/bundle.sh").path]
+            // The incremental debug build: 1-3 s for a one-file change.
+            process.arguments = [root.appending(path: "scripts/bundle.sh").path, "--dev"]
             process.currentDirectoryURL = root
             let pipe = Pipe()
             process.standardOutput = pipe

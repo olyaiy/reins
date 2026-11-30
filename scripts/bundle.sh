@@ -3,9 +3,15 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# --dev builds an unoptimised, incremental build: a one-file change in app
+# code rebuilds in 1-3 s instead of a whole-module release build's ~15 s.
+# Restarts from the live reloader use it. Without it, an optimised release.
+config=release
+if [ "${1:-}" = "--dev" ]; then config=debug; fi
+
 # Keep every symbol: a hot-reloaded UI looks up ReinsCore and PiKit in the app.
-swift build -c release --product Reins --disable-dead-strip
-bin_dir=$(swift build -c release --show-bin-path)
+swift build -c "$config" --product Reins --disable-dead-strip
+bin_dir=$(swift build -c "$config" --show-bin-path)
 source_root=$(pwd)
 
 app=build/Reins.app
@@ -34,8 +40,17 @@ cat > "$app/Contents/Info.plist" <<'EOF'
 </plist>
 EOF
 
-# Where the live reloader finds the sources and the modules this build used.
-/usr/bin/sed -i '' "s|SOURCE_ROOT|$source_root|; s|BUILD_PRODUCTS|$bin_dir|" "$app/Contents/Info.plist"
+# The live reloader compiles the UI against the exact modules this binary was
+# linked with. Keep a copy inside the app: later builds rewrite .build, and a
+# UI compiled against newer modules than the running app would crash it.
+modules="$app/Contents/Resources/LiveModules"
+mkdir -p "$modules"
+for module in ReinsCore PiKit; do
+    cp -R "$bin_dir/$module.swiftmodule" "$modules/"
+done
+
+# Where the live reloader finds the sources and those modules.
+/usr/bin/sed -i '' "s|SOURCE_ROOT|$source_root|; s|BUILD_PRODUCTS|$(pwd)/$modules|" "$app/Contents/Info.plist"
 
 codesign --force --sign - "$app" >/dev/null 2>&1
 echo "$app"

@@ -18,7 +18,8 @@ struct LiveRoot: View {
             }
         }
         .environment(model)
-        .overlay(alignment: .bottomTrailing) { LiveStatusPill(model: model) }
+        // Top right, under the header: clear of the composer and the send button.
+        .overlay(alignment: .topTrailing) { LiveStatusPill(model: model) }
     }
 }
 
@@ -44,7 +45,7 @@ private struct LiveStatusPill: View {
                     Text(content.text)
                         .font(.system(size: 12))
                         .lineLimit(2)
-                        .frame(maxWidth: 380, alignment: .leading)
+                        .frame(maxWidth: 320, alignment: .leading)
                     if live.status == .needsRestart {
                         Button("Restart") { live.restart(saving: model) }
                             .buttonStyle(.borderedProminent)
@@ -52,12 +53,13 @@ private struct LiveStatusPill: View {
                     }
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+                .padding(.vertical, 7)
                 .background(.regularMaterial, in: .capsule)
                 .overlay(Capsule().strokeBorder(.white.opacity(0.08)))
                 .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
-                .padding(16)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                .padding(.top, 52)
+                .padding(.trailing, 18)
+                .transition(.opacity.combined(with: .move(edge: .top)))
                 .help(live.lastLog.isEmpty ? "" : String(live.lastLog.suffix(2000)))
             }
         }

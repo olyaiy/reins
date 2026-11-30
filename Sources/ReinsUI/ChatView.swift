@@ -37,7 +37,7 @@ struct ChatWell: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 24) {
                 ForEach(chat.messages) { message in
-                    MessageRow(message: message)
+                    MessageRow(message: message).equatable()
                         .transition(.opacity.combined(with: .offset(y: 8)))
                 }
             }
@@ -117,8 +117,14 @@ struct WellHeader<Detail: View, Trailing: View>: View {
     }
 }
 
-private struct MessageRow: View {
+private struct MessageRow: View, Equatable {
     let message: ChatMessage
+
+    /// Only the message being written changes; the rest skip redrawing.
+    nonisolated static func == (a: MessageRow, b: MessageRow) -> Bool {
+        a.message.id == b.message.id && a.message.isStreaming == b.message.isStreaming
+            && a.message.text.utf8.count == b.message.text.utf8.count && a.message.images.count == b.message.images.count
+    }
     @ViewState private var hovered = false
 
     private var userBubble: some View {
@@ -160,19 +166,15 @@ private struct MessageRow: View {
                         .frame(width: 8, height: 8)
                         .padding(.vertical, 6)
                         .accessibilityLabel("Waiting for the first token")
-                } else if message.blocks.isEmpty {
-                    // Plain text while streaming: no parsing per token.
-                    Text("\(Text(message.text))\(Text(" ▍").foregroundStyle(Theme.live))")
-                        .modifier(ProseStyle())
                 } else {
-                    ForEach(Array(message.blocks.enumerated()), id: \.offset) { _, block in
-                        switch block {
-                        case .text(let text):
-                            Text(text).modifier(ProseStyle())
-                        case .code(let language, let code):
-                            CodeBlock(language: language, code: code)
-                        }
+                    // Finished blocks never change, so only the block still
+                    // being written redraws as text arrives.
+                    ForEach(message.markdown.blocks) { block in
+                        MarkdownBlockView(block: block, isLast: message.isStreaming && block.id == message.markdown.blocks.last?.id)
+                            .equatable()
                     }
+                }
+                if !message.isStreaming && !message.text.isEmpty {
                     HStack(spacing: 2) {
                         IconButton(systemImage: "doc.on.doc", label: "Copy reply", size: 26) {
                             copyToPasteboard(message.text)
@@ -605,5 +607,82 @@ private struct QueuedStrip: View {
             .padding(.top, 4)
             .animation(.snappy(duration: 0.18), value: queued.map(\.id))
         }
+    }
+}
+
+/// One markdown block. Equatable, so SwiftUI skips it when it hasn't changed.
+private struct MarkdownBlockView: View, Equatable {
+    let block: MarkdownBlock
+    /// The block being written gets a live caret.
+    let isLast: Bool
+
+    var body: some View {
+        switch block.kind {
+        case .paragraph:
+            prose(block.inline)
+        case .heading(let level):
+            Text(block.inline)
+                .font(.system(size: [22, 19, 17, 15.5, 15, 15][min(level, 6) - 1], weight: .semibold))
+                .foregroundStyle(Theme.text)
+                .textSelection(.enabled)
+                .padding(.top, level <= 2 ? 6 : 2)
+        case .bullet(let indent):
+            item(marker: "•", indent: indent)
+        case .ordered(let indent, let number):
+            item(marker: number + ".", indent: indent)
+        case .quote:
+            HStack(alignment: .top, spacing: 12) {
+                Capsule().fill(Theme.ink.opacity(0.15)).frame(width: 3)
+                prose(block.inline).foregroundStyle(Theme.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        case .code(let language):
+            CodeBlock(language: language, code: block.source)
+        case .table:
+            table
+        case .rule:
+            Rectangle().fill(Theme.hairline).frame(height: 1).padding(.vertical, 6)
+        }
+    }
+
+    private func prose(_ text: AttributedString) -> some View {
+        Group {
+            if isLast {
+                Text("\(Text(text))\(Text(" ▍").foregroundStyle(Theme.live))")
+            } else {
+                Text(text)
+            }
+        }
+        .modifier(ProseStyle())
+    }
+
+    private func item(marker: String, indent: Int) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(marker)
+                .font(.system(size: DesignValues.shared.number("chat.textSize")))
+                .foregroundStyle(Theme.tertiary)
+                .frame(minWidth: 14, alignment: .trailing)
+            prose(block.inline)
+        }
+        .padding(.leading, CGFloat(indent) * 20)
+    }
+
+    private var table: some View {
+        let rows = block.rows
+        return Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 8) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, cells in
+                GridRow {
+                    ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
+                        Text(cell)
+                            .font(.system(size: 13.5, weight: index == 0 ? .semibold : .regular))
+                            .foregroundStyle(index == 0 ? Theme.text : Theme.body)
+                    }
+                }
+                if index == 0 { Divider().gridCellUnsizedAxes(.horizontal) }
+            }
+        }
+        .textSelection(.enabled)
+        .padding(12)
+        .background(Theme.ink.opacity(0.03), in: .rect(cornerRadius: Radius.control, style: .continuous))
     }
 }

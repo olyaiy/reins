@@ -10,8 +10,18 @@ public struct ChatMessage: Identifiable, Sendable {
     public var isStreaming = false
     /// Images attached to a user message, as encoded file data.
     public var images: [Data] = []
-    /// Parsed once when the message is final; empty while streaming.
-    public var blocks: [MessageBlock] = []
+    /// The reply as markdown blocks, built up as it streams.
+    public var markdown = StreamingMarkdown()
+
+    public init(role: Role, text: String, isStreaming: Bool = false, images: [Data] = []) {
+        self.role = role
+        self.text = text
+        self.isStreaming = isStreaming
+        self.images = images
+        if role == .assistant {
+            if isStreaming { markdown.append(text) } else { markdown = StreamingMarkdown(finished: text) }
+        }
+    }
 }
 
 /// A message sent mid-reply that Pi hasn't taken yet.
@@ -30,53 +40,6 @@ public struct ImageAttachment: Identifiable, Sendable {
     public init(data: Data, mimeType: String) {
         self.data = data
         self.mimeType = mimeType
-    }
-}
-
-/// A final message split into prose and fenced code.
-public enum MessageBlock: Sendable {
-    case text(AttributedString)
-    case code(language: String, code: String)
-
-    /// Splits on ``` fences; prose gets inline markdown (bold, italics, links, `code`).
-    static func parse(_ source: String) -> [MessageBlock] {
-        var blocks: [MessageBlock] = []
-        var prose: [Substring] = []
-        var code: [Substring] = []
-        var language: String?
-
-        func flushProse() {
-            let text = prose.joined(separator: "\n").trimmingCharacters(in: .newlines)
-            prose.removeAll()
-            guard !text.isEmpty else { return }
-            let attributed = (try? AttributedString(
-                markdown: text,
-                options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-            )) ?? AttributedString(text)
-            blocks.append(.text(attributed))
-        }
-
-        for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("```") {
-                if let lang = language {
-                    blocks.append(.code(language: lang, code: code.joined(separator: "\n")))
-                    code.removeAll()
-                    language = nil
-                } else {
-                    flushProse()
-                    language = String(trimmed.dropFirst(3)).trimmingCharacters(in: .whitespaces)
-                }
-            } else if language != nil {
-                code.append(line)
-            } else {
-                prose.append(line)
-            }
-        }
-        // An unclosed fence still shows as code.
-        if let lang = language { blocks.append(.code(language: lang, code: code.joined(separator: "\n"))) }
-        flushProse()
-        return blocks
     }
 }
 
@@ -234,6 +197,7 @@ public final class ChatSession: Identifiable {
             if let sentAt, timeToFirstToken == nil { timeToFirstToken = .now - sentAt }
             if let last = messages.indices.last, messages[last].isStreaming {
                 messages[last].text += pendingText
+                messages[last].markdown.append(pendingText)
             } else {
                 messages.append(ChatMessage(role: .assistant, text: pendingText, isStreaming: true))
             }
@@ -251,12 +215,18 @@ public final class ChatSession: Identifiable {
                     if text.isEmpty {
                         messages.remove(at: last)
                     } else {
-                        messages[last].text = text
+                        // Usually the final text is what streamed; then only
+                        // the last block needs closing.
+                        if text == messages[last].text {
+                            messages[last].markdown.finish()
+                        } else {
+                            messages[last].text = text
+                            messages[last].markdown = StreamingMarkdown(finished: text)
+                        }
                         messages[last].isStreaming = false
-                        messages[last].blocks = MessageBlock.parse(text)
                     }
                 } else if !text.isEmpty {
-                    messages.append(ChatMessage(role: .assistant, text: text, blocks: MessageBlock.parse(text)))
+                    messages.append(ChatMessage(role: .assistant, text: text))
                 }
                 if let error { messages.append(ChatMessage(role: .error, text: error)) }
 
@@ -303,7 +273,7 @@ public final class ChatSession: Identifiable {
                             case .user:
                                 ChatMessage(role: .user, text: item.text, images: item.images)
                             case .assistant:
-                                ChatMessage(role: .assistant, text: item.text, blocks: MessageBlock.parse(item.text))
+                                ChatMessage(role: .assistant, text: item.text)
                             }
                         }
                     }
@@ -352,7 +322,7 @@ public final class ChatSession: Identifiable {
                 messages.remove(at: last)
             } else {
                 messages[last].isStreaming = false
-                messages[last].blocks = MessageBlock.parse(messages[last].text)
+                messages[last].markdown.finish()
             }
         }
     }

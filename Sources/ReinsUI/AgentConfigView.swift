@@ -610,17 +610,26 @@ private struct MetaLabelStyle: LabelStyle {
 }
 
 /// A pin for "sent with every message", a clock for "loaded when needed".
+/// How a tool reaches the model. "Always loaded" tools are described to the
+/// model in every message, which costs context each turn but means it can
+/// use them straight away. "On demand" tools stay out of the prompt until
+/// the agent searches for them. A label, not a button.
 private struct LoadBadge: View {
     let mode: LoadMode
     var compact = false
 
     var body: some View {
-        Image(systemName: mode == .always ? "pin" : "clock")
-            .font(.system(size: compact ? 10 : 11.5, weight: .medium))
-            .foregroundStyle(mode == .always ? Theme.text : Theme.tertiary)
-            .frame(width: compact ? 18 : 26, height: compact ? 18 : 26)
-            .background(mode == .always && !compact ? Theme.ink.opacity(0.06) : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
-            .help(mode == .always ? "Sent with every message" : "Loaded only when needed")
+        HStack(spacing: 4) {
+            Image(systemName: mode == .always ? "bolt.fill" : "magnifyingglass")
+                .font(.system(size: compact ? 9 : 10, weight: .semibold))
+            Text(mode == .always ? "Always loaded" : "On demand")
+                .font(.system(size: compact ? 11 : 11.5))
+        }
+        .foregroundStyle(mode == .always ? Theme.secondary : Theme.tertiary)
+        .fixedSize()
+        .help(mode == .always
+            ? "Described to the model in every message, so it can use this straight away. Costs a little context each turn."
+            : "Kept out of the prompt until the agent looks for it, so it costs nothing until used.")
     }
 }
 
