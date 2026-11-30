@@ -663,6 +663,9 @@ private struct ItemRow: View {
             if let load { LoadBadge(mode: load, compact: true) }
             Toggle(name, isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(.mini)
         }
+        .padding(.horizontal, 8)
         .frame(height: 36)
+        .hoverHighlight()
+        .padding(.horizontal, -8)
     }
 }

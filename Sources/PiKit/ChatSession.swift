@@ -103,6 +103,11 @@ public final class ChatSession: Identifiable {
     /// The session file Pi writes to. Known straight away for a resumed
     /// chat; for a new one, once Pi reports it after the first request.
     public private(set) var sessionFile: String?
+    /// Opened from a saved chat (resumed or duplicated) rather than started fresh.
+    public let isResumed: Bool
+    /// A fresh chat nobody has written in yet. The app keeps one ready, out
+    /// of sight, so a new chat starts instantly.
+    public var isUntouched: Bool { !isResumed && messages.isEmpty }
     /// Pi summarises older messages when the context window is nearly full.
     public private(set) var autoCompaction = true
     /// Pi retries on overload, rate limits and server errors.
@@ -126,6 +131,7 @@ public final class ChatSession: Identifiable {
         agent = options.agent
         self.lastActivity = lastActivity
         sessionFile = options.sessionFile
+        isResumed = options.sessionFile != nil || options.forkFile != nil
         if let title {
             self.title = title
             hasCustomTitle = true
@@ -136,7 +142,7 @@ public final class ChatSession: Identifiable {
             pi.send(["type": "get_state"])
             pi.send(["type": "get_available_models"])
             pi.send(["type": "get_available_thinking_levels"])
-            if options.sessionFile != nil { pi.send(["type": "get_messages"]) }
+            if isResumed { pi.send(["type": "get_messages"]) }
             Task { [weak self] in
                 for await batch in pi.events {
                     guard let self else { break }

@@ -150,7 +150,7 @@ private struct Sidebar: View {
             .padding(.top, Chrome.inset)
 
             VStack(spacing: 1) {
-                SidebarItem(icon: "plus", title: "New chat", shortcut: "⌘N") { model.newChat() }
+                SidebarItem(icon: "plus", title: "New chat", shortcut: "⌘N", isSelected: model.currentChatIsUntouched) { model.newChat() }
                 if model.isSearching {
                     searchField
                 } else {
@@ -188,6 +188,7 @@ private struct Sidebar: View {
                             .foregroundStyle(Theme.tertiary)
                             .padding(.horizontal, 10)
                             .frame(height: 28)
+                            .hoverHighlight()
                             .contentShape(.rect)
                         }
                         .buttonStyle(PressableStyle())
@@ -253,8 +254,10 @@ private struct Sidebar: View {
 
     private var visibleChats: [ChatSession] {
         let query = model.searchText.trimmingCharacters(in: .whitespaces)
-        guard model.isSearching, !query.isEmpty else { return model.chats }
-        return model.chats.filter { $0.title.localizedCaseInsensitiveContains(query) }
+        // An untouched new chat lives behind the New chat button, not in the list.
+        let chats = model.chats.filter { !$0.isUntouched }
+        guard model.isSearching, !query.isEmpty else { return chats }
+        return chats.filter { $0.title.localizedCaseInsensitiveContains(query) }
     }
 
     private func listHeading(_ text: String) -> some View {
@@ -453,6 +456,7 @@ private struct ChatListRow: View {
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .fixedSize()
+                .hoverHighlight(radius: 5)
                 .accessibilityLabel("More")
             }
         }

@@ -116,14 +116,20 @@ final class AppModel {
     }
 
     func newChat() {
-        // Reuse an untouched chat, unless the configuration changed since it started.
-        if let empty = chats.first(where: { $0.messages.isEmpty && $0.status == .ready }) {
-            if empty.agent == preferences.agent {
-                route = .chat(empty.id)
-                return
+        // Reuse the untouched chat, even while Pi is still starting, unless the
+        // configuration changed since it started. Extra untouched chats go.
+        let untouched = chats.filter(\.isUntouched)
+        if let reusable = untouched.first(where: { $0.agent == preferences.agent }) {
+            for extra in untouched where extra !== reusable {
+                extra.close()
+                chats.removeAll { $0 === extra }
             }
-            empty.close()
-            chats.removeAll { $0.id == empty.id }
+            route = .chat(reusable.id)
+            return
+        }
+        for stale in untouched {
+            stale.close()
+            chats.removeAll { $0 === stale }
         }
         var options = PiProcess.Options()
         options.agent = preferences.agent
@@ -135,6 +141,12 @@ final class AppModel {
         chat.onSettled = { [weak self] in self?.refreshSaved() }
         chats.insert(chat, at: 0)
         route = .chat(chat.id)
+    }
+
+    /// True while the window shows the blank new chat.
+    var currentChatIsUntouched: Bool {
+        guard case .chat(let id) = route else { return false }
+        return chats.first { $0.id == id }?.isUntouched ?? false
     }
 
     /// Saved chats that aren't already open.

@@ -437,6 +437,7 @@ private struct Composer: View {
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
+        .hoverHighlight(radius: Radius.control)
         .fixedSize()
         .accessibilityLabel("Add")
     }

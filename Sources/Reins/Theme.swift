@@ -29,7 +29,7 @@ enum Theme {
     @MainActor static var danger: Color { Appearance.shared.palette.danger }
     @MainActor static var success: Color { Appearance.shared.palette.success }
 
-    @MainActor static var hover: Color { ink.opacity(0.05) }
+    @MainActor static var hover: Color { ink.opacity(0.07) }
     @MainActor static var selected: Color { ink.opacity(0.08) }
     @MainActor static var hairline: Color { ink.opacity(0.06) }
 }
@@ -129,10 +129,47 @@ struct PressableStyle: ButtonStyle {
     var scale: CGFloat = 0.96
 
     func makeBody(configuration: Configuration) -> some View {
+        PressableBody(configuration: configuration, scale: scale)
+    }
+}
+
+/// Every button lifts a little under the pointer, on top of any hover
+/// fill of its own, so nothing clickable feels dead.
+private struct PressableBody: View {
+    let configuration: ButtonStyleConfiguration
+    let scale: CGFloat
+    @Environment(\.isEnabled) private var isEnabled
+    @ViewState private var hovered = false
+
+    var body: some View {
+        let lift = hovered && isEnabled && !configuration.isPressed
         configuration.label
+            .brightness(lift ? (Appearance.shared.isDark ? 0.07 : -0.03) : 0)
             .scaleEffect(configuration.isPressed ? scale : 1)
             .opacity(configuration.isPressed ? 0.85 : 1)
+            .onHover { hovered = $0 }
+            .animation(.easeOut(duration: 0.12), value: hovered)
             .animation(.spring(response: 0.22, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
+/// A rounded fill under the pointer, for controls that aren't buttons
+/// (menus, rows with switches).
+struct HoverHighlight: ViewModifier {
+    var radius: CGFloat = Radius.row
+    @ViewState private var hovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(hovered ? Theme.hover : .clear, in: .rect(cornerRadius: radius, style: .continuous))
+            .onHover { hovered = $0 }
+            .animation(.easeOut(duration: 0.12), value: hovered)
+    }
+}
+
+extension View {
+    func hoverHighlight(radius: CGFloat = Radius.row) -> some View {
+        modifier(HoverHighlight(radius: radius))
     }
 }
 
