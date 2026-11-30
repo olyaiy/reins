@@ -37,26 +37,21 @@ private struct LiveStatusPill: View {
     var body: some View {
         Group {
             if visible, let content {
-                HStack(spacing: 8) {
+                // A quiet note in the title bar line, not a badge.
+                HStack(spacing: 4) {
                     Image(systemName: content.icon)
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(content.tint)
                         .symbolEffect(.pulse, isActive: live.status == .building || live.status == .restarting)
                     Text(content.text)
-                        .font(.system(size: 12))
-                        .lineLimit(2)
-                        .frame(maxWidth: 320, alignment: .leading)
-
+                        .font(.system(size: 11))
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(.regularMaterial, in: .capsule)
-                .overlay(Capsule().strokeBorder(.white.opacity(0.08)))
-                .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
-                .padding(.top, 52)
-                .padding(.trailing, 18)
+                .padding(.top, 15)
+                .padding(.trailing, 60)
                 .transition(.opacity.combined(with: .move(edge: .top)))
-                .help(live.lastLog.isEmpty ? "" : String(live.lastLog.suffix(2000)))
+                .help(help)
             }
         }
         .animation(.snappy(duration: 0.2), value: visible)
@@ -72,15 +67,24 @@ private struct LiveStatusPill: View {
         }
     }
 
+    /// The whole story, on hover.
+    private var help: String {
+        switch live.status {
+        case .failed(let message, let file): (file.map { "\($0): " } ?? "") + message
+        case .waitingForReply: "The update applies when the reply finishes."
+        default: live.lastLog.isEmpty ? "" : String(live.lastLog.suffix(2000))
+        }
+    }
+
     private var content: (icon: String, text: String, tint: Color)? {
         switch live.status {
         case .idle: nil
-        case .building: ("hammer", "Building…", .secondary)
-        case .reloaded(let seconds): ("checkmark.circle.fill", String(format: "Reloaded in %.1f s", seconds), .green)
-        case .failed(let message, let file): ("exclamationmark.triangle.fill", (file.map { "\($0): " } ?? "") + message, .orange)
-        case .needsRestart: ("arrow.clockwise.circle", "App code changed", .secondary)
-        case .restarting: ("hammer", "Building the update…", .secondary)
-        case .waitingForReply: ("clock", "Update ready, applies when you're done", .secondary)
+        case .building: ("hammer", "Building", .secondary)
+        case .reloaded(let seconds): ("checkmark", String(format: "%.1f s", seconds), .green)
+        case .failed(_, let file): ("exclamationmark.triangle.fill", file.map { "\($0) failed" } ?? "Build failed", .orange)
+        case .needsRestart: ("arrow.clockwise", "Update", .secondary)
+        case .restarting: ("hammer", "Updating", .secondary)
+        case .waitingForReply: ("clock", "Update waiting", .secondary)
         }
     }
 }

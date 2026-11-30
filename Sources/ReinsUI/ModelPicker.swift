@@ -245,15 +245,19 @@ struct ModelPanel: View {
     @ViewState private var apiKey = ""
     @ViewState private var connectError: String?
     @ViewState private var justConnected: String?
+    @ViewState private var showSearch = false
     @FocusState private var searchFocused: Bool
+    @FocusState private var panelFocused: Bool
 
     var body: some View {
         let rows = visibleRows()
 
         VStack(alignment: .leading, spacing: 0) {
-            search
-                .padding(.horizontal, 6)
-                .padding(.top, 6)
+            if showSearch {
+                search
+                    .padding(.horizontal, 6)
+                    .padding(.top, 6)
+            }
 
             HStack(alignment: .top, spacing: 0) {
                 rail
@@ -274,7 +278,7 @@ struct ModelPanel: View {
             }
             .frame(height: listHeight)
             .clipped()
-            .padding(.top, 6)
+            .padding(.top, showSearch ? 6 : 0)
 
             if thinkingLevels.count > 1 || options != nil {
                 footer
@@ -288,12 +292,27 @@ struct ModelPanel: View {
         )
         .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
         .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
+        // Keys work without the search field: arrows move, Return picks,
+        // Esc closes, and typing opens search with what was typed.
+        .focusable()
+        .focusEffectDisabled()
+        .focused($panelFocused)
+        .onKeyPress(.downArrow) { move(1); return .handled }
+        .onKeyPress(.upArrow) { move(-1); return .handled }
+        .onKeyPress(.return) { pickHighlighted(); return .handled }
+        .onKeyPress(.escape) { close(); return .handled }
+        .onKeyPress(characters: .alphanumerics, phases: .down) { press in
+            guard !showSearch else { return .ignored }
+            query = press.characters
+            openSearch()
+            return .handled
+        }
         .onAppear {
             if toggleFavourite != nil, !favouriteEntries.isEmpty || !recentEntries.isEmpty {
                 provider = Self.favouritesKey
             }
             highlighted = current?.id ?? visibleRows().first?.id
-            searchFocused = true
+            panelFocused = true
         }
         .onChange(of: query) { _, _ in highlighted = visibleRows().first?.id }
         .onChange(of: provider) { _, _ in
@@ -306,7 +325,7 @@ struct ModelPanel: View {
 
     /// Search, footer and options take fixed room; the list gets the rest.
     private var listHeight: CGFloat {
-        let fixed: CGFloat = 46 + (thinkingLevels.count > 1 || options != nil ? 48 : 0) + (showOptions ? 106 : 0)
+        let fixed: CGFloat = (showSearch ? 46 : 6) + (thinkingLevels.count > 1 || options != nil ? 48 : 0) + (showOptions ? 106 : 0)
         return min(340, max(180, maxHeight - fixed))
     }
 
@@ -324,11 +343,23 @@ struct ModelPanel: View {
                 .onSubmit(pickHighlighted)
                 .onKeyPress(.downArrow) { move(1); return .handled }
                 .onKeyPress(.upArrow) { move(-1); return .handled }
-                .onKeyPress(.escape) { close(); return .handled }
+                .onKeyPress(.escape) { closeSearch(); return .handled }
         }
         .padding(.horizontal, 10)
         .frame(height: 34)
         .background(Theme.raised, in: .rect(cornerRadius: Radius.row, style: .continuous))
+    }
+
+    private func openSearch() {
+        withAnimation(.snappy(duration: 0.15)) { showSearch = true }
+        DispatchQueue.main.async { searchFocused = true }
+    }
+
+    /// Esc in search clears and hides it; a second Esc closes the picker.
+    private func closeSearch() {
+        query = ""
+        withAnimation(.snappy(duration: 0.15)) { showSearch = false }
+        panelFocused = true
     }
 
     private var rail: some View {
@@ -339,6 +370,9 @@ struct ModelPanel: View {
 
     private var railItems: some View {
         VStack(spacing: 1) {
+            RailButton(title: "Search", isSelected: showSearch) {
+                Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium))
+            } action: { showSearch ? closeSearch() : openSearch() }
             if toggleFavourite != nil {
                 RailButton(title: "Favourites", isSelected: provider == Self.favouritesKey) {
                     Image(systemName: "star").font(.system(size: 13, weight: .medium))
