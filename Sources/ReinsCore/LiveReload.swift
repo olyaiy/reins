@@ -150,7 +150,9 @@ final class LiveReload {
         }
         let swift = paths.filter { $0.hasSuffix(".swift") }
         guard !swift.isEmpty, let ui = uiSources?.path.lowercased() else { return }
-        if swift.contains(where: { !$0.lowercased().hasPrefix(ui + "/") }) {
+        // After a failed app build the running app is behind its sources, so
+        // any edit, even to a screen, retries the whole build.
+        if appBehind || swift.contains(where: { !$0.lowercased().hasPrefix(ui + "/") }) {
             // App code changed: build the new app in the background, then
             // swap it in seamlessly. Edits often come in bursts; wait for a pause.
             guard status != .restarting, status != .waitingForReply else { return }
@@ -313,6 +315,9 @@ final class LiveReload {
     /// waits until no reply is streaming, then hands over to it: it opens
     /// hidden in this window's place with the same chats and page, and this
     /// copy quits the moment it's ready. No visible quit and relaunch.
+    /// Set when an app build failed: the next edit rebuilds the whole app.
+    private var appBehind = false
+
     func restart(saving model: AppModel) {
         guard let root = Self.sourceRoot, status != .restarting, status != .waitingForReply else { return }
         self.model = model
@@ -328,6 +333,7 @@ final class LiveReload {
         Task {
             let result = await Self.buildApp(root: root)
             guard result.ok else {
+                appBehind = true
                 status = .failed(message: result.message, file: nil)
                 startWatching()
                 return

@@ -37,8 +37,21 @@ struct ChatWell: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 24) {
                 ForEach(chat.messages) { message in
-                    MessageRow(message: message).equatable()
-                        .transition(.opacity.combined(with: .offset(y: 8)))
+                    Group {
+                        if message.role == .work {
+                            // Live while a step runs, or while this is the newest
+                            // thing in a reply that's still going.
+                            WorkGroupView(
+                                message: message,
+                                isLive: message.steps.contains { $0.status == .running }
+                                    || (chat.isRunning && message.id == chat.messages.last?.id)
+                            )
+                            .equatable()
+                        } else {
+                            MessageRow(message: message).equatable()
+                        }
+                    }
+                    .transition(.opacity.combined(with: .offset(y: 8)))
                 }
             }
             .animation(.easeOut(duration: 0.22), value: chat.messages.count)
@@ -187,6 +200,9 @@ private struct MessageRow: View, Equatable {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
             .onHover { hovered = $0 }
+
+        case .work:
+            EmptyView()
 
         case .error:
             Label(message.text, systemImage: "exclamationmark.triangle")

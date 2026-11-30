@@ -2,7 +2,8 @@ import Foundation
 import Observation
 
 public struct ChatMessage: Identifiable, Sendable {
-    public enum Role: Sendable { case user, assistant, error }
+    /// `work` holds a run of steps (thinking, tool calls) between pieces of text.
+    public enum Role: Sendable { case user, assistant, error, work }
 
     public let id = UUID()
     public var role: Role
@@ -12,6 +13,10 @@ public struct ChatMessage: Identifiable, Sendable {
     public var images: [Data] = []
     /// The reply as markdown blocks, built up as it streams.
     public var markdown = StreamingMarkdown()
+    /// For `work` messages: the steps, in order.
+    public var steps: [WorkStep] = [] { didSet { revision += 1 } }
+    /// Changes whenever the steps do, so views can tell cheaply.
+    public private(set) var revision = 0
 
     public init(role: Role, text: String, isStreaming: Bool = false, images: [Data] = []) {
         self.role = role
@@ -204,10 +209,91 @@ public final class ChatSession: Identifiable {
             pendingText = ""
         }
 
+        /// The run of steps under way, started after any text so far.
+        func workIndex() -> Int {
+            flush()
+            if let last = messages.indices.last {
+                if messages[last].role == .work { return last }
+                if messages[last].role == .assistant, messages[last].isStreaming {
+                    if messages[last].text.isEmpty {
+                        messages.remove(at: last)
+                    } else {
+                        messages[last].isStreaming = false
+                        messages[last].markdown.finish()
+                    }
+                }
+            }
+            messages.append(ChatMessage(role: .work, text: ""))
+            return messages.count - 1
+        }
+
+        /// The step with this id, in the run under way.
+        func updateStep(_ id: String, _ change: (inout WorkStep) -> Void) {
+            guard let group = messages.indices.last(where: { messages[$0].role == .work }),
+                  let index = messages[group].steps.lastIndex(where: { $0.id == id })
+            else { return }
+            change(&messages[group].steps[index])
+        }
+
+        func lastThinking(_ change: (inout WorkStep) -> Void) {
+            guard let group = messages.indices.last, messages[group].role == .work,
+                  let index = messages[group].steps.lastIndex(where: { $0.kind == .thinking })
+            else { return }
+            change(&messages[group].steps[index])
+        }
+
         for event in batch {
             switch event {
             case .textDelta(let delta):
                 pendingText += delta
+
+            case .thinkingStart:
+                let group = workIndex()
+                messages[group].steps.append(WorkStep(id: UUID().uuidString, kind: .thinking))
+
+            case .thinkingDelta(let delta):
+                if messages.last?.role != .work || messages.last?.steps.last?.kind != .thinking {
+                    let group = workIndex()
+                    messages[group].steps.append(WorkStep(id: UUID().uuidString, kind: .thinking))
+                }
+                lastThinking { $0.text += delta }
+
+            case .thinkingEnd(let text):
+                lastThinking { step in
+                    if !text.isEmpty { step.text = text }
+                    step.status = .done
+                    step.duration = step.startedAt.map { Date.now.timeIntervalSince($0) }
+                }
+                // Thinking that said nothing isn't worth a line.
+                if let group = messages.indices.last, messages[group].role == .work,
+                   messages[group].steps.last?.kind == .thinking,
+                   messages[group].steps.last?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
+                    messages[group].steps.removeLast()
+                    if messages[group].steps.isEmpty { messages.remove(at: group) }
+                }
+
+            case .toolCallStart(let id, let name):
+                let group = workIndex()
+                if !messages[group].steps.contains(where: { $0.id == id }) {
+                    messages[group].steps.append(WorkStep(id: id, kind: .tool(name: name)))
+                }
+
+            case .toolCallEnd(let id, let name, let arguments), .toolStart(let id, let name, let arguments):
+                let group = workIndex()
+                if !messages[group].steps.contains(where: { $0.id == id }) {
+                    messages[group].steps.append(WorkStep(id: id, kind: .tool(name: name)))
+                }
+                updateStep(id) { if !arguments.isEmpty { $0.arguments = arguments } }
+
+            case .toolUpdate(let id, let output):
+                updateStep(id) { $0.text = output }
+
+            case .toolEnd(let id, let output, let isError, let duration):
+                updateStep(id) { step in
+                    step.text = output
+                    step.status = isError ? .failed : .done
+                    step.duration = duration ?? step.startedAt.map { Date.now.timeIntervalSince($0) }
+                }
 
             case .assistantMessage(let text, _, let error):
                 flush()
@@ -226,7 +312,11 @@ public final class ChatSession: Identifiable {
                         messages[last].isStreaming = false
                     }
                 } else if !text.isEmpty {
-                    messages.append(ChatMessage(role: .assistant, text: text))
+                    // Text written before a tool call was already closed when
+                    // the call started; only add text that isn't on screen.
+                    let lastUser = messages.lastIndex { $0.role == .user } ?? -1
+                    let shown = messages.indices.contains { $0 > lastUser && messages[$0].role == .assistant && messages[$0].text == text }
+                    if !shown { messages.append(ChatMessage(role: .assistant, text: text)) }
                 }
                 if let error { messages.append(ChatMessage(role: .error, text: error)) }
 
@@ -267,16 +357,7 @@ public final class ChatSession: Identifiable {
                     pi?.send(["type": "get_state"])
                 case .history(let history):
                     // Only fill an untouched transcript; a live chat already has its messages.
-                    if messages.isEmpty {
-                        messages = history.map { item in
-                            switch item.role {
-                            case .user:
-                                ChatMessage(role: .user, text: item.text, images: item.images)
-                            case .assistant:
-                                ChatMessage(role: .assistant, text: item.text)
-                            }
-                        }
-                    }
+                    if messages.isEmpty { messages = Self.transcript(from: history) }
                 case .thinkingLevels(let levels):
                     thinkingLevels = levels
                     // Start on the default thinking level once, if this model offers it.
@@ -303,7 +384,7 @@ public final class ChatSession: Identifiable {
                 if pi != nil { status = .failed("The agent process exited (code \(code)).") }
                 pi = nil
 
-            case .agentStart, .thinkingDelta, .toolCall:
+            case .agentStart:
                 break
             }
         }
@@ -314,6 +395,53 @@ public final class ChatSession: Identifiable {
         isRunning = false
         sentAt = nil
         finishStreamingMessage()
+        // Steps still running were stopped.
+        for group in messages.indices where messages[group].role == .work {
+            for index in messages[group].steps.indices where messages[group].steps[index].status == .running {
+                messages[group].steps[index].status = messages[group].steps[index].kind == .thinking ? .done : .failed
+            }
+        }
+    }
+
+    /// A saved conversation as chat messages: text where it was written, and
+    /// each run of thinking and tool calls as one `work` message between.
+    static func transcript(from history: [HistoryMessage]) -> [ChatMessage] {
+        var messages: [ChatMessage] = []
+        func work() -> Int {
+            if messages.last?.role != .work { messages.append(ChatMessage(role: .work, text: "")) }
+            return messages.count - 1
+        }
+        for item in history {
+            switch item.role {
+            case .user:
+                messages.append(ChatMessage(role: .user, text: item.text, images: item.images))
+            case .assistant:
+                for part in item.parts {
+                    switch part {
+                    case .text(let text):
+                        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            messages.append(ChatMessage(role: .assistant, text: text))
+                        }
+                    case .thinking(let text):
+                        var step = WorkStep(id: UUID().uuidString, kind: .thinking, status: .done)
+                        step.text = text
+                        messages[work()].steps.append(step)
+                    case .toolCall(let id, let name, let arguments):
+                        var step = WorkStep(id: id, kind: .tool(name: name), status: .done)
+                        step.arguments = arguments
+                        messages[work()].steps.append(step)
+                    }
+                }
+            case .toolResult:
+                guard let id = item.toolCallID,
+                      let group = messages.indices.last(where: { messages[$0].role == .work }),
+                      let index = messages[group].steps.firstIndex(where: { $0.id == id })
+                else { continue }
+                messages[group].steps[index].text = item.text
+                messages[group].steps[index].status = item.isError ? .failed : .done
+            }
+        }
+        return messages
     }
 
     private func finishStreamingMessage() {

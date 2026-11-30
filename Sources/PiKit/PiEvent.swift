@@ -6,8 +6,16 @@ public enum PiEvent: Sendable {
     case response(command: String, success: Bool, error: String?, payload: ResponsePayload)
     case agentStart
     case textDelta(String)
-    case thinkingDelta
-    case toolCall(name: String)
+    case thinkingStart
+    case thinkingDelta(String)
+    /// The thinking block's authoritative text.
+    case thinkingEnd(String)
+    /// The model started writing a tool call; its arguments come at the end.
+    case toolCallStart(id: String, name: String)
+    case toolCallEnd(id: String, name: String, arguments: [String: String])
+    case toolStart(id: String, name: String, arguments: [String: String])
+    case toolUpdate(id: String, output: String)
+    case toolEnd(id: String, output: String, isError: Bool, duration: TimeInterval?)
     /// The authoritative final assistant message; replaces whatever was streamed.
     case assistantMessage(text: String, stopReason: String, error: String?)
     /// Pi has no automatic work left for this run.
@@ -31,32 +39,59 @@ public enum ResponsePayload: Sendable {
 
 /// A message from a saved conversation, as `get_messages` returns it.
 public struct HistoryMessage: Sendable {
-    public enum Role: Sendable { case user, assistant }
+    public enum Role: Sendable { case user, assistant, toolResult }
+    /// The pieces of an assistant message, in the order they were written.
+    public enum Part: Sendable {
+        case text(String)
+        case thinking(String)
+        case toolCall(id: String, name: String, arguments: [String: String])
+    }
     public var role: Role
     public var text: String
     public var images: [Data]
+    public var parts: [Part] = []
+    /// For tool results: which call, what it returned, and whether it failed.
+    public var toolCallID: String?
+    public var isError = false
 
     init?(_ object: [String: Any]) {
         switch object["role"] as? String {
         case "user": role = .user
         case "assistant": role = .assistant
+        case "toolResult": role = .toolResult
         default: return nil
         }
         var text = ""
         var images: [Data] = []
         if let string = object["content"] as? String {
             text = string
+            parts = [.text(string)]
         } else if let blocks = object["content"] as? [[String: Any]] {
             for block in blocks {
                 switch block["type"] as? String {
-                case "text": text += block["text"] as? String ?? ""
+                case "text":
+                    let piece = block["text"] as? String ?? ""
+                    text += piece
+                    if case .text(let earlier) = parts.last { parts[parts.count - 1] = .text(earlier + piece) } else { parts.append(.text(piece)) }
+                case "thinking":
+                    if let thinking = block["thinking"] as? String, !thinking.isEmpty { parts.append(.thinking(thinking)) }
+                case "toolCall":
+                    parts.append(.toolCall(id: block["id"] as? String ?? UUID().uuidString, name: block["name"] as? String ?? "tool",
+                                           arguments: WorkStep.arguments(block["arguments"])))
                 case "image":
                     if let base64 = block["data"] as? String, let data = Data(base64Encoded: base64) { images.append(data) }
                 default: break
                 }
             }
         }
-        guard !text.isEmpty || !images.isEmpty else { return nil }
+        if role == .toolResult {
+            toolCallID = object["toolCallId"] as? String
+            isError = object["isError"] as? Bool ?? false
+            self.text = WorkStep.output(object)
+            self.images = []
+            return
+        }
+        guard !text.isEmpty || !images.isEmpty || !parts.isEmpty else { return nil }
         self.text = text
         self.images = images
     }
@@ -115,8 +150,15 @@ extension PiEvent {
             else { return nil }
             switch kind {
             case "text_delta": return .textDelta(update["delta"] as? String ?? "")
-            case "thinking_delta": return .thinkingDelta
-            case "toolcall_start": return .toolCall(name: update["toolName"] as? String ?? "tool")
+            case "thinking_start": return .thinkingStart
+            case "thinking_delta": return .thinkingDelta(update["delta"] as? String ?? "")
+            case "thinking_end": return .thinkingEnd(update["content"] as? String ?? "")
+            case "toolcall_start":
+                return .toolCallStart(id: update["id"] as? String ?? "", name: update["toolName"] as? String ?? "tool")
+            case "toolcall_end":
+                let call = update["toolCall"] as? [String: Any] ?? [:]
+                return .toolCallEnd(id: call["id"] as? String ?? "", name: call["name"] as? String ?? "tool",
+                                    arguments: WorkStep.arguments(call["arguments"]))
             default: return nil
             }
 
@@ -143,6 +185,16 @@ extension PiEvent {
 
         case "agent_start":
             return .agentStart
+
+        case "tool_execution_start":
+            return .toolStart(id: object["toolCallId"] as? String ?? "", name: object["toolName"] as? String ?? "tool",
+                              arguments: WorkStep.arguments(object["args"]))
+        case "tool_execution_update":
+            return .toolUpdate(id: object["toolCallId"] as? String ?? "", output: WorkStep.output(object["partialResult"]))
+        case "tool_execution_end":
+            return .toolEnd(id: object["toolCallId"] as? String ?? "", output: WorkStep.output(object["result"]),
+                            isError: object["isError"] as? Bool ?? false,
+                            duration: (object["durationMs"] as? NSNumber).map { $0.doubleValue / 1000 })
 
         case "agent_settled":
             return .agentSettled(aborted: object["aborted"] as? Bool ?? false)
@@ -188,5 +240,59 @@ extension PiEvent {
         default:
             return nil
         }
+    }
+}
+
+/// One thing the agent did while working on a reply: a stretch of thinking,
+/// or one tool call and what came back.
+public struct WorkStep: Identifiable, Sendable, Equatable {
+    public enum Kind: Sendable, Equatable {
+        case thinking
+        case tool(name: String)
+    }
+    public enum Status: Sendable, Equatable { case running, done, failed }
+
+    public let id: String
+    public var kind: Kind
+    public var status: Status = .running
+    /// Thinking text, or what the tool returned.
+    public var text = ""
+    /// The tool's arguments, each as text.
+    public var arguments: [String: String] = [:]
+    public var startedAt: Date?
+    public var duration: TimeInterval?
+
+    public init(id: String, kind: Kind, status: Status = .running) {
+        self.id = id
+        self.kind = kind
+        self.status = status
+        self.startedAt = status == .running ? .now : nil
+    }
+
+    /// Tool output past this is cut; the chat only previews it.
+    static let outputLimit = 6000
+
+    static func arguments(_ value: Any?) -> [String: String] {
+        guard let object = value as? [String: Any] else { return [:] }
+        return object.mapValues { value in
+            if let string = value as? String { return string }
+            if let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys]) {
+                return String(decoding: data, as: UTF8.self)
+            }
+            return "\(value)"
+        }
+    }
+
+    /// The text of a tool result: `{content: [{type: "text", text}]}`.
+    static func output(_ value: Any?) -> String {
+        guard let object = value as? [String: Any] else { return (value as? String) ?? "" }
+        let text: String
+        if let string = object["content"] as? String {
+            text = string
+        } else {
+            let blocks = object["content"] as? [[String: Any]] ?? []
+            text = blocks.compactMap { $0["text"] as? String }.joined(separator: "\n")
+        }
+        return text.count > outputLimit ? String(text.prefix(outputLimit)) + "\n…" : text
     }
 }
