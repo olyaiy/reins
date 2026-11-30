@@ -366,3 +366,90 @@ files2 = {
 for n, (t, b) in files2.items():
     open(os.path.join(OUT, n), "w").write(page(t, W, H, CSS, b))
 print("ok", list(files2))
+
+# ───────────────────────── Round 3 ─────────────────────────
+# Thoughts own their tools, with less on screen. Folded lines drop the icons.
+GROUPS = [(STEPS[0], STEPS[1:5]), (STEPS[5], STEPS[6:7])]
+def gist(t):
+    return t.split(". ")[0].rstrip(".") + "."
+GUIDE = "rgba(255,255,255,0.08)"
+
+def tool_line(t, live=False, meta=False, dim=False):
+    lead = amber_spin(11) if live else f'<span style="display:inline-flex;color:#86827A">{ic(t[1],12)}</span>'
+    m = f'<span style="margin-left:auto;font-size:11.5px;color:#6E6B65">{t[4]}</span>' if meta else ''
+    return f'''<div style="display:flex;align-items:center;gap:8px;height:24px;font-size:12.5px;color:{"#8C8880" if dim else "#A19D95"}">
+      {lead}<span style="color:{"#ECE9E3" if live else ("#A19D95" if dim else "#BDB9B1")}">{"Running" if live and t[2]=="Ran" else t[2]}</span><span class="tg" style="font-size:11.5px;color:#86827A">{t[3]}</span>{m}</div>'''
+
+# C1 · The thought's own words lead; tools hang off one faint guide
+def c1_group(th, tools, live_tool=None, last=False):
+    rows = ''.join(tool_line(t, live=(live_tool == j)) for j, t in enumerate(tools))
+    return f'''<div style="margin-bottom:{0 if last else 18}px">
+      <div style="display:flex;align-items:baseline;gap:10px;font-size:13px;line-height:1.5">
+        <span style="display:inline-flex;color:#8C8880;transform:translateY(2px)">{ic(SPARK,13)}</span>
+        <span style="color:#A19D95">{gist(th[6])}</span><span style="margin-left:auto;font-size:11.5px;color:#6E6B65;white-space:nowrap">{th[4]}</span></div>
+      <div style="margin:6px 0 0 6px;padding-left:16px;box-shadow:inset 1px 0 0 {GUIDE}">{rows}</div></div>'''
+c1 = live_header("8 s", "Running curl") + c1_group(*GROUPS[0]) + c1_group(*GROUPS[1], live_tool=0, last=True)
+C1 = scene(user_bubble(70) + col(168, c1) + composer(live=True),
+           "Each thought is named by its own first sentence instead of “Thought for 3 s”. Its tools hang below on one faint guide: no elbows, no counts, smaller text. Reads like an outline.")
+
+# C2 · Earlier thoughts fold to one line; only the current one is open
+def c2_closed(th, tools):
+    return f'''<div style="display:flex;align-items:center;gap:10px;height:28px;font-size:13px;color:#8C8880">
+      <span style="display:inline-flex">{ic(SPARK,13)}</span><span style="color:#A19D95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:430px">{gist(th[6])}</span>
+      <span style="color:#6E6B65;white-space:nowrap">then {len(tools)} tool{"s" if len(tools)!=1 else ""}</span><span style="display:inline-flex;color:#6E6B65">{ic(CHEVR,11,2.4)}</span></div>'''
+c2 = (live_header("8 s", "Running curl") + c2_closed(*GROUPS[0])
+      + f'<div style="height:10px"></div>' + c1_group(*GROUPS[1], live_tool=0, last=True))
+C2 = scene(user_bubble(70) + col(168, c2) + composer(live=True),
+           "Only the thought being worked on stays open. Earlier ones shrink to a single line, “… then 4 tools”, so a long run never grows into a wall. Click any line to open it.")
+
+# C3 · Tools as one sentence under the thought
+def c3_group(th, tools, live=False, last=False):
+    parts = []
+    for t in tools:
+        parts.append(f'<span style="white-space:nowrap"><span style="display:inline-flex;vertical-align:-2px;color:#86827A;margin-right:5px">{amber_spin(11) if live and t is tools[-1] else ic(t[1],12)}</span><span style="color:#BDB9B1">{("running" if parts else "Running") if live and t is tools[-1] and t[2]=="Ran" else (t[2].lower() if parts else t[2])}</span> <span class="tg" style="font-size:11.5px;color:#86827A">{t[3]}</span></span>')
+    line = '<span style="color:#5E5B55;margin:0 8px">·</span>'.join(parts)
+    return f'''<div style="margin-bottom:{0 if last else 20}px">
+      <div style="display:flex;align-items:baseline;gap:10px;font-size:13px;line-height:1.5"><span style="display:inline-flex;color:#8C8880;transform:translateY(2px)">{ic(SPARK,13)}</span><span style="color:#A19D95">{gist(th[6])}</span></div>
+      <div style="margin:4px 0 0 23px;font-size:12.5px;line-height:1.9">{line}</div></div>'''
+c3 = live_header("8 s", "Running curl") + c3_group(*GROUPS[0]) + c3_group(*GROUPS[1], live=True, last=True)
+C3 = scene(user_bubble(70) + col(168, c3) + composer(live=True),
+           "The least crowded: a thought, and under it one wrapped line of what it led to, separated by dots. No rows, no guides, nothing on the right edge.")
+
+# C4 · Open after the reply: calm tree with the answer below
+c4 = (f'<div style="margin-bottom:14px;display:flex;align-items:center;gap:10px;height:26px;font-size:13px"><span style="color:#ECE9E3;font-weight:500">Worked for 9 s</span><span style="display:inline-flex;color:#A19D95">{ic(CHEVD,11,2.4)}</span></div>'
+      + c1_group(*GROUPS[0]) + c1_group(*GROUPS[1], last=True)
+      + f'<div style="margin-top:22px">{answer(1)}</div>')
+C4 = scene(user_bubble(56) + col(140, c4) + composer(),
+           "The outline version opened after the reply. Two thoughts, the tools under each, then the answer. Nothing has a box; the guide lines are the only structure.")
+
+# ── Folded, without an icon per tool ──
+def fold_a(label, sub, hov=False):
+    return f'''<div style="display:flex;align-items:center;gap:8px;height:26px;font-size:13px">
+      <span style="color:{"#ECE9E3" if hov else "#A19D95"};font-weight:500">{label}</span>
+      <span style="color:#6E6B65">{sub}</span><span style="display:inline-flex;color:{"#A19D95" if hov else "#6E6B65"}">{ic(CHEVR,11,2.4)}</span></div>'''
+def chat2(fold1, fold2):
+    return (f'<div style="margin-bottom:14px">{fold1}</div>' + answer()
+      + f'<div style="margin-top:34px;display:flex;justify-content:flex-end"><div style="max-width:420px;padding:11px 15px;border-radius:16px;background:#2A2927;font-size:15px;line-height:1.5">Could the Hermes models still come through OpenRouter?</div></div>'
+      + f'<div style="margin-top:22px;margin-bottom:14px">{fold2}</div>'
+      + '<div class="ans"><p>Yes. With OpenRouter connected they appear under OpenRouter in the picker, priced per token, no Nous key needed.</p></div>')
+C5 = scene(user_bubble(70) + col(168, chat2(fold_a("Worked for 9 s", "· 2 thoughts, 5 tools", hov=True), fold_a("Worked for 3 s", "· 1 thought, 1 tool"))) + composer(),
+           "Folded to words only: how long, then how many thoughts and tools. No icons at all. The line brightens on hover and opens into the outline.")
+
+def fold_b(text, secs):
+    return f'''<div style="display:flex;align-items:center;gap:9px;height:26px;font-size:13px">
+      <span style="display:inline-flex;color:#86827A">{ic(SPARK,13)}</span><span style="color:#A19D95">{text}</span>
+      <span style="color:#6E6B65">{secs}</span><span style="display:inline-flex;color:#6E6B65">{ic(CHEVR,11,2.4)}</span></div>'''
+C6 = scene(user_bubble(70) + col(168, chat2(fold_b("Checked the code and Nous's docs", "9 s"), fold_b("Looked at the model list", "3 s"))) + composer(),
+           "Folded to what it was about: one short line written from the steps, one spark icon, the time. Says more than a count, still one line, still no box.")
+
+files3 = {
+    "Work16Outline.dc.html": ("C · Thoughts lead, tools on a guide", C1),
+    "Work17Focus.dc.html": ("C · Only the current thought open", C2),
+    "Work18Sentence.dc.html": ("C · Tools as one line under the thought", C3),
+    "Work19Opened.dc.html": ("C · Outline, opened after the reply", C4),
+    "Work20FoldCount.dc.html": ("C · Folded: time and counts", C5),
+    "Work21FoldGist.dc.html": ("C · Folded: what it was about", C6),
+}
+for n, (t, b) in files3.items():
+    open(os.path.join(OUT, n), "w").write(page(t, W, H, CSS, b))
+print("ok", list(files3))

@@ -768,6 +768,60 @@
       "w": 1180,
       "x": 2520,
       "y": 4960
+    },
+    "Work16Outline.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "C · Thoughts lead, tools on a guide",
+      "w": 1180,
+      "x": 0,
+      "y": 6380
+    },
+    "Work17Focus.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "C · Only the current thought open",
+      "w": 1180,
+      "x": 1260,
+      "y": 6380
+    },
+    "Work18Sentence.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "C · Tools as one line under the thought",
+      "w": 1180,
+      "x": 2520,
+      "y": 6380
+    },
+    "Work19Opened.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "C · Outline, opened after the reply",
+      "w": 1180,
+      "x": 0,
+      "y": 7620
+    },
+    "Work20FoldCount.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "C · Folded: time and counts",
+      "w": 1180,
+      "x": 1260,
+      "y": 7620
+    },
+    "Work21FoldGist.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "C · Folded: what it was about",
+      "w": 1180,
+      "x": 2520,
+      "y": 7620
     }
   },
   "createdOnFiles": {
@@ -817,7 +871,8 @@
     "workRow2",
     "workRow3",
     "workNote",
-    "workRow4"
+    "workRow4",
+    "workRow5"
   ],
   "notes": {
     "appNote": {
@@ -1150,6 +1205,14 @@
       "text": "Round 2: threads, clearly live, folded with no box",
       "x": 0,
       "y": 3420
+    },
+    "workRow5": {
+      "kind": "title1",
+      "maxW": 3700,
+      "page": "work",
+      "text": "Round 3: thoughts own their tools, with less on screen. Folded without tool icons",
+      "x": 0,
+      "y": 6080
     }
   },
   "order": [
@@ -1237,7 +1300,13 @@
     "Work11Tree.dc.html",
     "Work12Margin.dc.html",
     "Work13Folded.dc.html",
-    "Work14Beads.dc.html"
+    "Work14Beads.dc.html",
+    "Work16Outline.dc.html",
+    "Work17Focus.dc.html",
+    "Work18Sentence.dc.html",
+    "Work19Opened.dc.html",
+    "Work20FoldCount.dc.html",
+    "Work21FoldGist.dc.html"
   ],
   "pages": [
     {
