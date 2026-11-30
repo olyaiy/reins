@@ -29,6 +29,7 @@ struct Provider: Identifiable, Hashable {
         Provider(id: "google", name: "Google Gemini", blurb: "Gemini models"),
         Provider(id: "deepseek", name: "DeepSeek", blurb: "DeepSeek models"),
         Provider(id: "openrouter", name: "OpenRouter", blurb: "One key for models from many providers", account: "OpenRouter"),
+        Provider(id: "nous", name: "Nous Research", blurb: "Hermes models"),
         Provider(id: "vercel-ai-gateway", name: "Vercel AI Gateway", blurb: "Route requests through your gateway"),
         Provider(id: "mistral", name: "Mistral", blurb: "Mistral models"),
         Provider(id: "groq", name: "Groq", blurb: "Fast open models"),
@@ -68,6 +69,11 @@ enum ProviderAccounts {
     }
 
     private static func keychainService(_ provider: String) -> String { "harness.\(provider)" }
+
+    /// The command Pi runs to read a stored key from the keychain.
+    static func keychainCommand(_ provider: String) -> String {
+        "!security find-generic-password -s '\(keychainService(provider))' -w"
+    }
 
     /// Provider ids that have a stored credential.
     static func connected() -> Set<String> {

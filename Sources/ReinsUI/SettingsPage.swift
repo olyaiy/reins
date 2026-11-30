@@ -152,12 +152,31 @@ private struct ModelsSettings: View {
                     executablePath: model.preferences.executablePath,
                     saveKey: { key in
                         try ProviderAccounts.connect(provider.id, apiKey: key)
+                        if provider.id == NousResearch.provider {
+                            // Ask Nous which Hermes models this key can use, then register them.
+                            Task {
+                                do {
+                                    try await NousResearch.connect(keychainCommand: ProviderAccounts.keychainCommand(provider.id), apiKey: key)
+                                    refresh()
+                                } catch {
+                                    try? ProviderAccounts.disconnect(provider.id)
+                                    self.error = error.localizedDescription
+                                    connected = ProviderAccounts.connected()
+                                }
+                            }
+                        } else {
+                            if provider.id == "openrouter" { Task { if await NousResearch.addOpenRouterHermes(force: true) { model.reloadAgent() } } }
+                            refresh()
+                        }
+                    },
+                    signedIn: {
+                        if provider.id == "openrouter" { Task { if await NousResearch.addOpenRouterHermes(force: true) { model.reloadAgent() } } }
                         refresh()
                     },
-                    signedIn: refresh,
                     signOut: {
                         do {
                             for id in provider.ids where connected.contains(id) { try ProviderAccounts.disconnect(id) }
+                            if provider.id == NousResearch.provider { NousResearch.disconnect() }
                             refresh()
                         } catch {
                             self.error = error.localizedDescription

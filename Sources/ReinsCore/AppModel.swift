@@ -52,6 +52,7 @@ final class AppModel {
         // Load the theme before any view draws, so the first frame uses it.
         _ = Appearance.shared
         LiveReload.shared.attach(self)
+        addHermesIfOpenRouter()
         newChat()
         installShortcuts()
         refreshSaved()
@@ -79,6 +80,14 @@ final class AppModel {
             browser.load(address)
         }
         restoreAfterRestart()
+    }
+
+    /// With OpenRouter connected, make its Hermes models available too.
+    private func addHermesIfOpenRouter() {
+        guard ProviderAccounts.connected().contains("openrouter") else { return }
+        Task {
+            if await NousResearch.addOpenRouterHermes() { reloadAgent() }
+        }
     }
 
     // MARK: Restart
