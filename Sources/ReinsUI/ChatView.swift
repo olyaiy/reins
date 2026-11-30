@@ -59,8 +59,11 @@ struct ChatWell: View {
                             // thing in a reply that's still going.
                             WorkGroupView(
                                 message: message,
-                                isLive: message.steps.contains { $0.status == .running }
-                                    || (chat.isRunning && message.id == chat.messages.last?.id)
+                                // Live: the newest thing in a running reply, or a
+                                // tool still running (thinking can't be trusted to
+                                // report its end, so it doesn't count).
+                                isLive: (chat.isRunning && message.id == chat.messages.last?.id)
+                                    || message.steps.contains { $0.status == .running && $0.kind != .thinking }
                             )
                             .equatable()
                         } else {

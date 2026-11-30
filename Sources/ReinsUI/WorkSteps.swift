@@ -21,19 +21,31 @@ struct WorkGroupView: View, Equatable {
     @ViewState private var expanded = false
     @ViewState private var open: Set<String> = []
 
+    /// Only the newest thought of a live run can still be thinking. Pi's
+    /// "thinking ended" can arrive after the reply's text has started, so an
+    /// earlier thought may still say it's running; it isn't.
+    private var steps: [WorkStep] {
+        var list = message.steps
+        for index in list.indices where list[index].kind == .thinking && list[index].status == .running {
+            if !isLive || index != list.count - 1 { list[index].status = .done }
+        }
+        return list
+    }
+
     var body: some View {
+        let steps = steps
         VStack(alignment: .leading, spacing: 0) {
             if isLive {
-                LiveHeader(steps: message.steps)
+                LiveHeader(steps: steps)
                     .padding(.bottom, 6)
             } else {
-                FoldedLine(steps: message.steps, expanded: expanded) {
+                FoldedLine(steps: steps, expanded: expanded) {
                     withAnimation(.snappy(duration: 0.18)) { expanded.toggle() }
                 }
             }
             if isLive || expanded {
                 VStack(alignment: .leading, spacing: 14) {
-                    ForEach(StepGroup.make(message.steps)) { group in
+                    ForEach(StepGroup.make(steps)) { group in
                         GroupView(group: group, open: $open)
                     }
                 }
@@ -233,11 +245,7 @@ private struct ThoughtLine: View {
             .onHover { hovered = $0 }
 
             if running, !step.text.isEmpty {
-                Text(StepText.tail(step.text))
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.tertiary)
-                    .lineSpacing(2)
-                    .lineLimit(3)
+                ThinkingStream(text: step.text)
                     .padding(.leading, 24)
                     .padding(.top, 2)
             } else if isOpen {
@@ -250,6 +258,38 @@ private struct ThoughtLine: View {
                     .padding(.leading, 24)
                     .padding(.top, 2)
                     .padding(.bottom, 4)
+            }
+        }
+    }
+}
+
+/// Thinking as it arrives, in a steady window about six lines tall. Lines
+/// stay where they are and the window follows the newest one, so it can be
+/// read as it's written; scroll up to read what went past.
+private struct ThinkingStream: View {
+    let text: String
+    @ViewState private var contentHeight: CGFloat = 20
+
+    var body: some View {
+        ScrollView {
+            Text(text.trimmingCharacters(in: .whitespacesAndNewlines))
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.secondary.opacity(0.85))
+                .lineSpacing(3.5)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 2)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        }
+        .scrollIndicators(.never)
+        .defaultScrollAnchor(.bottom)
+        .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        .frame(height: min(contentHeight, 114))
+        // Earlier lines fade out at the top instead of being cut.
+        .mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.black.opacity(contentHeight > 114 ? 0.25 : 1), .black], startPoint: .top, endPoint: .bottom).frame(height: 22)
+                Color.black
             }
         }
     }
