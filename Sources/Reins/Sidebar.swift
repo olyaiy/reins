@@ -443,7 +443,7 @@ private struct ChatListRow: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.tertiary)
                 }
-                Menu { menuItems } label: {
+                Menu { menuItems.menuIcons() } label: {
                     Image(systemName: "ellipsis")
                         .foregroundStyle(Theme.secondary)
                         .frame(width: 20, height: 20)
@@ -470,7 +470,7 @@ private struct ChatListRow: View {
         .contentShape(.rect)
         .onHover { hovered = $0 }
         .onTapGesture { if !isEditing { open() } }
-        .contextMenu { menuItems }
+        .contextMenu { menuItems.menuIcons() }
         .animation(.easeOut(duration: 0.12), value: hovered)
     }
 

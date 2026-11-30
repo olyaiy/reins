@@ -422,8 +422,11 @@ private struct Composer: View {
 
     private var addMenu: some View {
         Menu {
-            Button("Attach Images…") { add(ImageImport.choose()) }
-            Button("Show Browser") { if !model.panelOpen { model.togglePanel() } }
+            Group {
+                Button { add(ImageImport.choose()) } label: { Label("Attach Images…", systemImage: "photo.on.rectangle") }
+                Button { if !model.panelOpen { model.togglePanel() } } label: { Label("Show Browser", systemImage: "globe") }
+            }
+            .menuIcons()
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 14, weight: .medium))

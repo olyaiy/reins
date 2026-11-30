@@ -137,6 +137,12 @@ struct PressableStyle: ButtonStyle {
 }
 
 extension View {
+    /// Shows the icons of menu items. macOS hides them by default, but
+    /// every menu in Reins leads with an icon.
+    func menuIcons() -> some View {
+        labelStyle(.titleAndIcon)
+    }
+
     /// A rounded hover fill that fades in and out.
     func hoverFill(_ hovered: Bool, selected: Bool = false, radius: CGFloat = Radius.row) -> some View {
         background(

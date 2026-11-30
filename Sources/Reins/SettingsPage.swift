@@ -267,7 +267,10 @@ private struct ProviderRow: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.success)
                 Menu {
-                    Button("Sign Out…", role: .destructive, action: signOut)
+                    Button(role: .destructive, action: signOut) {
+                        Label("Sign Out…", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                    .menuIcons()
                 } label: {
                     Text("Manage")
                         .font(.system(size: 12.5, weight: .medium))
