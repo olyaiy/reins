@@ -42,12 +42,17 @@ enum ImageImport {
     }
 
     /// Loads dropped items, then hands the images back on the main actor.
-    static func load(_ providers: [NSItemProvider], into add: @escaping @MainActor ([ImageAttachment]) -> Void) {
+    static func load(_ providers: [NSItemProvider], into add: @escaping @MainActor ([ImageAttachment]) -> Void,
+                     otherFiles: (@MainActor ([URL]) -> Void)? = nil) {
         for provider in providers {
             if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 _ = provider.loadObject(ofClass: URL.self) { url, _ in
-                    guard let url, isImageFile(url), let image = fromFile(url) else { return }
-                    Task { @MainActor in add([image]) }
+                    guard let url else { return }
+                    if isImageFile(url), let image = fromFile(url) {
+                        Task { @MainActor in add([image]) }
+                    } else if let otherFiles {
+                        Task { @MainActor in otherFiles([url]) }
+                    }
                 }
             } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
                 provider.loadDataRepresentation(forTypeIdentifier: UTType.image.identifier) { data, _ in

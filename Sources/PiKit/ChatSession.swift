@@ -38,8 +38,8 @@ public struct QueuedMessage: Identifiable, Sendable {
 }
 
 /// An image to send with a prompt.
-public struct ImageAttachment: Identifiable, Sendable {
-    public let id = UUID()
+public struct ImageAttachment: Identifiable, Sendable, Codable {
+    public var id = UUID()
     public var data: Data
     public var mimeType: String
     public init(data: Data, mimeType: String) {
@@ -84,6 +84,10 @@ public final class ChatSession: Identifiable {
     /// current run, or wait and go after it.
     /// Messages sent while a reply was running, waiting for Pi to take them.
     public private(set) var queued: [QueuedMessage] = []
+    /// What's in the message box and not sent yet. It lives on the chat, so
+    /// leaving the chat and coming back finds it as it was.
+    public var draft = ""
+    public var draftImages: [ImageAttachment] = []
     /// Time from pressing send to the first visible token of the last reply.
     public private(set) var timeToFirstToken: Duration?
 

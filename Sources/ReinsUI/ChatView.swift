@@ -10,6 +10,7 @@ struct ChatWell: View {
     let chat: ChatSession
     @ViewState private var pickerOpen = false
     @ViewState private var wellHeight: CGFloat = 800
+    @ViewState private var dropTargeted = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,6 +32,21 @@ struct ChatWell: View {
         }
         .coordinateSpace(.named("well"))
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wellHeight = $0 }
+        // Files dropped anywhere on the page go into the message: images as
+        // attachments, anything else as its path for the agent to open.
+        .overlay { if dropTargeted { DropHint() } }
+        .animation(.easeOut(duration: 0.12), value: dropTargeted)
+        .contentShape(.rect)
+        .onDrop(of: [.fileURL, .image], isTargeted: $dropTargeted) { providers in
+            ImageImport.load(providers) { images in
+                chat.draftImages.append(contentsOf: images)
+            } otherFiles: { urls in
+                let paths = urls.map { $0.path.contains(" ") ? "\"\($0.path)\"" : $0.path }.joined(separator: " ")
+                let draft = chat.draft
+                chat.draft = draft.isEmpty || draft.hasSuffix(" ") || draft.hasSuffix("\n") ? draft + paths : draft + " " + paths
+            }
+            return true
+        }
     }
 
     private var transcript: some View {
@@ -291,11 +307,17 @@ private struct Composer: View {
     private var roomForPanel: CGFloat {
         (opensUpward ? frameInWell.minY : wellHeight - frameInWell.maxY) - 18
     }
-    @ViewState private var draft = ""
+    /// The draft lives on the chat, so it outlasts this view.
+    private var draft: String {
+        get { chat.draft }
+        nonmutating set { chat.draft = newValue }
+    }
     @ViewState private var composerHeight: CGFloat = 44
     @ViewState private var sendHovered = false
-    @ViewState private var attachments: [ImageAttachment] = []
-    @ViewState private var dropTargeted = false
+    private var attachments: [ImageAttachment] {
+        get { chat.draftImages }
+        nonmutating set { chat.draftImages = newValue }
+    }
     @ViewState private var paste = PasteMonitor()
     @FocusState private var focused: Bool
 
@@ -312,7 +334,7 @@ private struct Composer: View {
                 VStack(alignment: .leading, spacing: 4) {
                     QueuedStrip(queued: chat.queued)
                     if !attachments.isEmpty {
-                        AttachmentStrip(attachments: $attachments, warning: imageWarning)
+                        AttachmentStrip(attachments: Bindable(chat).draftImages, warning: imageWarning)
                             .padding(.horizontal, 6)
                             .padding(.top, 6)
                     }
@@ -338,7 +360,7 @@ private struct Composer: View {
                 VStack(alignment: .leading, spacing: 6) {
                     QueuedStrip(queued: chat.queued)
                     if !attachments.isEmpty {
-                        AttachmentStrip(attachments: $attachments, warning: imageWarning)
+                        AttachmentStrip(attachments: Bindable(chat).draftImages, warning: imageWarning)
                             .padding(.horizontal, 4)
                             .padding(.top, 4)
                     }
@@ -397,17 +419,6 @@ private struct Composer: View {
                     .transition(.scale(scale: 0.97, anchor: opensUpward ? .bottomTrailing : .topTrailing).combined(with: .opacity))
             }
         }
-        .overlay {
-            if dropTargeted {
-                RoundedRectangle(cornerRadius: large ? Radius.control + 10 : Radius.composer, style: .continuous)
-                    .strokeBorder(Theme.text.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                    .allowsHitTesting(false)
-            }
-        }
-        .onDrop(of: [.fileURL, .image], isTargeted: $dropTargeted) { providers in
-            ImageImport.load(providers) { add($0) }
-            return true
-        }
         .animation(.snappy(duration: 0.16), value: pickerOpen)
         .animation(.snappy(duration: 0.18), value: attachments.count)
         .onAppear {
@@ -445,7 +456,7 @@ private struct Composer: View {
     }
 
     private var field: some View {
-        TextField(placeholder, text: $draft, axis: .vertical)
+        TextField(placeholder, text: Bindable(chat).draft, axis: .vertical)
             .textFieldStyle(.plain)
             .focused($focused)
             .onSubmit { send(.queue) }
@@ -712,5 +723,27 @@ private struct MarkdownBlockView: View, Equatable {
         .textSelection(.enabled)
         .padding(12)
         .background(Theme.ink.opacity(0.03), in: .rect(cornerRadius: Radius.control, style: .continuous))
+    }
+}
+
+/// Shown over the whole page while files are dragged over it.
+private struct DropHint: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
+                .fill(Theme.well.opacity(0.55))
+            RoundedRectangle(cornerRadius: Radius.well - 6, style: .continuous)
+                .strokeBorder(Theme.text.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                .padding(6)
+            VStack(spacing: 10) {
+                Image(systemName: "paperclip")
+                    .font(.system(size: 22, weight: .medium))
+                Text("Drop to add to your message")
+                    .font(.system(size: 14, weight: .medium))
+            }
+            .foregroundStyle(Theme.text)
+        }
+        .allowsHitTesting(false)
+        .transition(.opacity)
     }
 }

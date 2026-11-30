@@ -103,6 +103,13 @@ final class AppModel {
         /// can take over exactly in place.
         var frame: String?
         var wasActive: Bool?
+        /// Unsent messages, by session file; "new" is the blank new chat.
+        var drafts: [String: Draft]?
+    }
+
+    private struct Draft: Codable {
+        var text: String
+        var images: [ImageAttachment]
     }
 
     private static let restoreKey = "restoreAfterRestart"
@@ -120,9 +127,15 @@ final class AppModel {
         case .settings: page = "settings"
         }
         let window = NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible && $0.contentView != nil }
+        var drafts: [String: Draft] = [:]
+        for chat in chats where !chat.draft.isEmpty || !chat.draftImages.isEmpty {
+            guard let key = chat.isUntouched ? "new" : chat.sessionFile else { continue }
+            drafts[key] = Draft(text: chat.draft, images: chat.draftImages)
+        }
         let state = RestoreState(
             chats: files, current: current, page: page, sidebarVisible: sidebarVisible, sidebarWidth: sidebarWidth,
-            frame: window.map { NSStringFromRect($0.frame) }, wasActive: NSApp.isActive
+            frame: window.map { NSStringFromRect($0.frame) }, wasActive: NSApp.isActive,
+            drafts: drafts.isEmpty ? nil : drafts
         )
         UserDefaults.standard.set(try? JSONEncoder().encode(state), forKey: Self.restoreKey)
     }
@@ -137,6 +150,21 @@ final class AppModel {
         sidebarWidth = state.sidebarWidth
         for file in state.chats.reversed() {
             if let saved = SavedSessions.session(at: file) { open(saved) }
+        }
+        for (file, draft) in state.drafts ?? [:] where file != "new" {
+            if let chat = chats.first(where: { $0.sessionFile == file }) {
+                chat.draft = draft.text
+                chat.draftImages = draft.images
+            }
+        }
+        defer {
+            if let draft = state.drafts?["new"] {
+                if !chats.contains(where: \.isUntouched) { let page = route; newChat(); route = page }
+                if let blank = chats.first(where: \.isUntouched) {
+                    blank.draft = draft.text
+                    blank.draftImages = draft.images
+                }
+            }
         }
         switch state.page {
         case "agent-config": route = .agentConfig
@@ -163,6 +191,8 @@ final class AppModel {
             route = .chat(reusable.id)
             return
         }
+        // The settings changed: start afresh, but keep what was being written.
+        let carried = untouched.first { !$0.draft.isEmpty || !$0.draftImages.isEmpty }
         for stale in untouched {
             stale.close()
             chats.removeAll { $0 === stale }
@@ -175,6 +205,10 @@ final class AppModel {
         }
         let chat = ChatSession(options: options)
         chat.onSettled = { [weak self] in self?.refreshSaved() }
+        if let carried {
+            chat.draft = carried.draft
+            chat.draftImages = carried.draftImages
+        }
         chats.insert(chat, at: 0)
         route = .chat(chat.id)
     }
