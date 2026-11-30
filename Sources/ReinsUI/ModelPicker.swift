@@ -11,7 +11,13 @@ struct ModelCatalog {
         let title: String
         let family: String
         let summary: String?
+        /// The numbers in the title, worked out once for sorting.
+        let version: [Int]
+        /// Lowercased title, id and provider, for search.
+        let searchText: String
         var id: String { model.id }
+
+        static func == (a: Entry, b: Entry) -> Bool { a.model.id == b.model.id }
     }
 
     let latest: [Entry]
@@ -25,17 +31,22 @@ struct ModelCatalog {
             let title = Self.clean(model.name)
             if aliased.contains(title), !model.name.hasSuffix(" (latest)"), model != current { return nil }
             let family = Self.family(of: title, provider: model.provider)
-            return Entry(model: model, title: Self.short(title), family: family, summary: Self.summary(for: family))
+            let short = Self.short(title)
+            return Entry(
+                model: model, title: short, family: family, summary: Self.summary(for: family),
+                version: Self.version(short),
+                searchText: (short + " " + model.modelID + " " + Provider.displayName(model.provider)).lowercased()
+            )
         }
 
         var newest: [String: Entry] = [:]
         for entry in entries {
-            if let best = newest[entry.family], Self.version(best.title) >= Self.version(entry.title) { continue }
+            if let best = newest[entry.family], best.version >= entry.version { continue }
             newest[entry.family] = entry
         }
         var latest = newest.values.sorted(by: Self.order)
         var older = entries.filter { newest[$0.family] != $0 }
-            .sorted { ($0.model.provider, $0.family, Self.version($1.title)) < ($1.model.provider, $1.family, Self.version($0.title)) }
+            .sorted { ($0.model.provider, $0.family, $1.version) < ($1.model.provider, $1.family, $0.version) }
         // The model in use is always one glance away.
         if let current, let index = older.firstIndex(where: { $0.model == current }) {
             latest.insert(older.remove(at: index), at: 0)
@@ -82,6 +93,53 @@ struct ModelCatalog {
         let ra = familyRank.firstIndex(of: a.family) ?? familyRank.count
         let rb = familyRank.firstIndex(of: b.family) ?? familyRank.count
         return ra != rb ? ra < rb : a.family < b.family
+    }
+}
+
+/// Every model, catalogued once. Building a catalog sorts and groups
+/// hundreds of models, so it's done once per model list and reused across
+/// redraws, hovers and reopenings, instead of several times per frame.
+@MainActor
+final class ModelIndex {
+    let all: ModelCatalog
+    let byProvider: [String: ModelCatalog]
+    /// Providers with models, in the order Pi lists them.
+    let providers: [String]
+    let entries: [String: ModelCatalog.Entry]
+    /// Every entry, newest families first, for search.
+    let searchable: [ModelCatalog.Entry]
+
+    private init(_ models: [PiModel]) {
+        all = ModelCatalog(models: models, current: nil)
+        var grouped: [String: [PiModel]] = [:]
+        var order: [String] = []
+        for model in models {
+            if grouped[model.provider] == nil { order.append(model.provider) }
+            grouped[model.provider, default: []].append(model)
+        }
+        providers = order
+        byProvider = grouped.mapValues { ModelCatalog(models: $0, current: nil) }
+        searchable = all.latest + all.older
+        entries = Dictionary(searchable.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private static var cache: (key: Int, index: ModelIndex)?
+
+    /// The index for this list of models, built only when the list changes.
+    static func of(_ models: [PiModel]) -> ModelIndex {
+        // A cheap fingerprint: the count plus a sample of ids. A changed
+        // model list (a provider connected or removed) changes these.
+        var hasher = Hasher()
+        hasher.combine(models.count)
+        for position in stride(from: 0, to: models.count, by: max(1, models.count / 16)) {
+            hasher.combine(models[position].id)
+        }
+        hasher.combine(models.last?.id)
+        let key = hasher.finalize()
+        if let cache, cache.key == key { return cache.index }
+        let index = ModelIndex(models)
+        cache = (key, index)
+        return index
     }
 }
 
@@ -202,7 +260,8 @@ struct ModelPanel: View {
                 Theme.hairline.frame(width: 1).padding(.vertical, 4)
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 2) {
+                        // Only the rows on screen are built.
+                        LazyVStack(alignment: .leading, spacing: 2) {
                             content(rows)
                         }
                         .padding(6)
@@ -426,26 +485,21 @@ struct ModelPanel: View {
         }
     }
 
-    private var allEntries: [ModelCatalog.Entry] {
-        let all = catalog(for: nil)
-        return all.latest + all.older
-    }
-
     private var favouriteEntries: [ModelCatalog.Entry] {
-        let entries = allEntries
-        return favourites.compactMap { id in entries.first { $0.id == id } }
+        let entries = index.entries
+        return favourites.compactMap { entries[$0] }
     }
 
     /// Up to five recently used models that aren't starred, starting with
     /// the one this chat is on.
     private var recentEntries: [ModelCatalog.Entry] {
-        let entries = allEntries
+        let entries = index.entries
         var ids = recents
         if let current { ids.insert(current.id, at: 0) }
         var seen = Set(favourites)
         return ids.compactMap { id -> ModelCatalog.Entry? in
             guard seen.insert(id).inserted else { return nil }
-            return entries.first { $0.id == id }
+            return entries[id]
         }
         .prefix(5)
         .map { $0 }
@@ -469,57 +523,16 @@ struct ModelPanel: View {
     }
 
     private func row(_ entry: ModelCatalog.Entry, detailed: Bool, showLogo: Bool) -> some View {
-        let isCurrent = entry.model == current
-        let isHighlighted = entry.id == highlighted
-        let isFavourite = favourites.contains(entry.id)
-        // The star sits beside the row's button, not inside it, so starring
-        // never picks the model.
-        return HStack(spacing: 4) {
-            Button {
-                pick(entry.model)
-            } label: {
-                HStack(spacing: 10) {
-                    if showLogo {
-                        ProviderLogo(provider: entry.model.provider, size: 15)
-                            .foregroundStyle(isCurrent ? Theme.text : Theme.secondary)
-                            .frame(width: 18)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.title)
-                            .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
-                            .foregroundStyle(isCurrent || isHighlighted ? Theme.ink : Theme.nav)
-                            .lineLimit(1)
-                        ModelFacts(model: entry.model)
-                    }
-                    Spacer(minLength: 8)
-                }
-                .padding(.leading, 12)
-                .frame(maxHeight: .infinity)
-                .contentShape(.rect)
-            }
-            .buttonStyle(PressableStyle(scale: 0.985))
-            .accessibilityLabel(entry.model.name)
-            .accessibilityAddTraits(isCurrent ? .isSelected : [])
-
-            if toggleFavourite != nil {
-                FavouriteStar(isOn: isFavourite, visible: isHighlighted || isFavourite) {
-                    toggleFavourite?(entry.model)
-                }
-            }
-            Image(systemName: "checkmark")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Theme.text)
-                .opacity(isCurrent ? 1 : 0)
-                .frame(width: 14)
-                .padding(.trailing, 12)
-                .accessibilityHidden(true)
-        }
-        .frame(height: 48)
-        .hoverFill(isHighlighted)
-        .contentShape(.rect)
-        .animation(.easeOut(duration: 0.12), value: isHighlighted)
-        .onHover { if $0 { highlighted = entry.id } }
-        .help(entry.model.modelID)
+        ModelRow(
+            entry: entry,
+            showLogo: showLogo,
+            isCurrent: entry.model.id == current?.id,
+            isHighlighted: entry.id == highlighted,
+            isFavourite: favourites.contains(entry.id),
+            pick: { pick(entry.model) },
+            toggleFavourite: toggleFavourite.map { toggle in { toggle(entry.model) } }
+        )
+        .equatable()
         .id(entry.id)
     }
 
@@ -598,31 +611,34 @@ struct ModelPanel: View {
 
     // MARK: Data
 
-    private var connectedProviders: [String] {
-        var seen: [String] = []
-        for option in models where !seen.contains(option.provider) { seen.append(option.provider) }
-        return seen
-    }
+    private var index: ModelIndex { ModelIndex.of(models) }
+
+    private var connectedProviders: [String] { index.providers }
 
     private var otherProviders: [String] {
         let connected = Set(connectedProviders)
         return Provider.known.map(\.id).filter { !connected.contains($0) }
     }
 
-    private func catalog(for provider: String?) -> ModelCatalog {
-        let scoped = provider.map { id in models.filter { $0.provider == id } } ?? models
-        return ModelCatalog(models: scoped, current: current)
+    /// The catalog for a provider (or all), with the model in use moved up
+    /// so it's always one glance away.
+    private func catalog(for provider: String?) -> (latest: [ModelCatalog.Entry], older: [ModelCatalog.Entry]) {
+        let index = self.index
+        guard let catalog = provider.map({ index.byProvider[$0] }) ?? index.all else { return ([], []) }
+        guard let current, let position = catalog.older.firstIndex(where: { $0.model.id == current.id }) else {
+            return (catalog.latest, catalog.older)
+        }
+        var older = catalog.older
+        let entry = older.remove(at: position)
+        return ([entry] + catalog.latest, older)
     }
 
     private func visibleRows() -> [ModelCatalog.Entry] {
-        let q = query.trimmingCharacters(in: .whitespaces)
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         if !q.isEmpty {
-            let all = catalog(for: nil)
-            return (all.latest + all.older).filter {
-                $0.title.localizedCaseInsensitiveContains(q)
-                    || $0.model.modelID.localizedCaseInsensitiveContains(q)
-                    || ProviderBadge.displayName($0.model.provider).localizedCaseInsensitiveContains(q)
-            }
+            // Every word must match somewhere: "gpt 5 mini", "sonnet open".
+            let words = q.split(separator: " ")
+            return index.searchable.filter { entry in words.allSatisfy { entry.searchText.contains($0) } }
         }
         if provider == Self.favouritesKey {
             return favouriteEntries + recentEntries
@@ -788,5 +804,72 @@ private struct ModelFacts: View {
                 .font(.system(size: 10.5))
             Text(text)
         }
+    }
+}
+
+/// One model in the picker. Hover is kept here, so pointing at a row
+/// redraws that row and nothing else.
+private struct ModelRow: View, Equatable {
+    let entry: ModelCatalog.Entry
+    let showLogo: Bool
+    let isCurrent: Bool
+    /// Chosen with the arrow keys.
+    let isHighlighted: Bool
+    let isFavourite: Bool
+    let pick: () -> Void
+    let toggleFavourite: (() -> Void)?
+    @ViewState private var hovered = false
+
+    nonisolated static func == (a: ModelRow, b: ModelRow) -> Bool {
+        a.entry.id == b.entry.id && a.showLogo == b.showLogo && a.isCurrent == b.isCurrent
+            && a.isHighlighted == b.isHighlighted && a.isFavourite == b.isFavourite
+            && (a.toggleFavourite == nil) == (b.toggleFavourite == nil)
+    }
+
+    var body: some View {
+        let lit = hovered || isHighlighted
+        // The star sits beside the row's button, not inside it, so starring
+        // never picks the model.
+        HStack(spacing: 4) {
+            Button(action: pick) {
+                HStack(spacing: 10) {
+                    if showLogo {
+                        ProviderLogo(provider: entry.model.provider, size: 15)
+                            .foregroundStyle(isCurrent ? Theme.text : Theme.secondary)
+                            .frame(width: 18)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.title)
+                            .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
+                            .foregroundStyle(isCurrent || lit ? Theme.ink : Theme.nav)
+                            .lineLimit(1)
+                        ModelFacts(model: entry.model)
+                    }
+                    Spacer(minLength: 8)
+                }
+                .padding(.leading, 12)
+                .frame(maxHeight: .infinity)
+                .contentShape(.rect)
+            }
+            .buttonStyle(PressableStyle(scale: 0.985))
+            .accessibilityLabel(entry.model.name)
+            .accessibilityAddTraits(isCurrent ? .isSelected : [])
+
+            if let toggleFavourite {
+                FavouriteStar(isOn: isFavourite, visible: lit || isFavourite, toggle: toggleFavourite)
+            }
+            Image(systemName: "checkmark")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(Theme.text)
+                .opacity(isCurrent ? 1 : 0)
+                .frame(width: 14)
+                .padding(.trailing, 12)
+                .accessibilityHidden(true)
+        }
+        .frame(height: 48)
+        .hoverFill(lit)
+        .contentShape(.rect)
+        .onHover { hovered = $0 }
+        .help(entry.model.modelID)
     }
 }
