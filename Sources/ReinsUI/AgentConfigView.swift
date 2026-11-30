@@ -1,6 +1,7 @@
 import AppKit
 import PiKit
 import SwiftUI
+@testable import ReinsCore
 
 /// What the agent is told and what it can use. Each source (Pi's own
 /// tools, an MCP server, a skills folder, the extensions folder) is one

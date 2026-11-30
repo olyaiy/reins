@@ -1,3 +1,6 @@
+import PiKit
+@testable import ReinsCore
+
 // Provider logos from @lobehub/icons-static-svg 1.106.0 (MIT licence,
 // https://github.com/lobehub/lobe-icons). Monochrome versions, drawn in the
 // current text colour. Generated; edit the source list, not the strings.

@@ -1,6 +1,7 @@
 import AppKit
 import PiKit
 import SwiftUI
+@testable import ReinsCore
 
 /// Settings, inside the well like every other page.
 struct SettingsPage: View {
@@ -410,6 +411,10 @@ private struct GeneralSettings: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.tertiary)
                 .padding(.horizontal, 10)
+
+            if LiveReload.isAvailable {
+                DeveloperSettings()
+            }
         }
     }
 
@@ -420,6 +425,66 @@ private struct GeneralSettings: View {
         if panel.runModal() == .OK, let url = panel.url {
             model.preferences.workingDirectory = url.path
         }
+    }
+}
+
+// MARK: Developer
+
+/// Live reload: Reins rebuilds its own screens when their source changes,
+/// and restyles from the design values file without compiling.
+private struct DeveloperSettings: View {
+    private var live = LiveReload.shared
+    @ViewState private var enabled = UserDefaults.standard.object(forKey: "liveReload") as? Bool ?? true
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle(text: "Developer")
+            SettingRow(title: "Live reload", subtitle: "Rebuild screens and apply design values as their files are saved") {
+                Toggle("Live reload", isOn: $enabled)
+                    .toggleStyle(.switch)
+                    .labelsHidden()
+                    .onChange(of: enabled) { _, on in
+                        UserDefaults.standard.set(on, forKey: "liveReload")
+                        if on { live.startWatching() } else { live.stopWatching() }
+                    }
+            }
+            SettingRow(title: "Source", subtitle: LiveReload.sourceRoot.map { Self.tilde($0.path) } ?? "") {
+                HStack(spacing: 8) {
+                    action("Design values", "slider.horizontal.below.square.and.square.filled") {
+                        if let url = DesignValues.fileURL { NSWorkspace.shared.open(url) }
+                    }
+                    action("Reload now", "arrow.clockwise") { live.reloadNow() }
+                }
+            }
+            SettingRow(title: "Last build", subtitle: lastBuild) { EmptyView() }
+        }
+    }
+
+    private var lastBuild: String {
+        switch live.status {
+        case .idle: live.isActive ? "Watching for changes" : "Off"
+        case .building: "Building…"
+        case .reloaded(let seconds): String(format: "Reloaded in %.1f s", seconds)
+        case .failed(let message, let file): (file.map { "\($0): " } ?? "") + message
+        case .needsRestart: "App code changed: restart to apply"
+        case .restarting: "Rebuilding the app…"
+        }
+    }
+
+    private func action(_ title: String, _ icon: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Label(title, systemImage: icon)
+                .font(.system(size: 12.5, weight: .medium))
+                .padding(.horizontal, 12)
+                .frame(height: 30)
+                .background(Theme.control, in: .rect(cornerRadius: Radius.row, style: .continuous))
+        }
+        .buttonStyle(PressableStyle())
+    }
+
+    private static func tilde(_ path: String) -> String {
+        let home = NSHomeDirectory()
+        return path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
     }
 }
 

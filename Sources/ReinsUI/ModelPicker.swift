@@ -1,7 +1,6 @@
 import PiKit
 import SwiftUI
-
-// MARK: - Catalog
+@testable import ReinsCore
 
 /// Turns Pi's flat model list into what a person wants to choose from:
 /// the newest model of each family first, everything else one step away.

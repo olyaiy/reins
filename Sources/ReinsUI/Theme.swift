@@ -1,4 +1,6 @@
 import SwiftUI
+import PiKit
+@testable import ReinsCore
 
 /// The "two wells" palette: a near-black window, slightly lighter rounded
 /// surfaces, and one warm yellow that only ever means "live".
@@ -25,7 +27,7 @@ enum Theme {
     /// White in dark mode, black in light.
     @MainActor static var ink: Color { Appearance.shared.palette.ink }
 
-    @MainActor static var live: Color { Appearance.shared.palette.live }
+    @MainActor static var live: Color { DesignValues.shared.color("color.live") ?? Appearance.shared.palette.live }
     @MainActor static var danger: Color { Appearance.shared.palette.danger }
     @MainActor static var success: Color { Appearance.shared.palette.success }
 
@@ -36,27 +38,19 @@ enum Theme {
 
 /// One radius scale for the whole app. Nested shapes are concentric: an
 /// inner radius is the outer radius minus the padding between them.
+/// Values come from `DesignValues`, so they can be tuned live in developer mode.
+@MainActor
 enum Radius {
     /// The chat and browser wells, and floating panels.
-    static let well: CGFloat = 14
+    static var well: CGFloat { DesignValues.shared.number("radius.well") }
     /// The composer, which holds 32 pt controls with 6 pt of padding.
-    static let composer: CGFloat = 16
+    static var composer: CGFloat { DesignValues.shared.number("radius.composer") }
     /// Buttons, fields and chips inside the composer or a panel.
-    static let control: CGFloat = 10
+    static var control: CGFloat { DesignValues.shared.number("radius.control") }
     /// List rows: sidebar items, menu rows.
-    static let row: CGFloat = 8
+    static var row: CGFloat { DesignValues.shared.number("radius.row") }
     /// Provider badges and other small marks.
-    static let mark: CGFloat = 5
-}
-
-extension Color {
-    init(hex: UInt32) {
-        self.init(
-            red: Double((hex >> 16) & 0xFF) / 255,
-            green: Double((hex >> 8) & 0xFF) / 255,
-            blue: Double(hex & 0xFF) / 255
-        )
-    }
+    static var mark: CGFloat { DesignValues.shared.number("radius.mark") }
 }
 
 /// A small lettered square that identifies a model provider at a glance.
@@ -86,16 +80,7 @@ struct ProviderBadge: View {
     }
 
     nonisolated static func displayName(_ provider: String) -> String {
-        switch provider {
-        case "anthropic": "Anthropic"
-        case "deepseek": "DeepSeek"
-        case "openai": "OpenAI"
-        case "openai-codex": "OpenAI Codex"
-        case "openrouter": "OpenRouter"
-        case "google", "gemini": "Google"
-        case let p where p.hasPrefix("vercel"): "Vercel AI Gateway"
-        default: provider.prefix(1).uppercased() + provider.dropFirst()
-        }
+        Provider.displayName(provider)
     }
 }
 

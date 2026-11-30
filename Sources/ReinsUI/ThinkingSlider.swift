@@ -1,5 +1,7 @@
 import AppKit
 import SwiftUI
+import PiKit
+@testable import ReinsCore
 
 /// Thinking as a short slider: a small track with a tick per level the
 /// model offers, and the chosen level named beside it. Click a tick or drag;

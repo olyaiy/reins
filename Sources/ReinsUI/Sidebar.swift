@@ -1,5 +1,6 @@
 import PiKit
 import SwiftUI
+@testable import ReinsCore
 
 /// Sidebar on the window background, then one or two rounded wells:
 /// the chat (or Agent Config) and, when open, the browser.
@@ -371,7 +372,7 @@ private struct SidebarItemLabel: View {
                 .foregroundStyle(isSelected ? Theme.text : Theme.secondary)
                 .frame(width: 18)
             Text(title)
-                .font(.system(size: 13.5))
+                .font(.system(size: DesignValues.shared.number("sidebar.itemTextSize")))
                 .foregroundStyle(isSelected ? Theme.text : Theme.nav)
             Spacer(minLength: 0)
             if let shortcut {
@@ -381,7 +382,7 @@ private struct SidebarItemLabel: View {
             }
         }
         .padding(.horizontal, 10)
-        .frame(height: 32)
+        .frame(height: DesignValues.shared.number("sidebar.itemRowHeight"))
         .background(isSelected ? Theme.selected : hovered ? Theme.hover : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
         .contentShape(.rect)
         .onHover { hovered = $0 }
@@ -422,7 +423,7 @@ private struct ChatListRow: View {
             if isEditing {
                 TextField("Name", text: $editText)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
+                    .font(.system(size: DesignValues.shared.number("sidebar.chatTextSize")))
                     .focused($fieldFocused)
                     .onSubmit(commitRename)
                     .onExitCommand(perform: cancelRename)
@@ -430,7 +431,7 @@ private struct ChatListRow: View {
                     .onChange(of: fieldFocused) { _, focused in if !focused { commitRename() } }
             } else {
                 Text(title)
-                    .font(.system(size: 13))
+                    .font(.system(size: DesignValues.shared.number("sidebar.chatTextSize")))
                     .foregroundStyle(isSelected ? Theme.ink : hovered ? Theme.text : Theme.nav)
                     .lineLimit(1)
             }
@@ -461,7 +462,7 @@ private struct ChatListRow: View {
             }
         }
         .padding(.horizontal, 10)
-        .frame(height: 30)
+        .frame(height: DesignValues.shared.number("sidebar.chatRowHeight"))
         .background(
             isEditing ? Theme.ink.opacity(0.06) : isSelected ? Theme.selected : hovered ? Theme.hover : .clear,
             in: .rect(cornerRadius: Radius.row, style: .continuous)

@@ -1,0 +1,15 @@
+{
+  "_about": "Live design values. In developer mode Reins watches this file and applies changes instantly, without compiling. Remove a key to go back to its default. Colours are hex strings like \"#E8C547\".",
+  "radius.well": 14,
+  "radius.composer": 16,
+  "radius.control": 10,
+  "radius.row": 8,
+  "radius.mark": 5,
+  "chat.columnWidth": 740,
+  "chat.textSize": 15,
+  "chat.lineSpacing": 4,
+  "sidebar.chatTextSize": 13,
+  "sidebar.chatRowHeight": 30,
+  "sidebar.itemTextSize": 13.5,
+  "sidebar.itemRowHeight": 32
+}

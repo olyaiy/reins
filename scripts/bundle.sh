@@ -3,8 +3,10 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-swift build -c release --product Reins
+# Keep every symbol: a hot-reloaded UI looks up ReinsCore and PiKit in the app.
+swift build -c release --product Reins --disable-dead-strip
 bin_dir=$(swift build -c release --show-bin-path)
+source_root=$(pwd)
 
 app=build/Reins.app
 rm -rf "$app"
@@ -25,10 +27,15 @@ cat > "$app/Contents/Info.plist" <<'EOF'
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>ReinsSourceRoot</key><string>SOURCE_ROOT</string>
+    <key>ReinsBuildProducts</key><string>BUILD_PRODUCTS</string>
     <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>
 </plist>
 EOF
+
+# Where the live reloader finds the sources and the modules this build used.
+/usr/bin/sed -i '' "s|SOURCE_ROOT|$source_root|; s|BUILD_PRODUCTS|$bin_dir|" "$app/Contents/Info.plist"
 
 codesign --force --sign - "$app" >/dev/null 2>&1
 echo "$app"

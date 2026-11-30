@@ -35,6 +35,13 @@ enum SavedSessions {
         return files.prefix(limit).compactMap { read($0.0, modified: $0.1) }
     }
 
+    /// One saved chat by path, for reopening it after a restart.
+    static func session(at path: String) -> SavedSession? {
+        let url = URL(fileURLWithPath: path)
+        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .now
+        return read(url, modified: modified)
+    }
+
     private static func read(_ file: URL, modified: Date) -> SavedSession? {
         guard let contents = try? String(contentsOf: file, encoding: .utf8) else { return nil }
         var cwd: String?

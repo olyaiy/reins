@@ -29,7 +29,20 @@ struct Provider: Identifiable, Hashable {
     ]
 
     static func named(_ id: String) -> Provider {
-        known.first { $0.id == id } ?? Provider(id: id, name: ProviderBadge.displayName(id), blurb: "")
+        known.first { $0.id == id } ?? Provider(id: id, name: displayName(id), blurb: "")
+    }
+
+    nonisolated static func displayName(_ provider: String) -> String {
+        switch provider {
+        case "anthropic": "Anthropic"
+        case "deepseek": "DeepSeek"
+        case "openai": "OpenAI"
+        case "openai-codex": "OpenAI Codex"
+        case "openrouter": "OpenRouter"
+        case "google", "gemini": "Google"
+        case let p where p.hasPrefix("vercel"): "Vercel AI Gateway"
+        default: provider.prefix(1).uppercased() + provider.dropFirst()
+        }
     }
 }
 
@@ -101,40 +114,5 @@ enum ProviderAccounts {
                 NSLocalizedDescriptionKey: "Couldn't save the key to your keychain (\(status)).",
             ])
         }
-    }
-}
-
-/// The provider's logo, drawn in the current foreground colour; a letter
-/// when no logo is bundled.
-struct ProviderLogo: View {
-    let provider: String
-    var size: CGFloat = 16
-
-    @MainActor private static var cache: [String: NSImage] = [:]
-
-    var body: some View {
-        if let image = Self.image(for: provider) {
-            Image(nsImage: image)
-                .renderingMode(.template)
-                .resizable()
-                .interpolation(.high)
-                .aspectRatio(contentMode: .fit)
-                .frame(width: size, height: size)
-                .accessibilityHidden(true)
-        } else {
-            Text(String(Provider.named(provider).name.prefix(1)))
-                .font(.system(size: size * 0.7, weight: .semibold, design: .rounded))
-                .frame(width: size, height: size)
-                .accessibilityHidden(true)
-        }
-    }
-
-    @MainActor static func image(for provider: String) -> NSImage? {
-        let key = provider.hasPrefix("openai") ? "openai" : provider
-        if let cached = cache[key] { return cached }
-        guard let svg = ProviderLogoData.svg[key], let image = NSImage(data: Data(svg.utf8)) else { return nil }
-        image.isTemplate = true
-        cache[key] = image
-        return image
     }
 }

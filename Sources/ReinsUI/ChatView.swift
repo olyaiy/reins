@@ -1,8 +1,9 @@
 import AppKit
 import PiKit
 import SwiftUI
+@testable import ReinsCore
 
-private let columnWidth: CGFloat = 740
+@MainActor private var columnWidth: CGFloat { DesignValues.shared.number("chat.columnWidth") }
 
 struct ChatWell: View {
     @Environment(AppModel.self) private var model
@@ -198,9 +199,9 @@ private struct MessageRow: View {
 private struct ProseStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .font(.system(size: 15))
+            .font(.system(size: DesignValues.shared.number("chat.textSize")))
             .foregroundStyle(Theme.body)
-            .lineSpacing(4)
+            .lineSpacing(DesignValues.shared.number("chat.lineSpacing"))
             .textSelection(.enabled)
             .tint(Theme.text)
     }
