@@ -714,6 +714,60 @@
       "w": 1180,
       "x": 2520,
       "y": 2480
+    },
+    "Work15Live.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "B · Clearly working",
+      "w": 1180,
+      "x": 0,
+      "y": 3720
+    },
+    "Work10Hairline.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "B · Thread as a hairline",
+      "w": 1180,
+      "x": 1260,
+      "y": 3720
+    },
+    "Work11Tree.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "B · Thoughts own their tools",
+      "w": 1180,
+      "x": 2520,
+      "y": 3720
+    },
+    "Work12Margin.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "B · Thread in the margin, opened",
+      "w": 1180,
+      "x": 0,
+      "y": 4960
+    },
+    "Work13Folded.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "B · Folded, no box",
+      "w": 1180,
+      "x": 1260,
+      "y": 4960
+    },
+    "Work14Beads.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "B · Folded into a strand",
+      "w": 1180,
+      "x": 2520,
+      "y": 4960
     }
   },
   "createdOnFiles": {
@@ -762,7 +816,8 @@
     "workRow1",
     "workRow2",
     "workRow3",
-    "workNote"
+    "workNote",
+    "workRow4"
   ],
   "notes": {
     "appNote": {
@@ -1087,6 +1142,14 @@
       "w": 480,
       "x": -600,
       "y": 0
+    },
+    "workRow4": {
+      "kind": "title1",
+      "maxW": 3700,
+      "page": "work",
+      "text": "Round 2: threads, clearly live, folded with no box",
+      "x": 0,
+      "y": 3420
     }
   },
   "order": [
@@ -1168,7 +1231,13 @@
     "Work6Panel.dc.html",
     "Work7Told.dc.html",
     "Work8Log.dc.html",
-    "Work9Deck.dc.html"
+    "Work9Deck.dc.html",
+    "Work15Live.dc.html",
+    "Work10Hairline.dc.html",
+    "Work11Tree.dc.html",
+    "Work12Margin.dc.html",
+    "Work13Folded.dc.html",
+    "Work14Beads.dc.html"
   ],
   "pages": [
     {

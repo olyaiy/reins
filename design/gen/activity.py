@@ -51,7 +51,7 @@ CSS = f"""
 .st{{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px;margin:0 -8px;border-radius:8px;font-size:13px;color:#A19D95}}
 .st .ic{{display:inline-flex;color:#86827A;width:16px;justify-content:center}}
 .st .vb{{color:#CFCBC4;font-weight:500}}
-.st .tg{{font-family:{MONO};font-size:12px;color:#A19D95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.tg{{font-family:{MONO};font-size:12px;color:#A19D95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .st .mt{{margin-left:auto;font-size:11.5px;color:#6E6B65;white-space:nowrap}}
 .st.hov{{background:rgba(255,255,255,0.05)}}
 .st.hov .mt{{color:#8C8880}}
@@ -253,3 +253,116 @@ files = {
 for n, (t, b) in files.items():
     open(os.path.join(OUT, n), "w").write(page(t, W, H, CSS, b))
 print("ok", list(files))
+
+# ───────────────────────── Round 2 ─────────────────────────
+# Threads done better, folding with no box, and a live state that reads as live.
+AMBER = "#E8C547"
+BG = "#1D1C1B"
+
+def live_header(secs="7 s", now="Thinking"):
+    return f'''<div style="display:flex;align-items:center;gap:9px;height:28px;margin-bottom:6px;font-size:13px">
+      <span style="position:relative;width:16px;display:inline-flex;justify-content:center"><span style="width:7px;height:7px;border-radius:50%;background:{AMBER};box-shadow:0 0 0 4px rgba(232,197,71,0.16)"></span></span>
+      <span style="color:#ECE9E3;font-weight:600">Working</span><span style="color:#6E6B65;font-variant-numeric:tabular-nums">{secs}</span>
+      <span style="color:#6E6B65">·</span><span style="color:#A19D95">{now}</span>
+      <span class="mt" style="margin-left:auto;font-size:11.5px;color:#6E6B65">step 6</span></div>'''
+
+def amber_spin(size=12):
+    return f'<span style="width:{size}px;height:{size}px;border-radius:50%;border:1.6px solid rgba(232,197,71,0.22);border-top-color:{AMBER};display:inline-block;box-sizing:border-box"></span>'
+
+# R1 · Hairline thread, icons sit on the line
+def hair(steps, live_last=False, open_think=None):
+    out = ''
+    n = len(steps)
+    for i, s in enumerate(steps):
+        kind, d, verb, tgt, meta, secs, txt = s
+        live = live_last and i == n - 1
+        last = i == n - 1
+        mark = amber_spin(12) if live else f'<span style="display:inline-flex;color:{"#8C8880" if kind=="think" else "#BDB9B1"}">{ic(d,13)}</span>'
+        seg_col = f'linear-gradient({AMBER}00, {AMBER}99)' if (live_last and i == n - 2) else 'rgba(255,255,255,0.14)'
+        line = '' if last else f'<span style="position:absolute;left:8px;top:21px;bottom:-4px;width:1px;background:{seg_col}"></span>'
+        if kind == "think":
+            head = f'<span class="{"shimmer" if live else ""}" style="color:{"#ECE9E3" if live else "#8C8880"};{"font-weight:600" if live else ""}">{"Thinking" if live else "Thought for " + meta}</span>'
+            body = f'<div class="th" style="margin-top:1px">{txt[:118] + "…" if live else (txt if open_think == i else "")}</div>' if (live or open_think == i) else ''
+        else:
+            head = f'<span style="color:#CFCBC4;font-weight:500">{verb}</span> <span class="tg" style="margin-left:6px">{tgt}</span><span class="mt" style="margin-left:auto;font-size:11.5px;color:#6E6B65">{meta}</span>'
+            body = ''
+        out += f'''<div style="position:relative;padding:0 0 8px 28px">{line}
+          <span style="position:absolute;left:0;top:3px;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;background:{BG}">{mark}</span>
+          <div style="display:flex;align-items:center;min-height:22px;font-size:13px">{head}</div>{body}</div>'''
+    return out
+R1 = scene(user_bubble(70) + col(168, live_header() + hair(STEPS[:6], live_last=True)) + composer(live=True),
+           "The thread is a hairline and the icons sit right on it, no boxes. The stretch leading to the step under way warms to amber, so your eye lands on what's happening now.")
+
+# R2 · Thoughts own the steps: each thought branches into the tools it led to
+def branch(thought, tools, live=False, live_tool=None, end=False):
+    kind, d, verb, tgt, meta, secs, txt = thought
+    mark = amber_spin(12) if live else f'<span style="display:inline-flex;color:#A19D95">{ic(SPARK,13)}</span>'
+    head = (f'<span class="shimmer" style="font-weight:600">Thinking</span>' if live else f'<span style="color:#A19D95;font-weight:500">Thought for {meta}</span>')
+    rows = ''
+    for j, t in enumerate(tools):
+        lt = live_tool == j
+        tm = amber_spin(11) if lt else f'<span style="display:inline-flex;color:#BDB9B1">{ic(t[1],12)}</span>'
+        rows += f'''<div style="position:relative;display:flex;align-items:center;gap:8px;height:26px;padding-left:22px;font-size:13px">
+          <span style="position:absolute;left:2px;top:-6px;width:12px;height:19px;border-left:1px solid rgba(255,255,255,0.10);border-bottom:1px solid rgba(255,255,255,0.10);border-bottom-left-radius:7px"></span>
+          {tm}<span style="color:#CFCBC4;font-weight:500">{t[2]}</span><span class="tg">{t[3]}</span><span class="mt" style="margin-left:auto;font-size:11.5px;color:#6E6B65">{t[4]}</span></div>'''
+    body = f'<div class="th" style="margin:1px 0 4px;{"" if live else "white-space:nowrap;overflow:hidden;text-overflow:ellipsis"}">{txt[:120] + "…" if live else txt}</div>'
+    trunk = '' if end else '<span style="position:absolute;left:8px;top:22px;bottom:-4px;width:1px;background:rgba(255,255,255,0.10)"></span>'
+    return f'''<div style="position:relative;padding:0 0 10px 28px">{trunk}
+      <span style="position:absolute;left:0;top:3px;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;background:{BG}">{mark}</span>
+      <div style="display:flex;align-items:center;min-height:22px;font-size:13px">{head}</div>{body}
+      <div style="margin-top:4px">{rows}</div></div>'''
+r2 = live_header("8 s", "Running curl") + branch(STEPS[0], STEPS[1:5]) + branch(STEPS[5], STEPS[6:7], live_tool=0, end=True)
+R2 = scene(user_bubble(70) + col(168, r2) + composer(live=True),
+           "Multi-step reasoning as a tree: each thought sits on the main thread and the tools it led to branch off beneath it. You see why each tool ran, not just that it ran.")
+
+# R3 · The thread in the margin: step text lines up with the answer
+r3 = hair(STEPS, open_think=0)
+R3 = scene(user_bubble(56) + f'<div style="position:absolute;left:{(W-COLW)//2 - 28}px;top:140px;width:{COLW + 28}px">' + r3 + f'<div style="padding-left:28px;margin-top:10px">{answer()}</div></div>' + composer(),
+           "The thread moves into the margin, so step text starts exactly where the answer starts. Opened after the reply: the first thought is shown, everything else stays one line.")
+
+# R4 · Folded, no box at all
+def folded(label="Worked for 9 s", hov=False, steps=None):
+    steps = steps or STEPS
+    c = "#ECE9E3" if hov else "#A19D95"
+    return f'''<div style="display:flex;align-items:center;gap:10px;height:26px;font-size:13px">
+      <span style="color:{c};font-weight:500">{label}</span>
+      <span style="display:inline-flex;gap:8px;{"opacity:1" if hov else "opacity:.75"}">{stack_icons(steps,12)}</span>
+      <span style="display:inline-flex;color:{c}">{ic(CHEVR,11,2.4)}</span></div>'''
+r4 = (f'<div style="margin-bottom:16px">{folded(hov=True)}</div>' + answer()
+      + f'<div style="margin-top:34px;display:flex;justify-content:flex-end"><div style="max-width:420px;padding:11px 15px;border-radius:16px;background:#2A2927;font-size:15px;line-height:1.5">Could the Hermes models still come through OpenRouter?</div></div>'
+      + f'<div style="margin-top:22px;margin-bottom:14px">{folded("Worked for 3 s", steps=[STEPS[0], STEPS[3]])}</div>'
+      + '<div class="ans"><p>Yes. With OpenRouter connected they appear under OpenRouter in the picker, priced per token, no Nous key needed.</p></div>')
+R4 = scene(user_bubble(70) + col(168, r4) + composer(),
+           "Done replies keep one plain line: time, a string of step icons, a chevron. No box, no fill, not even on hover; pointing at it just brightens the text. Two replies show how quiet it stays down a long chat.")
+
+# R5 · The thread folds into beads
+def beads(label="9 s"):
+    b = ''
+    for i, s in enumerate(STEPS):
+        b += f'<span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;background:{BG};color:{"#8C8880" if s[0]=="think" else "#BDB9B1"};position:relative;z-index:1">{ic(s[1],12)}</span>'
+        if i < len(STEPS) - 1:
+            b += '<span style="width:14px;height:1px;background:rgba(255,255,255,0.14)"></span>'
+    return f'''<div style="display:flex;align-items:center;gap:0;height:26px">{b}
+      <span style="margin-left:12px;font-size:12px;color:#8C8880">{label}</span><span style="display:inline-flex;color:#6E6B65;margin-left:6px">{ic(CHEVR,11,2.4)}</span></div>'''
+r5 = f'<div style="margin-bottom:16px">{beads()}</div>' + answer()
+R5 = scene(user_bubble(70) + col(168, r5) + composer(),
+           "When the reply is done, the thread pulls tight into one short strand with every step strung on it, in order. Click the strand and it drops back down into the full thread.")
+
+# R6 · Clearly working: the main design with a live header
+r6 = (live_header() + step_row(STEPS[0]) + ''.join(step_row(s) for s in STEPS[1:5])
+      + f'<div class="st"><span class="ic">{amber_spin(12)}</span><span class="shimmer" style="font-weight:600">Thinking</span></div>'
+      + thinking_text(STEPS[5], live=True))
+R6 = scene(user_bubble(70) + col(168, r6) + composer(live=True),
+           "The main design, made unmistakably live: a Working line on top with an amber dot, a running clock and what it's doing right now. The step under way spins in amber; finished steps stay grey.")
+
+files2 = {
+    "Work10Hairline.dc.html": ("Thread · hairline", R1),
+    "Work11Tree.dc.html": ("Thread · thoughts own the steps", R2),
+    "Work12Margin.dc.html": ("Thread · in the margin", R3),
+    "Work13Folded.dc.html": ("Folded · no box", R4),
+    "Work14Beads.dc.html": ("Folded · strand of beads", R5),
+    "Work15Live.dc.html": ("Live · clearly working", R6),
+}
+for n, (t, b) in files2.items():
+    open(os.path.join(OUT, n), "w").write(page(t, W, H, CSS, b))
+print("ok", list(files2))
