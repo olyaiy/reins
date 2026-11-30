@@ -822,6 +822,33 @@
       "w": 1180,
       "x": 2520,
       "y": 7620
+    },
+    "Work22Blend.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "D · Blend: calm outline with results",
+      "w": 1180,
+      "x": 0,
+      "y": 8860
+    },
+    "Work23BlendOpen.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "D · Blend, opened after the reply",
+      "w": 1180,
+      "x": 1260,
+      "y": 8860
+    },
+    "Work24BlendElbows.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "D · Blend with faint elbows",
+      "w": 1180,
+      "x": 2520,
+      "y": 8860
     }
   },
   "createdOnFiles": {
@@ -872,7 +899,8 @@
     "workRow3",
     "workNote",
     "workRow4",
-    "workRow5"
+    "workRow5",
+    "workRow6"
   ],
   "notes": {
     "appNote": {
@@ -1213,6 +1241,14 @@
       "text": "Round 3: thoughts own their tools, with less on screen. Folded without tool icons",
       "x": 0,
       "y": 6080
+    },
+    "workRow6": {
+      "kind": "title1",
+      "maxW": 3700,
+      "page": "work",
+      "text": "Round 4: C's calm outline with B's details",
+      "x": 0,
+      "y": 8560
     }
   },
   "order": [
@@ -1306,7 +1342,10 @@
     "Work18Sentence.dc.html",
     "Work19Opened.dc.html",
     "Work20FoldCount.dc.html",
-    "Work21FoldGist.dc.html"
+    "Work21FoldGist.dc.html",
+    "Work22Blend.dc.html",
+    "Work23BlendOpen.dc.html",
+    "Work24BlendElbows.dc.html"
   ],
   "pages": [
     {

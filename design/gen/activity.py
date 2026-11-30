@@ -453,3 +453,41 @@ files3 = {
 for n, (t, b) in files3.items():
     open(os.path.join(OUT, n), "w").write(page(t, W, H, CSS, b))
 print("ok", list(files3))
+
+# ───────────────────────── Round 4 ─────────────────────────
+# C's calm outline with B's useful bits: one-line thoughts, results on the right.
+def d_tool(t, live=False, elbow=False):
+    lead = amber_spin(11) if live else f'<span style="display:inline-flex;color:#86827A">{ic(t[1],12)}</span>'
+    verb = "Running" if live and t[2] == "Ran" else t[2]
+    el = '<span style="position:absolute;left:-17px;top:-6px;width:11px;height:18px;border-left:1px solid rgba(255,255,255,0.08);border-bottom:1px solid rgba(255,255,255,0.08);border-bottom-left-radius:6px"></span>' if elbow else ''
+    meta = '' if live else f'<span style="margin-left:auto;font-size:11.5px;color:#5E5B55">{t[4]}</span>'
+    return f'''<div style="position:relative;display:flex;align-items:center;gap:8px;height:24px;font-size:12.5px">{el}
+      {lead}<span style="color:{"#ECE9E3" if live else "#BDB9B1"}">{verb}</span><span class="tg" style="font-size:11.5px;color:#86827A">{t[3]}</span>{meta}</div>'''
+
+def d_group(th, tools, live_tool=None, last=False, elbow=False, open_text=False):
+    rows = ''.join(d_tool(t, live=(live_tool == j), elbow=elbow) for j, t in enumerate(tools))
+    guide = '' if elbow else f'box-shadow:inset 1px 0 0 {GUIDE};'
+    text = (f'<span style="color:#A19D95;{"" if open_text else "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"}min-width:0">{th[6] if open_text else gist(th[6])}</span>')
+    return f'''<div style="margin-bottom:{0 if last else 16}px">
+      <div style="display:flex;align-items:{"baseline" if open_text else "center"};gap:10px;font-size:13px;line-height:1.5">
+        <span style="display:inline-flex;color:#8C8880;flex:none{";transform:translateY(2px)" if open_text else ""}">{ic(SPARK,13)}</span>{text}
+        <span style="margin-left:auto;font-size:11.5px;color:#5E5B55;white-space:nowrap;flex:none;padding-left:12px">{th[4]}</span></div>
+      <div style="margin:5px 0 0 6px;padding-left:{17 if elbow else 16}px;{guide}">{rows}</div></div>'''
+
+D1 = scene(user_bubble(70) + col(168, live_header("8 s", "Running curl") + d_group(*GROUPS[0]) + d_group(*GROUPS[1], live_tool=0, last=True)) + composer(live=True),
+           "C's calm with B's information. Thoughts stay one line, named by their first sentence; tools hang on one faint guide; what each tool found sits quietly on the right.")
+D2 = scene(user_bubble(56) + col(140,
+           f'<div style="margin-bottom:14px;display:flex;align-items:center;gap:10px;height:26px;font-size:13px"><span style="color:#ECE9E3;font-weight:500">Worked for 9 s</span><span style="display:inline-flex;color:#A19D95">{ic(CHEVD,11,2.4)}</span></div>'
+           + d_group(*GROUPS[0]) + d_group(*GROUPS[1], last=True) + f'<div style="margin-top:22px">{answer(1)}</div>') + composer(),
+           "The same, opened after the reply. Compact enough to leave open: two one-line thoughts, five tools, results on the right, then the answer.")
+D3 = scene(user_bubble(70) + col(168, live_header("8 s", "Running curl") + d_group(*GROUPS[0], elbow=True, open_text=True) + d_group(*GROUPS[1], live_tool=0, last=True, elbow=True)) + composer(live=True),
+           "Closer to B: the little elbows come back, but fainter, and the thought you're on can show its full words. Earlier thoughts still read as one calm line each.")
+
+files4 = {
+    "Work22Blend.dc.html": ("D · Blend: calm outline with results", D1),
+    "Work23BlendOpen.dc.html": ("D · Blend, opened after the reply", D2),
+    "Work24BlendElbows.dc.html": ("D · Blend with faint elbows", D3),
+}
+for n, (t, b) in files4.items():
+    open(os.path.join(OUT, n), "w").write(page(t, W, H, CSS, b))
+print("ok", list(files4))
