@@ -101,6 +101,168 @@
       "x": 3040,
       "y": 1320
     },
+    "Caps10Grouped.dc.html": {
+      "h": 900,
+      "page": "caps2",
+      "radius": 12,
+      "title": "D · The flat table, grouped by source",
+      "w": 1440,
+      "x": 4560,
+      "y": 0
+    },
+    "Caps11Panel.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "R3 · 1 · The list with logos, tools in a side panel",
+      "w": 1440,
+      "x": 0,
+      "y": 2640
+    },
+    "Caps12Permissions.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "R3 · 2 · Off, ask or allow, per tool",
+      "w": 1440,
+      "x": 1520,
+      "y": 2640
+    },
+    "Caps13Expand.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "R3 · 3 · Open a tool in place for its details",
+      "w": 1440,
+      "x": 3040,
+      "y": 2640
+    },
+    "Caps14Skills.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "R3 · 4 · The same panel for skills",
+      "w": 1440,
+      "x": 0,
+      "y": 3960
+    },
+    "Caps15Activity.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "R3 · 5 · Tabs, with recent activity",
+      "w": 1440,
+      "x": 1520,
+      "y": 3960
+    },
+    "Caps16Add.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "R3 · 6 · Adding a source in the panel",
+      "w": 1440,
+      "x": 3040,
+      "y": 3960
+    },
+    "Caps1Sources.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "1 · One list of sources, open one to see inside",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Caps2Bundles.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "2 · Bundles show what's inside at a glance",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Caps3Detail.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "3 · List and detail, for many sources",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "Caps4Flat.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "4 · Flat: every tool, filtered by type",
+      "w": 1440,
+      "x": 0,
+      "y": 1320
+    },
+    "Caps5Reach.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "5 · Grouped by what it can touch",
+      "w": 1440,
+      "x": 1520,
+      "y": 1320
+    },
+    "Caps6Budget.dc.html": {
+      "h": 900,
+      "page": "caps",
+      "radius": 12,
+      "title": "6 · Grouped by what it costs in context",
+      "w": 1440,
+      "x": 3040,
+      "y": 1320
+    },
+    "Caps7Visual.dc.html": {
+      "h": 900,
+      "page": "caps2",
+      "radius": 12,
+      "title": "A · Sources at a glance: logos, tool squares, weight",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Caps8Shelf.dc.html": {
+      "h": 900,
+      "page": "caps2",
+      "radius": 12,
+      "title": "B · A shelf of logos, contents below",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Caps9Tiles.dc.html": {
+      "h": 900,
+      "page": "caps2",
+      "radius": 12,
+      "title": "C · List and detail, with what it can reach",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "Context1Blocks.dc.html": {
+      "h": 900,
+      "page": "caps2",
+      "radius": 12,
+      "title": "E · Context: blocks sized by what they cost",
+      "w": 1440,
+      "x": 0,
+      "y": 1320
+    },
+    "Context2Lanes.dc.html": {
+      "h": 900,
+      "page": "caps2",
+      "radius": 12,
+      "title": "F · Context: drag sources between lanes",
+      "w": 1440,
+      "x": 1520,
+      "y": 1320
+    },
     "HomeGraphite.dc.html": {
       "h": 900,
       "page": "r1",
@@ -472,167 +634,95 @@
       "x": 2520,
       "y": 1240
     },
-    "Caps1Sources.dc.html": {
-      "h": 900,
-      "page": "caps",
+    "Work10Hairline.dc.html": {
+      "h": 820,
+      "page": "work",
       "radius": 12,
-      "title": "1 · One list of sources, open one to see inside",
-      "w": 1440,
+      "title": "B · Thread as a hairline",
+      "w": 1180,
+      "x": 1260,
+      "y": 3720
+    },
+    "Work11Tree.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "B · Thoughts own their tools",
+      "w": 1180,
+      "x": 2520,
+      "y": 3720
+    },
+    "Work12Margin.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "B · Thread in the margin, opened",
+      "w": 1180,
       "x": 0,
-      "y": 0
+      "y": 4960
     },
-    "Caps2Bundles.dc.html": {
-      "h": 900,
-      "page": "caps",
+    "Work13Folded.dc.html": {
+      "h": 820,
+      "page": "work",
       "radius": 12,
-      "title": "2 · Bundles show what's inside at a glance",
-      "w": 1440,
-      "x": 1520,
-      "y": 0
+      "title": "B · Folded, no box",
+      "w": 1180,
+      "x": 1260,
+      "y": 4960
     },
-    "Caps3Detail.dc.html": {
-      "h": 900,
-      "page": "caps",
+    "Work14Beads.dc.html": {
+      "h": 820,
+      "page": "work",
       "radius": 12,
-      "title": "3 · List and detail, for many sources",
-      "w": 1440,
-      "x": 3040,
-      "y": 0
+      "title": "B · Folded into a strand",
+      "w": 1180,
+      "x": 2520,
+      "y": 4960
     },
-    "Caps4Flat.dc.html": {
-      "h": 900,
-      "page": "caps",
+    "Work15Live.dc.html": {
+      "h": 820,
+      "page": "work",
       "radius": 12,
-      "title": "4 · Flat: every tool, filtered by type",
-      "w": 1440,
+      "title": "B · Clearly working",
+      "w": 1180,
       "x": 0,
-      "y": 1320
+      "y": 3720
     },
-    "Caps5Reach.dc.html": {
-      "h": 900,
-      "page": "caps",
+    "Work16Outline.dc.html": {
+      "h": 820,
+      "page": "work",
       "radius": 12,
-      "title": "5 · Grouped by what it can touch",
-      "w": 1440,
-      "x": 1520,
-      "y": 1320
-    },
-    "Caps6Budget.dc.html": {
-      "h": 900,
-      "page": "caps",
-      "radius": 12,
-      "title": "6 · Grouped by what it costs in context",
-      "w": 1440,
-      "x": 3040,
-      "y": 1320
-    },
-    "Caps7Visual.dc.html": {
-      "h": 900,
-      "page": "caps2",
-      "radius": 12,
-      "title": "A · Sources at a glance: logos, tool squares, weight",
-      "w": 1440,
+      "title": "C · Thoughts lead, tools on a guide",
+      "w": 1180,
       "x": 0,
-      "y": 0
+      "y": 6380
     },
-    "Caps8Shelf.dc.html": {
-      "h": 900,
-      "page": "caps2",
+    "Work17Focus.dc.html": {
+      "h": 820,
+      "page": "work",
       "radius": 12,
-      "title": "B · A shelf of logos, contents below",
-      "w": 1440,
-      "x": 1520,
-      "y": 0
+      "title": "C · Only the current thought open",
+      "w": 1180,
+      "x": 1260,
+      "y": 6380
     },
-    "Caps9Tiles.dc.html": {
-      "h": 900,
-      "page": "caps2",
+    "Work18Sentence.dc.html": {
+      "h": 820,
+      "page": "work",
       "radius": 12,
-      "title": "C · List and detail, with what it can reach",
-      "w": 1440,
-      "x": 3040,
-      "y": 0
+      "title": "C · Tools as one line under the thought",
+      "w": 1180,
+      "x": 2520,
+      "y": 6380
     },
-    "Caps10Grouped.dc.html": {
-      "h": 900,
-      "page": "caps2",
+    "Work19Opened.dc.html": {
+      "h": 820,
+      "page": "work",
       "radius": 12,
-      "title": "D · The flat table, grouped by source",
-      "w": 1440,
-      "x": 4560,
-      "y": 0
-    },
-    "Context1Blocks.dc.html": {
-      "h": 900,
-      "page": "caps2",
-      "radius": 12,
-      "title": "E · Context: blocks sized by what they cost",
-      "w": 1440,
+      "title": "C · Outline, opened after the reply",
+      "w": 1180,
       "x": 0,
-      "y": 1320
-    },
-    "Context2Lanes.dc.html": {
-      "h": 900,
-      "page": "caps2",
-      "radius": 12,
-      "title": "F · Context: drag sources between lanes",
-      "w": 1440,
-      "x": 1520,
-      "y": 1320
-    },
-    "Caps11Panel.dc.html": {
-      "h": 900,
-      "page": "caps",
-      "radius": 12,
-      "title": "R3 · 1 · The list with logos, tools in a side panel",
-      "w": 1440,
-      "x": 0,
-      "y": 2640
-    },
-    "Caps12Permissions.dc.html": {
-      "h": 900,
-      "page": "caps",
-      "radius": 12,
-      "title": "R3 · 2 · Off, ask or allow, per tool",
-      "w": 1440,
-      "x": 1520,
-      "y": 2640
-    },
-    "Caps13Expand.dc.html": {
-      "h": 900,
-      "page": "caps",
-      "radius": 12,
-      "title": "R3 · 3 · Open a tool in place for its details",
-      "w": 1440,
-      "x": 3040,
-      "y": 2640
-    },
-    "Caps14Skills.dc.html": {
-      "h": 900,
-      "page": "caps",
-      "radius": 12,
-      "title": "R3 · 4 · The same panel for skills",
-      "w": 1440,
-      "x": 0,
-      "y": 3960
-    },
-    "Caps15Activity.dc.html": {
-      "h": 900,
-      "page": "caps",
-      "radius": 12,
-      "title": "R3 · 5 · Tabs, with recent activity",
-      "w": 1440,
-      "x": 1520,
-      "y": 3960
-    },
-    "Caps16Add.dc.html": {
-      "h": 900,
-      "page": "caps",
-      "radius": 12,
-      "title": "R3 · 6 · Adding a source in the panel",
-      "w": 1440,
-      "x": 3040,
-      "y": 3960
+      "y": 7620
     },
     "Work1Live.dc.html": {
       "h": 820,
@@ -643,6 +733,96 @@
       "x": 0,
       "y": 0
     },
+    "Work20FoldCount.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "C · Folded: time and counts",
+      "w": 1180,
+      "x": 1260,
+      "y": 7620
+    },
+    "Work21FoldGist.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "C · Folded: what it was about",
+      "w": 1180,
+      "x": 2520,
+      "y": 7620
+    },
+    "Work22Blend.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "D · Blend: calm outline with results",
+      "w": 1180,
+      "x": 0,
+      "y": 8860
+    },
+    "Work23BlendOpen.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "D · Blend, opened after the reply",
+      "w": 1180,
+      "x": 1260,
+      "y": 8860
+    },
+    "Work24BlendElbows.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "D · Blend with faint elbows",
+      "w": 1180,
+      "x": 2520,
+      "y": 8860
+    },
+    "Work25Parent.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "E · A quiet first parent",
+      "w": 1180,
+      "x": 2520,
+      "y": 10280
+    },
+    "Work26Indent.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "E · Always indent, guide when owned",
+      "w": 1180,
+      "x": 1260,
+      "y": 10280
+    },
+    "Work27Column.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "E · One icon column, thoughts as labels",
+      "w": 1180,
+      "x": 0,
+      "y": 11520
+    },
+    "Work28Rail.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "E · One rail for everything",
+      "w": 1180,
+      "x": 1260,
+      "y": 11520
+    },
+    "Work29Header.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "E · The fold line owns the opening tools",
+      "w": 1180,
+      "x": 0,
+      "y": 10280
+    },
     "Work2Done.dc.html": {
       "h": 820,
       "page": "work",
@@ -651,6 +831,69 @@
       "w": 1180,
       "x": 1260,
       "y": 0
+    },
+    "Work30Thought.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "F · Lead with the thought",
+      "w": 1180,
+      "x": 0,
+      "y": 13000
+    },
+    "Work31Touched.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "F · Name what was touched",
+      "w": 1180,
+      "x": 1260,
+      "y": 13000
+    },
+    "Work32Result.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "F · Show the result, not the action",
+      "w": 1180,
+      "x": 2520,
+      "y": 13000
+    },
+    "Work33Badges.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "F · Program badges",
+      "w": 1180,
+      "x": 0,
+      "y": 14240
+    },
+    "Work34Written.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "F · AI-written one-line summary",
+      "w": 1180,
+      "x": 1260,
+      "y": 14240
+    },
+    "Work35Both.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "F · Thought, then what it touched (1 + 2)",
+      "w": 1180,
+      "x": 0,
+      "y": 15480
+    },
+    "Work36Things.dc.html": {
+      "h": 820,
+      "page": "work",
+      "radius": 12,
+      "title": "F · What it touched, icon-first (my pick)",
+      "w": 1180,
+      "x": 1260,
+      "y": 15480
     },
     "Work3Open.dc.html": {
       "h": 820,
@@ -714,186 +957,6 @@
       "w": 1180,
       "x": 2520,
       "y": 2480
-    },
-    "Work15Live.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "B · Clearly working",
-      "w": 1180,
-      "x": 0,
-      "y": 3720
-    },
-    "Work10Hairline.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "B · Thread as a hairline",
-      "w": 1180,
-      "x": 1260,
-      "y": 3720
-    },
-    "Work11Tree.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "B · Thoughts own their tools",
-      "w": 1180,
-      "x": 2520,
-      "y": 3720
-    },
-    "Work12Margin.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "B · Thread in the margin, opened",
-      "w": 1180,
-      "x": 0,
-      "y": 4960
-    },
-    "Work13Folded.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "B · Folded, no box",
-      "w": 1180,
-      "x": 1260,
-      "y": 4960
-    },
-    "Work14Beads.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "B · Folded into a strand",
-      "w": 1180,
-      "x": 2520,
-      "y": 4960
-    },
-    "Work16Outline.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "C · Thoughts lead, tools on a guide",
-      "w": 1180,
-      "x": 0,
-      "y": 6380
-    },
-    "Work17Focus.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "C · Only the current thought open",
-      "w": 1180,
-      "x": 1260,
-      "y": 6380
-    },
-    "Work18Sentence.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "C · Tools as one line under the thought",
-      "w": 1180,
-      "x": 2520,
-      "y": 6380
-    },
-    "Work19Opened.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "C · Outline, opened after the reply",
-      "w": 1180,
-      "x": 0,
-      "y": 7620
-    },
-    "Work20FoldCount.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "C · Folded: time and counts",
-      "w": 1180,
-      "x": 1260,
-      "y": 7620
-    },
-    "Work21FoldGist.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "C · Folded: what it was about",
-      "w": 1180,
-      "x": 2520,
-      "y": 7620
-    },
-    "Work22Blend.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "D · Blend: calm outline with results",
-      "w": 1180,
-      "x": 0,
-      "y": 8860
-    },
-    "Work23BlendOpen.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "D · Blend, opened after the reply",
-      "w": 1180,
-      "x": 1260,
-      "y": 8860
-    },
-    "Work24BlendElbows.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "D · Blend with faint elbows",
-      "w": 1180,
-      "x": 2520,
-      "y": 8860
-    },
-    "Work29Header.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "E · The fold line owns the opening tools",
-      "w": 1180,
-      "x": 0,
-      "y": 10280
-    },
-    "Work26Indent.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "E · Always indent, guide when owned",
-      "w": 1180,
-      "x": 1260,
-      "y": 10280
-    },
-    "Work25Parent.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "E · A quiet first parent",
-      "w": 1180,
-      "x": 2520,
-      "y": 10280
-    },
-    "Work27Column.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "E · One icon column, thoughts as labels",
-      "w": 1180,
-      "x": 0,
-      "y": 11520
-    },
-    "Work28Rail.dc.html": {
-      "h": 820,
-      "page": "work",
-      "radius": 12,
-      "title": "E · One rail for everything",
-      "w": 1180,
-      "x": 1260,
-      "y": 11520
     }
   },
   "createdOnFiles": {
@@ -946,7 +1009,8 @@
     "workRow4",
     "workRow5",
     "workRow6",
-    "workRow7"
+    "workRow7",
+    "workRow8"
   ],
   "notes": {
     "appNote": {
@@ -984,6 +1048,73 @@
       "w": 240,
       "x": 0,
       "y": 2340
+    },
+    "c2note": {
+      "fill": "gray",
+      "page": "caps2",
+      "size": 24,
+      "text": "Round 2, from your notes on round 1:\n\n• Real logos where they exist (Aside's app icon, MCP's mark). Local folders get coloured glyph tiles.\n• Token counts are gone from the list. A 4-bar weight shows cost; exact numbers live on the Context page.\n• A pin means every message, a clock means when needed, a red dot means it can change things.\n• Context moved to its own section next to Instructions and Capabilities.",
+      "w": 480,
+      "x": -600,
+      "y": 0
+    },
+    "c2row1": {
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "caps2",
+      "text": "Capabilities: see what each source holds without reading",
+      "x": 0,
+      "y": -300
+    },
+    "c2row2": {
+      "kind": "title1",
+      "maxW": 2960,
+      "page": "caps2",
+      "text": "Context gets its own page",
+      "x": 0,
+      "y": 1020
+    },
+    "capsNote": {
+      "fill": "gray",
+      "page": "caps",
+      "size": 24,
+      "text": "Your real Pi setup: Pi's 4 built-in tools, the Aside and Aside Computer MCP servers, 2 skills and 2 extensions in ~/.pi/agent. plan-mode is an example package.\n\nTool counts for Aside Computer and token numbers are estimates.\n\nThe top row is the default view. The bottom row is what the type filter and other sort orders switch to. Prompt templates are left out.",
+      "w": 480,
+      "x": -600,
+      "y": 0
+    },
+    "capsR3": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "caps",
+      "text": "Round 3 · Board 1's list with logos, details in a side panel",
+      "x": 0,
+      "y": 2340
+    },
+    "capsR3note": {
+      "fill": "gray",
+      "page": "caps",
+      "size": 24,
+      "text": "Round 3, from your notes:\n\n• Base: board 1's list, now with logos, a weight meter, and pin or clock icons. No grids anywhere.\n• Clicking a source opens a side panel instead of expanding inline.\n• Each panel is a variation on what lives inside it.\n\nActivity times in board 5 and Aside Computer's tool names are illustrative.",
+      "w": 480,
+      "x": -600,
+      "y": 2640
+    },
+    "capsRow1": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "caps",
+      "text": "By source: things you installed or connected",
+      "x": 0,
+      "y": -300
+    },
+    "capsRow2": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "caps",
+      "text": "Flat views: every item, sorted a useful way",
+      "x": 0,
+      "y": 1020
     },
     "nextNote": {
       "fill": "gray",
@@ -1147,6 +1278,15 @@
       "x": 0,
       "y": 2340
     },
+    "thinkNote": {
+      "fill": "gray",
+      "page": "think",
+      "size": 24,
+      "text": "Problem with the shipped slider: it stretches across the whole panel, so the labels sit far apart and the control looks bigger than the choice it makes.\n\nEach board shows Sonnet 5.5's real levels (Low to Max) inside picker B.",
+      "w": 480,
+      "x": -600,
+      "y": 0
+    },
     "thinkRow1": {
       "kind": "title1",
       "maxW": 3700,
@@ -1163,81 +1303,14 @@
       "x": 0,
       "y": 940
     },
-    "thinkNote": {
+    "workNote": {
       "fill": "gray",
-      "page": "think",
+      "page": "work",
       "size": 24,
-      "text": "Problem with the shipped slider: it stretches across the whole panel, so the labels sit far apart and the control looks bigger than the choice it makes.\n\nEach board shows Sonnet 5.5's real levels (Low to Max) inside picker B.",
+      "text": "Today Reins hides everything the agent does between your message and its answer.\n\nOne scenario on every board: asked whether Nous has an account sign-in, the agent thinks, searches the code, reads a file, searches the web, opens a page, thinks again and runs curl.\n\nThe shapes are Pi's own: thinking blocks, toolCall (name and arguments) and toolResult messages, so each board can be built from what Pi already sends.",
       "w": 480,
       "x": -600,
       "y": 0
-    },
-    "capsRow1": {
-      "kind": "title1",
-      "maxW": 4480,
-      "page": "caps",
-      "text": "By source: things you installed or connected",
-      "x": 0,
-      "y": -300
-    },
-    "capsRow2": {
-      "kind": "title1",
-      "maxW": 4480,
-      "page": "caps",
-      "text": "Flat views: every item, sorted a useful way",
-      "x": 0,
-      "y": 1020
-    },
-    "capsNote": {
-      "fill": "gray",
-      "page": "caps",
-      "size": 24,
-      "text": "Your real Pi setup: Pi's 4 built-in tools, the Aside and Aside Computer MCP servers, 2 skills and 2 extensions in ~/.pi/agent. plan-mode is an example package.\n\nTool counts for Aside Computer and token numbers are estimates.\n\nThe top row is the default view. The bottom row is what the type filter and other sort orders switch to. Prompt templates are left out.",
-      "w": 480,
-      "x": -600,
-      "y": 0
-    },
-    "c2row1": {
-      "kind": "title1",
-      "maxW": 6000,
-      "page": "caps2",
-      "text": "Capabilities: see what each source holds without reading",
-      "x": 0,
-      "y": -300
-    },
-    "c2row2": {
-      "kind": "title1",
-      "maxW": 2960,
-      "page": "caps2",
-      "text": "Context gets its own page",
-      "x": 0,
-      "y": 1020
-    },
-    "c2note": {
-      "fill": "gray",
-      "page": "caps2",
-      "size": 24,
-      "text": "Round 2, from your notes on round 1:\n\n• Real logos where they exist (Aside's app icon, MCP's mark). Local folders get coloured glyph tiles.\n• Token counts are gone from the list. A 4-bar weight shows cost; exact numbers live on the Context page.\n• A pin means every message, a clock means when needed, a red dot means it can change things.\n• Context moved to its own section next to Instructions and Capabilities.",
-      "w": 480,
-      "x": -600,
-      "y": 0
-    },
-    "capsR3": {
-      "kind": "title1",
-      "maxW": 4480,
-      "page": "caps",
-      "text": "Round 3 · Board 1's list with logos, details in a side panel",
-      "x": 0,
-      "y": 2340
-    },
-    "capsR3note": {
-      "fill": "gray",
-      "page": "caps",
-      "size": 24,
-      "text": "Round 3, from your notes:\n\n• Base: board 1's list, now with logos, a weight meter, and pin or clock icons. No grids anywhere.\n• Clicking a source opens a side panel instead of expanding inline.\n• Each panel is a variation on what lives inside it.\n\nActivity times in board 5 and Aside Computer's tool names are illustrative.",
-      "w": 480,
-      "x": -600,
-      "y": 2640
     },
     "workRow1": {
       "kind": "title1",
@@ -1262,15 +1335,6 @@
       "text": "Other directions",
       "x": 0,
       "y": 2180
-    },
-    "workNote": {
-      "fill": "gray",
-      "page": "work",
-      "size": 24,
-      "text": "Today Reins hides everything the agent does between your message and its answer.\n\nOne scenario on every board: asked whether Nous has an account sign-in, the agent thinks, searches the code, reads a file, searches the web, opens a page, thinks again and runs curl.\n\nThe shapes are Pi's own: thinking blocks, toolCall (name and arguments) and toolResult messages, so each board can be built from what Pi already sends.",
-      "w": 480,
-      "x": -600,
-      "y": 0
     },
     "workRow4": {
       "kind": "title1",
@@ -1303,6 +1367,14 @@
       "text": "Round 5: tools that come before any thought, lined up",
       "x": 0,
       "y": 9980
+    },
+    "workRow8": {
+      "kind": "title1",
+      "maxW": 3700,
+      "page": "work",
+      "text": "Round 6 · Descriptive fold lines",
+      "x": 0,
+      "y": 12700
     }
   },
   "order": [
@@ -1404,7 +1476,14 @@
     "Work26Indent.dc.html",
     "Work25Parent.dc.html",
     "Work27Column.dc.html",
-    "Work28Rail.dc.html"
+    "Work28Rail.dc.html",
+    "Work30Thought.dc.html",
+    "Work31Touched.dc.html",
+    "Work32Result.dc.html",
+    "Work33Badges.dc.html",
+    "Work34Written.dc.html",
+    "Work35Both.dc.html",
+    "Work36Things.dc.html"
   ],
   "pages": [
     {

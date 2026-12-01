@@ -580,3 +580,92 @@ files5 = {
 for n, (t, b) in files5.items():
     open(os.path.join(OUT, n), "w").write(page(t, W, H, CSS, b))
 print("ok", list(files5))
+
+# ───────────────────────── Round 6 ─────────────────────────
+# Descriptive fold lines. Real content from the PHYS 200 chat: the opening
+# 5-command run, then a 24-command run that dug the figure out (1m 53s).
+FOLDER = '<path d="M3.5 7.5a2 2 0 012-2h4l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2h-13a2 2 0 01-2-2z"></path>'
+IMAGE = '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="M20.5 16l-5-5-8.5 8.5"></path>'
+CX = 214; CW = 440; CX2 = 700
+NAR_A = "This is PHYS 200 HW11 (homework, 37 pts, unlimited credit until Fri Dec 4). I'll work through each question with you and explain the reasoning as I go. Let me start."
+NAR_B0 = "I need the figure. Let me screenshot it."
+NAR_B = "Let me extract the exact potential levels from the SVG rather than eyeballing them."
+
+def mono(t, c="#A19D95"): return f'<span class="tg" style="font-size:12px;color:{c}">{t}</span>'
+def dim(t): return f'<span style="color:#6E6B65;white-space:nowrap">{t}</span>'
+def fold6(main, meta="", open_=False, lead=SPARK, gap=8):
+    ld = f'<span style="display:inline-flex;color:#86827A;width:16px;justify-content:center;flex:none">{ic(lead,13)}</span>' if lead else ''
+    return f'''<div style="display:flex;align-items:center;gap:{gap}px;min-height:26px;font-size:13px;white-space:nowrap">
+      {ld}<span style="color:#CFCBC4;display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis">{main}</span>
+      {dim(meta) if meta else ''}<span style="display:inline-flex;color:{"#A19D95" if open_ else "#6E6B65"};flex:none">{ic(CHEVD if open_ else CHEVR,11,2.4)}</span></div>'''
+def nar(t, top=14): return f'<div class="ans" style="font-size:14px;margin-top:{top}px"><p style="margin:0">{t}</p></div>'
+def ubub(): return f'<div style="display:flex;justify-content:flex-end;margin-bottom:22px"><div style="max-width:360px;padding:10px 14px;border-radius:16px;background:#2A2927;font-size:14px;line-height:1.5">{Q}</div></div>'
+def cap(t): return f'<div style="font-size:12px;color:#6E6B65;margin-bottom:14px">{t}</div>'
+
+def board6(fa, fb, fa_open, why, extra=""):
+    left = cap("Folded") + ubub() + fa + nar(NAR_A) + nar(NAR_B0, 18) + f'<div style="margin-top:12px">{fb}</div>' + nar(NAR_B)
+    right = (cap("Opened") + fa_open + tools_block(PRE) + thought_row(TH1) + tools_block(T1)
+             + thought_row(TH2) + tools_block(T2) + thought_row(TH3) + nar(NAR_A, 16))
+    body = (f'<div style="position:absolute;left:{CX}px;top:70px;width:{CW}px">{left}</div>'
+            f'<div style="position:absolute;left:{CX2-20}px;top:70px;bottom:40px;width:1px;background:rgba(255,255,255,0.05)"></div>'
+            f'<div style="position:absolute;left:{CX2}px;top:70px;width:{CW}px">{right}</div>' + extra)
+    return scene(body, why, title="PHYS 200 homework")
+
+# G1 · Lead with the thought
+A1 = "Checked the page and opened the assessment"; B1 = "Read the potential diagram"
+G1 = board6(fold6(A1, "5 commands · 5s"), fold6(B1, "24 commands, a file · 1m 53s"), fold6(A1, "5s", True),
+    "The run's main thought becomes the label, turned into the past tense. Counts and time stay, but dimmer. Free, no model call. Weak spot: thoughts often say what it meant to do, not what it did.")
+
+# G2 · Name what was touched
+A2 = f'Read {mono("SKILL.md")}<span style="color:#86827A">·</span>used Aside to open {mono("us.prairielearn.com")}'
+B2 = f'Ran sips, ffmpeg and Aside<span style="color:#86827A">·</span>read {mono("fig1.png")}'
+G2 = board6(fold6(A2), fold6(B2, "1m 53s"), fold6(A2, "", True),
+    "Files, sites and programs are read straight out of the commands, plumbing like cat, head and tail left out. Concrete and free. Gets long fast, and it says what it touched, not why.")
+
+# G3 · Show the result, not the action
+A3 = "Found HW11: 13 questions, 37 points"; B3 = "Got the potential diagram out as an image"
+G3 = board6(fold6(A3, "5s"), fold6(B3, "1m 53s"), fold6(A3, "5s", True),
+    "The outcome, taken from what it said right after the run. Reads best. But it only exists once the run ends, and it repeats the very next line of the reply almost word for word.")
+
+# G4 · Program badges
+def badge(icn, name, n=None):
+    x = f'<span style="color:#6E6B65;margin-left:2px">×{n}</span>' if n else ''
+    return f'<span style="display:inline-flex;align-items:center;gap:5px;margin-right:10px"><span style="display:inline-flex;color:#86827A">{ic(icn,12)}</span>{mono(name,"#BDB9B1")}{x}</span>'
+A4 = badge(GLOBE, "aside", 3) + badge(DOC, "cat") + badge(FOLDER, "ls")
+B4 = badge(GLOBE, "aside", 15) + badge(IMAGE, "sips") + badge(IMAGE, "ffmpeg") + '<span style="color:#6E6B65;margin-right:8px">+4</span>'
+G4 = board6(fold6(A4, "5s", lead=None, gap=4), fold6(B4, "1m 53s", lead=None, gap=4), fold6(A4, "5s", True, lead=None, gap=4),
+    "Small icons with counts for what ran. No backgrounds, so no chips. Scans in a glance and costs nothing, but says the least: “aside ×15” doesn't tell you it was fighting a screenshot.")
+
+# G5 · AI-written one-line summary
+A5 = "Read the Aside skill, then opened HW11 on PrairieLearn"
+B5 = "Got the energy diagram out past the sandbox"
+writing = (f'<div style="position:absolute;left:{CX2}px;bottom:44px;width:{CW}px">' + cap("While it's being written, about a second")
+           + fold6('<span class="shimmer">Ran 24 commands and read a file</span>', "1m 53s") + '</div>')
+G5 = board6(fold6(A5, "5s"), fold6(B5, "1m 53s"), fold6(A5, "5s", True),
+    "A small, fast model writes one line when each run finishes. Cost: one extra call per run, about 1–2k tokens in and 20 out, a fraction of a cent, about a second late. Needs a key and the network; shows the plain count until it lands.", writing)
+
+# G6 · 1 + 2: the thought leads, what it touched follows
+A6 = f'{A1}<span style="color:#6E6B65">·</span>{mono("SKILL.md, us.prairielearn.com","#86827A")}'
+B6 = f'{B1}<span style="color:#6E6B65">·</span>{mono("aside, sips, ffmpeg, fig1.png","#86827A")}'
+G6 = board6(fold6(A6, "5s"), fold6(B6, "1m 53s"), fold6(A6, "5s", True),
+    "The other session's pick. The thought's gist in normal text, then what it touched in dim mono, then the time. Says why and what, still free. Long runs push the targets off the end.")
+
+# G7 · What it touched, icon-first
+def obj(icn, name): return f'<span style="display:inline-flex;align-items:center;gap:6px;margin-right:12px"><span style="display:inline-flex;color:#A19D95">{ic(icn,13)}</span><span style="color:#CFCBC4">{name}</span></span>'
+A7 = obj(DOC, "SKILL.md") + obj(GLOBE, "us.prairielearn.com")
+B7 = obj(GLOBE, "HW11 question") + obj(IMAGE, "fig1.png") + f'<span style="color:#86827A">and 24 commands</span>'
+G7 = board6(fold6(A7, "5s", lead=None, gap=4), fold6(B7, "1m 53s", lead=None, gap=4), fold6(A7, "5s", True, lead=None, gap=4),
+    "My pick. The reply below already says what was found, so the fold names the things it touched, each with its own icon: the file, the page, the image. Two or three at most, the rest as a count. Free and never repeats the reply.")
+
+files6 = {
+    "Work30Thought.dc.html": ("F · Lead with the thought", G1),
+    "Work31Touched.dc.html": ("F · Name what was touched", G2),
+    "Work32Result.dc.html": ("F · Show the result, not the action", G3),
+    "Work33Badges.dc.html": ("F · Program badges", G4),
+    "Work34Written.dc.html": ("F · AI-written one-line summary", G5),
+    "Work35Both.dc.html": ("F · Thought, then what it touched", G6),
+    "Work36Things.dc.html": ("F · What it touched, icon-first", G7),
+}
+for n, (t, b) in files6.items():
+    open(os.path.join(OUT, n), "w").write(page(t, W, H, CSS, b))
+print("ok", list(files6))
