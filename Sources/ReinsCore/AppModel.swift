@@ -128,7 +128,10 @@ final class AppModel {
         case .settings: page = "settings"
         case .allChats: page = "all-chats"
         }
-        let window = NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible && $0.contentView != nil }
+        // The chat window, not the menu bar icon's tiny window or a panel.
+        let window = NSApp.windows
+            .filter { $0.isVisible && $0.contentView != nil && !($0 is NSPanel) && $0.frame.width >= 600 }
+            .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
         var drafts: [String: Draft] = [:]
         for chat in chats where !chat.draft.isEmpty || !chat.draftImages.isEmpty {
             guard let key = chat.isUntouched ? "new" : chat.sessionFile else { continue }

@@ -169,13 +169,14 @@ private struct FoldedLine: View {
         let failed = steps.contains { $0.status == .failed }
         Button(action: toggle) {
             HStack(spacing: 8) {
-                Image(systemName: "sparkle")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(Theme.tertiary)
+                // A finished run: a check, or a mark if a step failed.
+                Image(systemName: failed ? "exclamationmark.circle" : "checkmark.circle")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(failed ? Theme.danger.opacity(0.85) : Theme.secondary)
                     .frame(width: 16)
                 Text(label)
                     .font(.system(size: 13))
-                    .foregroundStyle(hovered ? Theme.ink : Theme.secondary)
+                    .foregroundStyle(hovered ? Theme.ink : Theme.body.opacity(0.85))
                     .lineLimit(1)
                     .help(StepText.summary(steps))
                     .contentTransition(.opacity)
@@ -190,11 +191,6 @@ private struct FoldedLine: View {
                         .font(.system(size: 12.5))
                         .monospacedDigit()
                         .foregroundStyle(Theme.tertiary)
-                }
-                if failed {
-                    Image(systemName: "exclamationmark.circle")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.danger.opacity(0.85))
                 }
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .bold))
@@ -283,15 +279,16 @@ private struct ThoughtLine: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .disabled(running || step.text.isEmpty)
+            .disabled(running || StepText.afterGist(step.text).isEmpty)
             .onHover { hovered = $0 }
 
             if running, !step.text.isEmpty {
                 ThinkingStream(text: step.text)
                     .padding(.leading, 24)
                     .padding(.top, 2)
-            } else if isOpen {
-                Text(StepText.markdown(step.text.trimmingCharacters(in: .whitespacesAndNewlines)))
+            } else if isOpen, !StepText.afterGist(step.text).isEmpty {
+                // The title already says the first sentence; the rest follows.
+                Text(StepText.markdown(StepText.afterGist(step.text)))
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.tertiary)
                     .lineSpacing(3)
@@ -573,6 +570,18 @@ enum StepText {
         let firstLine = trimmed.split(separator: "\n").first.map(String.init) ?? trimmed
         if let end = firstLine.range(of: ". ") { return String(firstLine[..<end.lowerBound]) + "." }
         return firstLine
+    }
+
+    /// A thought's text without the sentence its title already shows.
+    static func afterGist(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let firstLine = trimmed.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? trimmed
+        // The title is the first sentence of the first line, or the whole line.
+        if let end = firstLine.range(of: ". ") {
+            let rest = trimmed[end.upperBound...]
+            return String(rest).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return String(trimmed.dropFirst(firstLine.count)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// Inline markdown (bold, italics, `code`, links) with line breaks kept.

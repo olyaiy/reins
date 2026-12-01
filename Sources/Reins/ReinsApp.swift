@@ -10,6 +10,7 @@ struct ReinsApp: App {
     @ViewState private var model = AppModel()
 
     init() {
+        OverlayScrollers.install()
         LiveReload.shared.start(
             with: UIRoot(make: ReinsUI.makeRootView),
             watch: LiveReload.isAvailable && UserDefaults.standard.object(forKey: "liveReload") as? Bool ?? true
