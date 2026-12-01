@@ -49,10 +49,24 @@ struct ChatWell: View {
         }
     }
 
+    /// Space above a message. Narration, steps and the answer of one reply
+    /// sit close together; a new turn gets room to breathe.
+    static func gap(before index: Int, in messages: [ChatMessage]) -> CGFloat {
+        guard index > 0 else { return 0 }
+        if messages[index].role == .user || messages[index - 1].role == .user { return 32 }
+        return 14
+    }
+
+    /// The last piece of a reply, which carries the copy button.
+    static func endsTurn(_ index: Int, in messages: [ChatMessage]) -> Bool {
+        messages[index].role == .user || index == messages.count - 1 || messages[index + 1].role == .user
+    }
+
     private var transcript: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 24) {
-                ForEach(chat.messages) { message in
+            LazyVStack(alignment: .leading, spacing: 0) {
+                let messages = chat.messages
+                ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                     Group {
                         if message.role == .work {
                             // Live while a step runs, or while this is the newest
@@ -67,18 +81,23 @@ struct ChatWell: View {
                             )
                             .equatable()
                         } else {
-                            MessageRow(message: message, edit: message.role == .user ? { text, images in
+                            MessageRow(message: message,
+                                       showActions: Self.endsTurn(index, in: messages),
+                                       edit: message.role == .user ? { text, images in
                                 chat.edit(message, text: text, images: images)
                             } : nil)
                             .equatable()
                         }
                     }
+                    .padding(.top, Self.gap(before: index, in: messages))
                     .transition(.opacity.combined(with: .offset(y: 8)))
                 }
             }
             .animation(.easeOut(duration: 0.22), value: chat.messages.count)
             .padding(.horizontal, 28)
-            .padding(.vertical, 18)
+            .padding(.top, 18)
+            // Room for the last reply's copy button, which hangs below it.
+            .padding(.bottom, 40)
             .frame(maxWidth: columnWidth)
             .frame(maxWidth: .infinity)
         }
@@ -154,6 +173,8 @@ struct WellHeader<Detail: View, Trailing: View>: View {
 
 private struct MessageRow: View, Equatable {
     let message: ChatMessage
+    /// Whether this message shows its copy and edit buttons on hover.
+    var showActions = true
     /// For your messages: send a new version in place of this one.
     var edit: ((String, [ImageAttachment]) -> Void)?
     @ViewState private var editing = false
@@ -163,7 +184,7 @@ private struct MessageRow: View, Equatable {
 
     /// Only the message being written changes; the rest skip redrawing.
     nonisolated static func == (a: MessageRow, b: MessageRow) -> Bool {
-        a.message.id == b.message.id && a.message.isStreaming == b.message.isStreaming
+        a.message.id == b.message.id && a.message.isStreaming == b.message.isStreaming && a.showActions == b.showActions
             && a.message.text.utf8.count == b.message.text.utf8.count && a.message.images.count == b.message.images.count
     }
     @ViewState private var hovered = false
@@ -262,19 +283,23 @@ private struct MessageRow: View, Equatable {
                     if !message.text.isEmpty {
                         userBubble
                     }
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.leading, 90)
+                .contentShape(.rect)
+                .onHover { hovered = $0 }
+                // The buttons hang in the gap below, taking no room.
+                .overlay(alignment: .bottomTrailing) {
                     if edit != nil {
                         HStack(spacing: 2) {
                             IconButton(systemImage: "doc.on.doc", label: "Copy message", size: 26) { copyToPasteboard(message.text) }
                             IconButton(systemImage: "pencil", label: "Edit message", size: 26) { startEditing() }
                         }
                         .opacity(hovered ? 1 : 0)
-                        .padding(.top, -4)
+                        .onHover { if $0 { hovered = true } }
+                        .offset(y: 29)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.leading, 90)
-                .contentShape(.rect)
-                .onHover { hovered = $0 }
             }
 
         case .assistant:
@@ -293,19 +318,22 @@ private struct MessageRow: View, Equatable {
                             .equatable()
                     }
                 }
-                if !message.isStreaming && !message.text.isEmpty {
-                    HStack(spacing: 2) {
-                        IconButton(systemImage: "doc.on.doc", label: "Copy reply", size: 26) {
-                            copyToPasteboard(message.text)
-                        }
-                    }
-                    .opacity(hovered ? 1 : 0)
-                    .padding(.top, -4)
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
             .onHover { hovered = $0 }
+            // Only the end of a reply has a copy button, and it hangs in the
+            // gap below instead of pushing the next message down.
+            .overlay(alignment: .bottomLeading) {
+                if showActions && !message.isStreaming && !message.text.isEmpty {
+                    IconButton(systemImage: "doc.on.doc", label: "Copy reply", size: 26) {
+                        copyToPasteboard(message.text)
+                    }
+                    .opacity(hovered ? 1 : 0)
+                    .onHover { if $0 { hovered = true } }
+                    .offset(x: -6, y: 29)
+                }
+            }
 
         case .work:
             EmptyView()
