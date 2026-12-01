@@ -559,21 +559,23 @@ private struct Composer: View {
             if large {
                 VStack(alignment: .leading, spacing: 4) {
                     QueuedStrip(queued: chat.queued)
-                    if !chat.draftCommands.isEmpty {
-                        CommandChips(commands: Bindable(chat).draftCommands)
-                            .padding(.horizontal, 6)
-                            .padding(.top, 6)
-                    }
                     if !attachments.isEmpty {
                         AttachmentStrip(attachments: Bindable(chat).draftImages, warning: imageWarning)
                             .padding(.horizontal, 6)
                             .padding(.top, 6)
                     }
-                    field
-                        .font(.system(size: 16))
-                        .lineLimit(3...12)
-                        .padding(.horizontal, 8)
-                        .padding(.top, 8)
+                    // Picked skills sit in the line, right before the words.
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if !chat.draftCommands.isEmpty {
+                            CommandChips(commands: Bindable(chat).draftCommands)
+                                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+                        }
+                        field
+                            .font(.system(size: 16))
+                            .lineLimit(3...12)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.top, 8)
                     HStack(spacing: 6) {
                         addMenu
                         Spacer(minLength: 0)
@@ -590,11 +592,6 @@ private struct Composer: View {
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     QueuedStrip(queued: chat.queued)
-                    if !chat.draftCommands.isEmpty {
-                        CommandChips(commands: Bindable(chat).draftCommands)
-                            .padding(.horizontal, 4)
-                            .padding(.top, 4)
-                    }
                     if !attachments.isEmpty {
                         AttachmentStrip(attachments: Bindable(chat).draftImages, warning: imageWarning)
                             .padding(.horizontal, 4)
@@ -602,6 +599,10 @@ private struct Composer: View {
                     }
                     HStack(alignment: .bottom, spacing: 6) {
                         addMenu
+                        if !chat.draftCommands.isEmpty {
+                            CommandChips(commands: Bindable(chat).draftCommands)
+                                .padding(.vertical, 3)
+                        }
                         field
                             .font(.system(size: 15))
                             .lineLimit(1...10)

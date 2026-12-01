@@ -1,5 +1,7 @@
 import PiKit
 import SwiftUI
+import UniformTypeIdentifiers
+import AppKit
 @testable import ReinsCore
 
 /// What the agent did between pieces of its reply: thinking and tool calls.
@@ -40,8 +42,8 @@ struct WorkGroupView: View, Equatable {
         return list
     }
 
-    /// What the run found, once written; until then its last thought, which
-    /// usually says the same in more words; failing that, what it did.
+    /// What the run was for, once written; until then its last thought;
+    /// failing that, what it did.
     private func outcome(_ steps: [WorkStep]) -> String {
         if let key = RunOutcomes.key(for: steps), let line = RunOutcomes.shared.line(for: key) { return line }
         if let thought = steps.last(where: { $0.kind == .thinking && !$0.text.isEmpty }) { return StepText.gist(thought.text) }
@@ -178,6 +180,11 @@ private struct FoldedLine: View {
                     .help(StepText.summary(steps))
                     .contentTransition(.opacity)
                     .animation(.easeOut(duration: 0.25), value: label)
+                let touched = TouchedItem.from(steps)
+                if !touched.isEmpty {
+                    TouchedIcons(items: touched)
+                        .padding(.leading, 2)
+                }
                 if let time = StepText.totalTime(steps) {
                     Text(time)
                         .font(.system(size: 12.5))
@@ -652,5 +659,156 @@ enum StepText {
     private static func quoted(_ text: String?) -> String {
         guard let text, !text.isEmpty else { return "" }
         return "“\(firstLine(text))”"
+    }
+}
+
+// MARK: What a run touched
+
+/// Something a run worked on, shown as a small icon on its fold line.
+enum TouchedItem: Hashable {
+    case file(String)
+    case app(String)
+    case web(String)
+    case symbol(String, help: String)
+
+    var help: String {
+        switch self {
+        case .file(let path): (path as NSString).abbreviatingWithTildeInPath
+        case .app(let path): ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        case .web(let host): host
+        case .symbol(_, let help): help
+        }
+    }
+
+    /// Files, programs, sites and tools from a run's steps, first seen first.
+    static func from(_ steps: [WorkStep]) -> [TouchedItem] {
+        var items: [TouchedItem] = []
+        func add(_ item: TouchedItem) { if !items.contains(item) { items.append(item) } }
+        for step in steps {
+            guard case .tool(let name) = step.kind else { continue }
+            let args = step.arguments
+            for value in args.values { for host in hosts(in: value) { add(.web(host)) } }
+            switch name {
+            case "read", "write", "edit", "ls":
+                if let path = args["path"], !path.isEmpty { add(.file((path as NSString).expandingTildeInPath)) }
+            case "grep", "find":
+                add(.symbol("magnifyingglass", help: "Searched files"))
+            case "bash":
+                let program = Self.program(in: args["command"] ?? "")
+                if let app = Self.app(named: program) { add(.app(app)) }
+                else if !program.isEmpty { add(.symbol("terminal", help: program)) }
+            default:
+                if name.hasPrefix("mcp__") {
+                    let server = name.dropFirst(5).components(separatedBy: "__").first ?? name
+                    add(.symbol("puzzlepiece.extension", help: server))
+                } else {
+                    add(.symbol("wrench.and.screwdriver", help: name))
+                }
+            }
+        }
+        return items
+    }
+
+    /// The program a shell command runs, past any `cd … &&` and env settings.
+    private static func program(in command: String) -> String {
+        let parts = command.components(separatedBy: CharacterSet(charactersIn: "&|;"))
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("cd ") }
+        guard let first = parts.first else { return "" }
+        let words = first.split(separator: " ").drop { $0.contains("=") }
+        return words.first.map { ($0.description as NSString).lastPathComponent } ?? ""
+    }
+
+    private nonisolated(unsafe) static var appCache: [String: String?] = [:]
+
+    /// A Mac app with the program's name, like `aside` → Aside.app.
+    private static func app(named program: String) -> String? {
+        guard !program.isEmpty else { return nil }
+        if let cached = appCache[program] { return cached }
+        let found = ["/Applications", "/System/Applications", NSHomeDirectory() + "/Applications"].lazy
+            .compactMap { folder -> String? in
+                let items = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+                return items.first { ($0 as NSString).deletingPathExtension.lowercased() == program.lowercased() && $0.hasSuffix(".app") }
+                    .map { folder + "/" + $0 }
+            }.first
+        appCache[program] = found
+        return found
+    }
+
+    private static func hosts(in text: String) -> [String] {
+        guard text.contains("http") else { return [] }
+        let pattern = #"https?://([A-Za-z0-9.-]+)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let range = NSRange(text.startIndex..., in: text)
+        return regex.matches(in: text, range: range).compactMap { match in
+            Range(match.range(at: 1), in: text).map { String(text[$0]) }
+        }
+    }
+}
+
+/// Up to five icons, overlapping a little, then "+N".
+struct TouchedIcons: View {
+    let items: [TouchedItem]
+    private static let shown = 5
+
+    var body: some View {
+        HStack(spacing: -3) {
+            ForEach(Array(items.prefix(Self.shown).enumerated()), id: \.element) { index, item in
+                TouchedIcon(item: item)
+                    .zIndex(Double(Self.shown - index))
+            }
+            if items.count > Self.shown {
+                Text("+\(items.count - Self.shown)")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Theme.tertiary)
+                    .padding(.leading, 6)
+            }
+        }
+        .help(items.map(\.help).joined(separator: "\n"))
+    }
+}
+
+private struct TouchedIcon: View {
+    let item: TouchedItem
+    private nonisolated(unsafe) static var iconCache: [String: NSImage] = [:]
+
+    var body: some View {
+        // Bare icons, no badge: files and apps as Finder draws them,
+        // everything else as a plain symbol.
+        Group {
+            switch item {
+            case .file(let path):
+                Image(nsImage: Self.icon(path))
+                    .resizable().interpolation(.high)
+                    .frame(width: 16, height: 16)
+            case .app(let path):
+                Image(nsImage: Self.icon(path))
+                    .resizable().interpolation(.high)
+                    .frame(width: 17, height: 17)
+            case .web:
+                Image(systemName: "globe")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(Theme.secondary)
+            case .symbol(let name, _):
+                Image(systemName: name)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.secondary)
+            }
+        }
+        .frame(width: 17, height: 17)
+    }
+
+    /// Finder's icon for a file or app; for a file that's gone, its type's.
+    private static func icon(_ path: String) -> NSImage {
+        if let cached = iconCache[path] { return cached }
+        let image: NSImage
+        if FileManager.default.fileExists(atPath: path) {
+            image = NSWorkspace.shared.icon(forFile: path)
+        } else {
+            let type = UTType(filenameExtension: (path as NSString).pathExtension) ?? .data
+            image = NSWorkspace.shared.icon(for: type)
+        }
+        iconCache[path] = image
+        return image
     }
 }

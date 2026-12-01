@@ -1,9 +1,8 @@
 import Foundation
 import PiKit
 
-/// One line saying what a stretch of the agent's work found or achieved,
-/// for its fold line: "Found HW11: 13 questions, 37 points", rather than
-/// "Ran 5 commands".
+/// A few words naming what a stretch of the agent's work was for, for its
+/// fold line: "Finding quiz material", rather than "Ran 5 commands".
 ///
 /// A fast, cheap model the person already has writes it once the run is
 /// over, from the question, the steps and what the agent said next. Lines
@@ -36,7 +35,7 @@ final class RunOutcomes {
     nonisolated static func key(for steps: [WorkStep]) -> String? {
         let tools = steps.filter { $0.kind != .thinking }
         guard let first = tools.first else { return nil }
-        return "\(first.id)#\(tools.count)"
+        return "goal|\(first.id)#\(tools.count)"
     }
 
     func line(for key: String) -> String? { lines[key] }
@@ -110,7 +109,7 @@ final class RunOutcomes {
 
         Right after, it said: \(clip(after, 300))
 
-        Write the outcome of this stretch of work as one line of at most 9 words: what the work itself found, learned, made or changed. It sits just above what the agent said, so don't repeat or describe that. Past tense, start with a verb, be specific (names, numbers). No period, no quotes, no preamble.
+        Name the objective of this stretch of work, what the agent was trying to do, in 2 to 5 words: a phrase starting with an -ing verb, in sentence case, like "Finding quiz material" or "Checking the camera connection". Be specific to this work. No period, no quotes, no preamble.
         """
     }
 
@@ -122,7 +121,7 @@ final class RunOutcomes {
             "-p", "--no-session", "--no-tools", "--no-extensions", "--no-mcp", "--no-skills",
             "--no-prompt-templates", "--no-themes", "--no-context-files",
             "--model", model.id, "--thinking", "off",
-            "--system-prompt", "You write one short, specific line. Nothing else.",
+            "--system-prompt", "You name what a piece of work was for, in a few words. Nothing else.",
             prompt,
         ]
         process.currentDirectoryURL = FileManager.default.temporaryDirectory
@@ -138,7 +137,7 @@ final class RunOutcomes {
                     .split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
                     .last { !$0.isEmpty } ?? ""
                 let line = text.trimmingCharacters(in: CharacterSet(charactersIn: "\"'`.* "))
-                continuation.resume(returning: line.count > 90 ? String(line.prefix(90)) + "…" : line)
+                continuation.resume(returning: line.count > 60 ? String(line.prefix(60)) + "…" : line)
             }
             do { try process.run() } catch { continuation.resume(returning: nil) }
         }
