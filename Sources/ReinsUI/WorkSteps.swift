@@ -44,12 +44,15 @@ struct WorkGroupView: View, Equatable {
                 }
             }
             if isLive || expanded {
+                let groups = StepGroup.make(steps)
                 VStack(alignment: .leading, spacing: 14) {
-                    ForEach(StepGroup.make(steps)) { group in
+                    ForEach(groups) { group in
                         GroupView(group: group, open: $open)
                     }
                 }
-                .padding(.top, isLive ? 0 : 10)
+                // Opening tools hang straight from the fold or Working line,
+                // the way later tools hang from their thought.
+                .padding(.top, groups.first?.thought == nil ? 4 : (isLive ? 0 : 10))
                 .transition(.opacity)
             }
         }
@@ -58,7 +61,7 @@ struct WorkGroupView: View, Equatable {
 }
 
 /// A thought and the tools it led to. Tools before any thought form a group
-/// with no thought of its own.
+/// with no thought of its own, which hangs from the fold or Working line.
 struct StepGroup: Identifiable {
     var thought: WorkStep?
     var tools: [WorkStep] = []
@@ -186,10 +189,13 @@ private struct GroupView: View {
             if !group.tools.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(group.tools) { tool in
-                        ToolLine(step: tool, isOpen: open.contains(tool.id), guided: group.thought != nil) { flip(tool.id) }
+                        ToolLine(step: tool, isOpen: open.contains(tool.id), guided: true) { flip(tool.id) }
                     }
                 }
-                .padding(.leading, group.thought == nil ? 0 : 22)
+                // Tools before any thought belong to the line above the
+                // outline (the fold or Working line), so they're indented and
+                // guided like any others.
+                .padding(.leading, 22)
                 .padding(.top, group.thought == nil ? 0 : 5)
             }
         }
