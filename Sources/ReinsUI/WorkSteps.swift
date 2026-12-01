@@ -11,11 +11,19 @@ import SwiftUI
 /// folds into one plain line saying what was done; click it to see the
 /// outline again. No boxes anywhere: hovering only brightens text.
 struct WorkGroupView: View, Equatable {
+    @Environment(AppModel.self) private var model
     let message: ChatMessage
     let isLive: Bool
+    /// What was asked, and what the agent said right after: what the
+    /// outcome line is written from.
+    var question = ""
+    /// Nil while the text after the run is still being written.
+    var after: String? = ""
+    var models: [PiModel] = []
 
     nonisolated static func == (a: WorkGroupView, b: WorkGroupView) -> Bool {
         a.message.id == b.message.id && a.message.revision == b.message.revision && a.isLive == b.isLive
+            && a.after == b.after && a.models.count == b.models.count
     }
 
     @ViewState private var expanded = false
@@ -32,6 +40,20 @@ struct WorkGroupView: View, Equatable {
         return list
     }
 
+    /// What the run found, once written; until then its last thought, which
+    /// usually says the same in more words; failing that, what it did.
+    private func outcome(_ steps: [WorkStep]) -> String {
+        if let key = RunOutcomes.key(for: steps), let line = RunOutcomes.shared.line(for: key) { return line }
+        if let thought = steps.last(where: { $0.kind == .thinking && !$0.text.isEmpty }) { return StepText.gist(thought.text) }
+        return StepText.summary(steps)
+    }
+
+    private func requestOutcome(_ steps: [WorkStep]) {
+        guard !isLive, let after, steps.contains(where: { $0.kind != .thinking }) else { return }
+        RunOutcomes.shared.request(steps: steps, question: question, after: after, models: models,
+                                   executable: model.preferences.executablePath)
+    }
+
     var body: some View {
         let steps = steps
         VStack(alignment: .leading, spacing: 0) {
@@ -39,9 +61,11 @@ struct WorkGroupView: View, Equatable {
                 LiveHeader(steps: steps)
                     .padding(.bottom, 6)
             } else {
-                FoldedLine(steps: steps, expanded: expanded) {
+                FoldedLine(steps: steps, label: outcome(steps), expanded: expanded) {
                     withAnimation(.snappy(duration: 0.18)) { expanded.toggle() }
                 }
+                .onAppear { requestOutcome(steps) }
+                .onChange(of: after) { _, _ in requestOutcome(steps) }
             }
             if isLive || expanded {
                 let groups = StepGroup.make(steps)
@@ -133,6 +157,8 @@ private struct LiveHeader: View {
 /// One plain line once the reply is done: what was done, and how long.
 private struct FoldedLine: View {
     let steps: [WorkStep]
+    /// What the run came to: "Found HW11: 13 questions, 37 points".
+    let label: String
     let expanded: Bool
     let toggle: () -> Void
     @ViewState private var hovered = false
@@ -145,10 +171,13 @@ private struct FoldedLine: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Theme.tertiary)
                     .frame(width: 16)
-                Text(StepText.summary(steps))
+                Text(label)
                     .font(.system(size: 13))
                     .foregroundStyle(hovered ? Theme.ink : Theme.secondary)
                     .lineLimit(1)
+                    .help(StepText.summary(steps))
+                    .contentTransition(.opacity)
+                    .animation(.easeOut(duration: 0.25), value: label)
                 if let time = StepText.totalTime(steps) {
                     Text(time)
                         .font(.system(size: 12.5))

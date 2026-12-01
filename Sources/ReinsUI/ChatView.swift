@@ -57,6 +57,14 @@ struct ChatWell: View {
         return 14
     }
 
+    /// What the agent said right after a run, for its outcome line; nil
+    /// while that's still being written.
+    static func textAfter(_ index: Int, in messages: [ChatMessage]) -> String? {
+        guard let next = messages[(index + 1)...].first(where: { $0.role != .work }) else { return "" }
+        if next.role == .assistant { return next.isStreaming ? nil : next.text }
+        return ""
+    }
+
     /// The last piece of a reply, which carries the copy button.
     static func endsTurn(_ index: Int, in messages: [ChatMessage]) -> Bool {
         messages[index].role == .user || index == messages.count - 1 || messages[index + 1].role == .user
@@ -77,7 +85,10 @@ struct ChatWell: View {
                                 // tool still running (thinking can't be trusted to
                                 // report its end, so it doesn't count).
                                 isLive: (chat.isRunning && message.id == chat.messages.last?.id)
-                                    || message.steps.contains { $0.status == .running && $0.kind != .thinking }
+                                    || message.steps.contains { $0.status == .running && $0.kind != .thinking },
+                                question: messages[..<index].last { $0.role == .user }?.text ?? "",
+                                after: Self.textAfter(index, in: messages),
+                                models: chat.availableModels
                             )
                             .equatable()
                         } else {
