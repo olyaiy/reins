@@ -491,3 +491,92 @@ files4 = {
 for n, (t, b) in files4.items():
     open(os.path.join(OUT, n), "w").write(page(t, W, H, CSS, b))
 print("ok", list(files4))
+
+# ───────────────────────── Round 5 ─────────────────────────
+# Tools that come before any thought: lining them up with the rest.
+# Real content from an opened "Ran 5 commands" fold.
+def cmd(t, meta=""): return ("bash", TERM, "Ran", t, meta, 0.3, None)
+PRE = [cmd("cat ~/.agents/skills/aside-browser/SKILL.md"), cmd("ls ~/.agents/skills/aside-browser/"), cmd("cd ~ && aside guide 2>&1 | head -200")]
+TH1 = ("think", SPARK, "Thought", "", "2s", 2, "Let me check the page.")
+TH2 = ("think", SPARK, "Thought", "", "", 1, "Let me open the URL and see what the assessment is.")
+TH3 = ("think", SPARK, "Thought", "", "2s", 2, "This is a homework assignment (HW11) for PHYS 200 at a university — 37 points, 13 questions, worth…")
+T1 = [cmd("cd ~ && aside guide repl 2>&1 | head -300")]
+T2 = [cmd("aside repl \"…openTab('https://us.prairielearn.com/…')\"")]
+HW = "This is PHYS 200 HW11 (homework, 37 pts, unlimited credit until Fri Dec 4). I'll work through each question with you and explain the reasoning as I go. Let me start."
+Q = "Open my PHYS 200 homework and tell me what it is."
+
+def fold_head(label="Ran 5 commands", secs="5s", icon=SPARK, guide_below=False):
+    return f'''<div style="display:flex;align-items:center;gap:8px;height:26px;font-size:13px">
+      <span style="display:inline-flex;color:#86827A;width:16px;justify-content:center">{ic(icon,13)}</span>
+      <span style="color:#CFCBC4">{label}</span><span style="color:#6E6B65">{secs}</span>
+      <span style="display:inline-flex;color:#A19D95">{ic(CHEVD,11,2.4)}</span></div>'''
+
+def thought_row(th, label_style=False):
+    col = "#CFCBC4" if label_style else "#A19D95"
+    return f'''<div style="display:flex;align-items:center;gap:8px;height:26px;font-size:13px">
+      <span style="display:inline-flex;color:#8C8880;width:16px;justify-content:center">{ic(SPARK,13)}</span>
+      <span style="color:{col};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;{"font-weight:500;" if label_style else ""}">{th[6]}</span>
+      <span style="margin-left:auto;font-size:11.5px;color:#5E5B55;padding-left:12px">{th[4]}</span></div>'''
+
+def tools_block(tools, indent=22, guide=True, dashed=False):
+    rows = ''.join(d_tool(t) for t in tools)
+    g = f'box-shadow:inset 1px 0 0 {GUIDE};' if guide and not dashed else ''
+    dash = f'background-image:linear-gradient(rgba(255,255,255,0.10) 50%, transparent 50%);background-size:1px 4px;background-repeat:repeat-y;' if dashed else ''
+    pad = indent - 6
+    return f'<div style="margin:3px 0 10px {6 if indent else 0}px;padding-left:{pad if indent else 0}px;{g}{dash}">{rows}</div>'
+
+def flat_tool(t):
+    # tool whose icon sits in the 16pt sparkle column
+    return f'''<div style="display:flex;align-items:center;gap:8px;height:24px;font-size:12.5px">
+      <span style="display:inline-flex;color:#86827A;width:16px;justify-content:center">{ic(t[1],12)}</span>
+      <span style="color:#BDB9B1">{t[2]}</span><span class="tg" style="font-size:11.5px;color:#86827A">{t[3]}</span></div>'''
+
+def ans(): return f'<div class="ans" style="margin-top:18px"><p>{HW}</p></div>'
+def bubble(top):
+    return f'''<div style="position:absolute;right:{(W-COLW)//2}px;top:{top}px;max-width:520px;padding:11px 15px;border-radius:16px;background:#2A2927;font-size:15px;line-height:1.5;color:#ECE9E3">{Q}</div>'''
+def board(inner, why): return scene(bubble(70), why, title="PHYS 200 homework") .replace('<div class="why">', col(150, inner) + composer() + '<div class="why">', 1)
+
+# F1 · An implicit first row parents the opening tools
+f1 = (fold_head() + f'<div style="height:6px"></div>'
+      + thought_row(("think", SPARK, "", "", "", 0, "Looked around first")).replace('#A19D95', '#8C8880')
+      + tools_block(PRE) + thought_row(TH1) + tools_block(T1) + thought_row(TH2) + tools_block(T2) + thought_row(TH3) + ans())
+F1 = board(f1, "Tools that come before any thought get a quiet made-up parent, “Looked around first”, so every tool hangs from something and the whole outline shares one indent.")
+
+# F2 · Always indent tools; the guide only when a thought owns them
+f2 = (fold_head() + f'<div style="height:6px"></div>'
+      + tools_block(PRE, guide=False) + thought_row(TH1) + tools_block(T1) + thought_row(TH2) + tools_block(T2) + thought_row(TH3) + ans())
+F2 = board(f2, "Tools are always indented the same amount. Under a thought they get the guide line; the opening ones simply don't. Smallest change, everything lines up.")
+
+# F3 · Icons share the sparkle column; thoughts read as section labels
+f3 = (fold_head() + f'<div style="height:6px"></div>'
+      + ''.join(flat_tool(t) for t in PRE) + '<div style="height:10px"></div>'
+      + thought_row(TH1, label_style=True) + flat_tool(T1[0]) + '<div style="height:10px"></div>'
+      + thought_row(TH2, label_style=True) + flat_tool(T2[0]) + '<div style="height:10px"></div>'
+      + thought_row(TH3, label_style=True) + ans())
+F3 = board(f3, "No indents at all. Every icon sits in the same column; thoughts are brighter and act as section labels, with a little air above each.")
+
+# F4 · One rail for everything
+def rail_row(icon, body, last=False, bright=False):
+    line = '' if last else '<span style="position:absolute;left:8px;top:19px;bottom:-5px;width:1px;background:rgba(255,255,255,0.10)"></span>'
+    return f'''<div style="position:relative;display:flex;align-items:center;gap:8px;min-height:24px;padding-left:24px;font-size:12.5px">{line}
+      <span style="position:absolute;left:0;top:4px;width:17px;height:17px;display:inline-flex;align-items:center;justify-content:center;background:{BG};color:{"#A19D95" if bright else "#86827A"}">{ic(icon,12)}</span>{body}</div>'''
+def rt(t): return f'<span style="color:#BDB9B1">{t[2]}</span><span class="tg" style="font-size:11.5px;color:#86827A">{t[3]}</span>'
+def rth(th): return f'<span style="color:#CFCBC4;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{th[6]}</span><span style="margin-left:auto;font-size:11.5px;color:#5E5B55;padding-left:12px">{th[4]}</span>'
+rows = [(t[1], rt(t), False) for t in PRE] + [(SPARK, rth(TH1), True), (TERM, rt(T1[0]), False), (SPARK, rth(TH2), True), (TERM, rt(T2[0]), False), (SPARK, rth(TH3), True)]
+f4 = fold_head() + '<div style="height:6px"></div>' + ''.join(rail_row(i, b, last=(k == len(rows)-1), bright=br) for k, (i, b, br) in enumerate(rows)) + ans()
+F4 = board(f4, "One hairline runs down the left with every step on it, thought or tool. Order is the only structure; nothing needs a parent, so nothing can be misaligned.")
+
+# F5 · The fold line itself owns the opening tools
+f5 = (fold_head() + tools_block(PRE) + thought_row(TH1) + tools_block(T1) + thought_row(TH2) + tools_block(T2) + thought_row(TH3) + ans())
+F5 = board(f5, "The opening tools hang from the fold line above them, exactly like tools hang from a thought. While it's live, the Working line plays the same part. No made-up rows.")
+
+files5 = {
+    "Work25Parent.dc.html": ("E · A quiet first parent", F1),
+    "Work26Indent.dc.html": ("E · Always indent, guide when owned", F2),
+    "Work27Column.dc.html": ("E · One icon column, thoughts as labels", F3),
+    "Work28Rail.dc.html": ("E · One rail for everything", F4),
+    "Work29Header.dc.html": ("E · The fold line owns the opening tools", F5),
+}
+for n, (t, b) in files5.items():
+    open(os.path.join(OUT, n), "w").write(page(t, W, H, CSS, b))
+print("ok", list(files5))
