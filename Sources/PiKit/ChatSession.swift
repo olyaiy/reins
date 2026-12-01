@@ -88,6 +88,11 @@ public final class ChatSession: Identifiable {
     /// leaving the chat and coming back finds it as it was.
     public var draft = ""
     public var draftImages: [ImageAttachment] = []
+    /// Skills and commands picked from the slash menu for the next message.
+    public var draftCommands: [PiCommand] = []
+    /// What this chat's Pi can run with a slash: skills, prompt templates,
+    /// extension commands.
+    public private(set) var commands: [PiCommand] = []
     /// Time from pressing send to the first visible token of the last reply.
     public private(set) var timeToFirstToken: Duration?
 
@@ -113,6 +118,7 @@ public final class ChatSession: Identifiable {
             self.pi = pi
             pi.send(["type": "get_state"])
             pi.send(["type": "get_available_models"])
+            pi.send(["type": "get_commands"])
             pi.send(["type": "get_available_thinking_levels"])
             if isResumed { pi.send(["type": "get_messages"]) }
             Task { [weak self] in
@@ -163,6 +169,35 @@ public final class ChatSession: Identifiable {
 
     public func stop() {
         pi?.send(["type": "abort"])
+    }
+
+    /// An edit to a message already sent: which one, and what it becomes.
+    private struct PendingEdit {
+        var messageID: UUID
+        var userIndex: Int
+        var text: String
+        var images: [ImageAttachment]
+        var waitingForStop: Bool
+        var entryID: String?
+    }
+    @ObservationIgnored private var pendingEdit: PendingEdit?
+
+    /// Rewrites a message you sent: the chat goes back to just before it
+    /// and continues from the new version. Pi forks the session there, so
+    /// the original conversation stays saved as its own chat.
+    public func edit(_ message: ChatMessage, text: String, images: [ImageAttachment]) {
+        guard let pi, let position = messages.firstIndex(where: { $0.id == message.id }),
+              messages[position].role == .user
+        else { return }
+        let userIndex = messages[..<position].filter { $0.role == .user }.count
+        pendingEdit = PendingEdit(messageID: message.id, userIndex: userIndex, text: text, images: images,
+                                  waitingForStop: isRunning)
+        if isRunning {
+            queued.removeAll()
+            pi.send(["type": "abort"])
+        } else {
+            pi.send(["type": "get_fork_messages"])
+        }
     }
 
     public func setModel(_ model: PiModel) {
@@ -358,6 +393,11 @@ public final class ChatSession: Identifiable {
                 finishRun()
                 // Anything still waiting was dropped, for example by Stop.
                 queued.removeAll()
+                // A stopped run that was in the way of an edit.
+                if pendingEdit?.waitingForStop == true {
+                    pendingEdit?.waitingForStop = false
+                    pi?.send(["type": "get_fork_messages"])
+                }
                 onSettled?()
                 // The session file exists once the first request has been made.
                 if sessionFile == nil { pi?.send(["type": "get_state"]) }
@@ -371,6 +411,31 @@ public final class ChatSession: Identifiable {
                     autoCompaction = state.autoCompaction ?? autoCompaction
                 case .models(let models):
                     availableModels = models
+                case .forkPoints(let points):
+                    guard var edit = pendingEdit, !edit.waitingForStop else { break }
+                    guard points.indices.contains(edit.userIndex) else {
+                        pendingEdit = nil
+                        messages.append(ChatMessage(role: .error, text: "Couldn't find that message to edit."))
+                        break
+                    }
+                    edit.entryID = points[edit.userIndex]
+                    pendingEdit = edit
+                    pi?.send(["type": "fork", "entryId": points[edit.userIndex]])
+                case .forked(let cancelled):
+                    guard let edit = pendingEdit else { break }
+                    pendingEdit = nil
+                    guard !cancelled else { break }
+                    // The chat now ends just before the edited message.
+                    if let position = messages.firstIndex(where: { $0.id == edit.messageID }) {
+                        messages.removeSubrange(position...)
+                    }
+                    isRunning = false
+                    pi?.send(["type": "get_state"])
+                    send(edit.text, images: edit.images)
+                case .commands(let list):
+                    // Skills first, then templates, then extension commands.
+                    let rank: [PiCommand.Source: Int] = [.skill: 0, .prompt: 1, .`extension`: 2]
+                    commands = list.sorted { (rank[$0.source] ?? 3, $0.title) < (rank[$1.source] ?? 3, $1.title) }
                 case .model(let newModel):
                     model = newModel
                     // Each model supports its own set of thinking levels.
@@ -393,6 +458,7 @@ public final class ChatSession: Identifiable {
                         flush()
                         messages.append(ChatMessage(role: .error, text: error ?? "\(command) failed"))
                         if command == "prompt" { finishRun() }
+                        if command == "fork" || command == "get_fork_messages" { pendingEdit = nil }
                     }
                 }
 

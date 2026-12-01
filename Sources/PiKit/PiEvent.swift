@@ -35,6 +35,42 @@ public enum ResponsePayload: Sendable {
     case model(PiModel)
     case thinkingLevels([String])
     case history([HistoryMessage])
+    case commands([PiCommand])
+    /// Entry ids of the user messages a chat can be forked from, in order.
+    case forkPoints([String])
+    case forked(cancelled: Bool)
+}
+
+/// Something a prompt can start with "/name" to run: a skill, a prompt
+/// template, or an extension's command.
+public struct PiCommand: Identifiable, Sendable, Hashable, Codable {
+    public enum Source: String, Sendable, Codable { case skill, prompt, `extension` }
+    /// What follows the slash, such as "skill:aside-browser".
+    public var name: String
+    public var description: String
+    public var source: Source
+    public var path: String?
+    public var id: String { name }
+
+    /// The name people know it by: "aside-browser", not "skill:aside-browser".
+    public var title: String {
+        name.hasPrefix("skill:") ? String(name.dropFirst(6)) : name
+    }
+
+    public init(name: String, description: String, source: Source, path: String? = nil) {
+        self.name = name
+        self.description = description
+        self.source = source
+        self.path = path
+    }
+
+    init?(_ object: [String: Any]) {
+        guard let name = object["name"] as? String, !name.isEmpty else { return nil }
+        self.name = name
+        self.description = object["description"] as? String ?? ""
+        self.source = Source(rawValue: object["source"] as? String ?? "") ?? .`extension`
+        self.path = (object["sourceInfo"] as? [String: Any])?["path"] as? String
+    }
 }
 
 /// A message from a saved conversation, as `get_messages` returns it.
@@ -227,6 +263,14 @@ extension PiEvent {
             case "get_messages":
                 let messages = data?["messages"] as? [[String: Any]] ?? []
                 payload = .history(messages.compactMap(HistoryMessage.init))
+            case "get_fork_messages":
+                let points = data?["messages"] as? [[String: Any]] ?? []
+                payload = .forkPoints(points.compactMap { $0["entryId"] as? String })
+            case "fork":
+                if object["success"] as? Bool == true { payload = .forked(cancelled: data?["cancelled"] as? Bool ?? false) }
+            case "get_commands":
+                let commands = data?["commands"] as? [[String: Any]] ?? []
+                payload = .commands(commands.compactMap(PiCommand.init))
             default:
                 break
             }

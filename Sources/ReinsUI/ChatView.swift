@@ -67,7 +67,10 @@ struct ChatWell: View {
                             )
                             .equatable()
                         } else {
-                            MessageRow(message: message).equatable()
+                            MessageRow(message: message, edit: message.role == .user ? { text, images in
+                                chat.edit(message, text: text, images: images)
+                            } : nil)
+                            .equatable()
                         }
                     }
                     .transition(.opacity.combined(with: .offset(y: 8)))
@@ -151,6 +154,12 @@ struct WellHeader<Detail: View, Trailing: View>: View {
 
 private struct MessageRow: View, Equatable {
     let message: ChatMessage
+    /// For your messages: send a new version in place of this one.
+    var edit: ((String, [ImageAttachment]) -> Void)?
+    @ViewState private var editing = false
+    @ViewState private var editText = ""
+    @ViewState private var editImages: [ImageAttachment] = []
+    @FocusState private var editFocused: Bool
 
     /// Only the message being written changes; the rest skip redrawing.
     nonisolated static func == (a: MessageRow, b: MessageRow) -> Bool {
@@ -158,6 +167,68 @@ private struct MessageRow: View, Equatable {
             && a.message.text.utf8.count == b.message.text.utf8.count && a.message.images.count == b.message.images.count
     }
     @ViewState private var hovered = false
+
+    private func startEditing() {
+        editText = message.text
+        editImages = message.images.compactMap(ImageImport.normalize)
+        withAnimation(.snappy(duration: 0.18)) { editing = true }
+        DispatchQueue.main.async { editFocused = true }
+    }
+
+    private func submitEdit() {
+        let text = editText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty || !editImages.isEmpty else { return }
+        edit?(text, editImages)
+        editing = false
+    }
+
+    /// Your message, opened for changes: its words, its images (remove one,
+    /// add more), and the new version replaces it from here on.
+    private var editor: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !editImages.isEmpty {
+                AttachmentStrip(attachments: $editImages)
+            }
+            TextField("Message", text: $editText, axis: .vertical)
+                .textFieldStyle(.plain)
+                .font(.system(size: 15))
+                .lineSpacing(3)
+                .lineLimit(1...14)
+                .focused($editFocused)
+                .onSubmit(submitEdit)
+                .onKeyPress(.escape) { editing = false; return .handled }
+            HStack(spacing: 6) {
+                IconButton(systemImage: "photo.badge.plus", label: "Add images", size: 28) {
+                    editImages += ImageImport.choose()
+                }
+                Text("The chat continues from the new version. The original stays in its own chat.")
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(Theme.tertiary)
+                    .lineLimit(2)
+                Spacer(minLength: 8)
+                Button("Cancel") { withAnimation(.snappy(duration: 0.18)) { editing = false } }
+                    .buttonStyle(PressableStyle())
+                    .font(.system(size: 13))
+                    .foregroundStyle(Theme.secondary)
+                    .padding(.horizontal, 10)
+                    .frame(height: 28)
+                    .hoverHighlight(radius: Radius.row)
+                Button(action: submitEdit) {
+                    Label("Send", systemImage: "arrow.up")
+                        .labelStyle(.titleAndIcon)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Theme.well)
+                        .padding(.horizontal, 12)
+                        .frame(height: 28)
+                        .background(Theme.text, in: .rect(cornerRadius: Radius.row, style: .continuous))
+                }
+                .buttonStyle(PressableStyle())
+            }
+        }
+        .padding(12)
+        .background(Theme.raised, in: .rect(cornerRadius: Radius.well, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).strokeBorder(Theme.ink.opacity(0.08)))
+    }
 
     private var userBubble: some View {
         Text(message.text)
@@ -179,16 +250,32 @@ private struct MessageRow: View, Equatable {
     var body: some View {
         switch message.role {
         case .user:
-            VStack(alignment: .trailing, spacing: 8) {
-                if !message.images.isEmpty {
-                    MessageImages(images: message.images)
+            if editing {
+                editor
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.leading, 60)
+            } else {
+                VStack(alignment: .trailing, spacing: 8) {
+                    if !message.images.isEmpty {
+                        MessageImages(images: message.images)
+                    }
+                    if !message.text.isEmpty {
+                        userBubble
+                    }
+                    if edit != nil {
+                        HStack(spacing: 2) {
+                            IconButton(systemImage: "doc.on.doc", label: "Copy message", size: 26) { copyToPasteboard(message.text) }
+                            IconButton(systemImage: "pencil", label: "Edit message", size: 26) { startEditing() }
+                        }
+                        .opacity(hovered ? 1 : 0)
+                        .padding(.top, -4)
+                    }
                 }
-                if !message.text.isEmpty {
-                    userBubble
-                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.leading, 90)
+                .contentShape(.rect)
+                .onHover { hovered = $0 }
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.leading, 90)
 
         case .assistant:
             VStack(alignment: .leading, spacing: 12) {
@@ -323,6 +410,59 @@ private struct Composer: View {
     }
     @ViewState private var paste = PasteMonitor()
     @FocusState private var focused: Bool
+    /// The slash menu's highlighted row, and the word it was closed for.
+    @ViewState private var slashHighlight = 0
+    @ViewState private var slashDismissed: String?
+
+    /// The word being typed, when it starts with a slash: "/asi" → "asi".
+    private var slashQuery: String? {
+        let text = chat.draft
+        guard let last = text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == " " || $0 == "\n" }).last,
+              last.hasPrefix("/"), !last.dropFirst().contains("/") else { return nil }
+        let query = String(last.dropFirst())
+        return slashDismissed == text ? nil : query
+    }
+
+    /// Skills and commands matching what's typed after the slash. Names
+    /// that start with it come first, then ones that contain it anywhere.
+    private var slashMatches: [PiCommand] {
+        guard let query = slashQuery?.lowercased() else { return [] }
+        let chosen = Set(chat.draftCommands.map(\.name))
+        let available = chat.commands.filter { !chosen.contains($0.name) }
+        guard !query.isEmpty else { return available }
+        let starts = available.filter { $0.title.lowercased().hasPrefix(query) || $0.name.lowercased().hasPrefix(query) }
+        let contains = available.filter { command in
+            !starts.contains(command)
+                && (command.name.lowercased().contains(query) || command.description.lowercased().contains(query))
+        }
+        return starts + contains
+    }
+
+    private var slashOpen: Bool { slashQuery != nil && !slashMatches.isEmpty }
+
+    /// Turns the slash word into a chip on the message.
+    private func pickCommand(_ command: PiCommand) {
+        var text = chat.draft
+        if let range = text.range(of: "/" + (slashQuery ?? ""), options: .backwards) {
+            text.removeSubrange(range)
+        }
+        chat.draft = text
+        if !chat.draftCommands.contains(command) { chat.draftCommands.append(command) }
+        slashHighlight = 0
+        focused = true
+    }
+
+    private func slashKey(_ key: PasteMonitor.Key) -> Bool {
+        guard slashOpen else { return false }
+        let matches = slashMatches
+        switch key {
+        case .up: slashHighlight = max(0, slashHighlight - 1)
+        case .down: slashHighlight = min(matches.count - 1, slashHighlight + 1)
+        case .enter, .tab: pickCommand(matches[min(slashHighlight, matches.count - 1)])
+        case .escape: slashDismissed = chat.draft
+        }
+        return true
+    }
 
     private func focusSoon() {
         DispatchQueue.main.async {
@@ -336,6 +476,11 @@ private struct Composer: View {
             if large {
                 VStack(alignment: .leading, spacing: 4) {
                     QueuedStrip(queued: chat.queued)
+                    if !chat.draftCommands.isEmpty {
+                        CommandChips(commands: Bindable(chat).draftCommands)
+                            .padding(.horizontal, 6)
+                            .padding(.top, 6)
+                    }
                     if !attachments.isEmpty {
                         AttachmentStrip(attachments: Bindable(chat).draftImages, warning: imageWarning)
                             .padding(.horizontal, 6)
@@ -362,6 +507,11 @@ private struct Composer: View {
             } else {
                 VStack(alignment: .leading, spacing: 6) {
                     QueuedStrip(queued: chat.queued)
+                    if !chat.draftCommands.isEmpty {
+                        CommandChips(commands: Bindable(chat).draftCommands)
+                            .padding(.horizontal, 4)
+                            .padding(.top, 4)
+                    }
                     if !attachments.isEmpty {
                         AttachmentStrip(attachments: Bindable(chat).draftImages, warning: imageWarning)
                             .padding(.horizontal, 4)
@@ -422,12 +572,23 @@ private struct Composer: View {
                     .transition(.scale(scale: 0.97, anchor: opensUpward ? .bottomTrailing : .topTrailing).combined(with: .opacity))
             }
         }
+        .overlay(alignment: opensUpward ? .bottomLeading : .topLeading) {
+            if slashOpen {
+                SlashMenu(commands: slashMatches, highlighted: min(slashHighlight, slashMatches.count - 1),
+                          maxHeight: min(320, roomForPanel)) { pickCommand($0) }
+                    .offset(y: opensUpward ? -(composerHeight + 6) : composerHeight + 6)
+                    .transition(.opacity)
+            }
+        }
+        .onChange(of: slashQuery) { _, _ in slashHighlight = 0 }
+        .animation(.snappy(duration: 0.12), value: slashOpen)
         .animation(.snappy(duration: 0.16), value: pickerOpen)
         .animation(.snappy(duration: 0.18), value: attachments.count)
         .onAppear {
             focused = true
             paste.install { add($0) }
             paste.onCommandReturn = { send(.steer) }
+            paste.onKey = { slashKey($0) }
             if !model.pendingAttachments.isEmpty {
                 attachments += model.pendingAttachments
                 model.pendingAttachments = []
@@ -455,7 +616,7 @@ private struct Composer: View {
     }
 
     private var canSend: Bool {
-        !trimmedDraft.isEmpty || (!attachments.isEmpty && imageWarning == nil)
+        !trimmedDraft.isEmpty || !chat.draftCommands.isEmpty || (!attachments.isEmpty && imageWarning == nil)
     }
 
     private var field: some View {
@@ -536,10 +697,20 @@ private struct Composer: View {
     /// nothing running, both just send.
     private func send(_ mode: ChatSession.SendMode) {
         guard canSend else { return }
+        // A picked skill or command leads the message, which is how Pi runs
+        // it ("/skill:name the request"). Pi runs one per message; any others
+        // are named so the agent loads them too.
+        var text = trimmedDraft
+        if let first = chat.draftCommands.first {
+            text = "/\(first.name)" + (text.isEmpty ? "" : " " + text)
+            let others = chat.draftCommands.dropFirst().map(\.title)
+            if !others.isEmpty { text += "\n\nAlso use: " + others.joined(separator: ", ") + "." }
+        }
         // Images go only to models that can read them.
-        chat.send(draft, images: imageWarning == nil ? attachments : [], mode: mode)
+        chat.send(text, images: imageWarning == nil ? attachments : [], mode: mode)
         draft = ""
         attachments = []
+        chat.draftCommands = []
     }
 }
 
@@ -748,5 +919,137 @@ private struct DropHint: View {
         }
         .allowsHitTesting(false)
         .transition(.opacity)
+    }
+}
+
+// MARK: Slash menu
+
+/// What the slash word can turn into: this chat's skills, prompt templates
+/// and extension commands, narrowed as you type.
+private struct SlashMenu: View {
+    let commands: [PiCommand]
+    let highlighted: Int
+    let maxHeight: CGFloat
+    let pick: (PiCommand) -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 1) {
+                    ForEach(Array(commands.enumerated()), id: \.element.id) { index, command in
+                        SlashRow(command: command, isHighlighted: index == highlighted) { pick(command) }
+                            .id(command.id)
+                    }
+                }
+                .padding(5)
+            }
+            .scrollIndicators(.never)
+            .onChange(of: highlighted) { _, index in
+                guard commands.indices.contains(index) else { return }
+                proxy.scrollTo(commands[index].id)
+            }
+        }
+        .frame(width: 440)
+        .frame(maxHeight: maxHeight)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(Theme.panel, in: .rect(cornerRadius: Radius.well, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).strokeBorder(Theme.ink.opacity(0.08)))
+        .shadow(color: .black.opacity(0.3), radius: 6, y: 2)
+        .shadow(color: .black.opacity(0.3), radius: 24, y: 12)
+    }
+}
+
+private struct SlashRow: View {
+    let command: PiCommand
+    let isHighlighted: Bool
+    let pick: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        Button(action: pick) {
+            HStack(spacing: 10) {
+                Image(systemName: CommandChips.icon(command.source))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(isHighlighted || hovered ? Theme.text : Theme.secondary)
+                    .frame(width: 18)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(command.title)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(1)
+                    if !command.description.isEmpty {
+                        Text(command.description)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.tertiary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                Text(CommandChips.kind(command.source))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.tertiary)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: command.description.isEmpty ? 32 : 42)
+            .background(isHighlighted || hovered ? Theme.hover : .clear,
+                        in: .rect(cornerRadius: Radius.row, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+    }
+}
+
+/// The skills and commands picked for the next message, each removable.
+private struct CommandChips: View {
+    @Binding var commands: [PiCommand]
+
+    static func icon(_ source: PiCommand.Source) -> String {
+        switch source {
+        case .skill: "book.closed"
+        case .prompt: "text.quote"
+        case .`extension`: "puzzlepiece.extension"
+        }
+    }
+
+    static func kind(_ source: PiCommand.Source) -> String {
+        switch source {
+        case .skill: "Skill"
+        case .prompt: "Template"
+        case .`extension`: "Command"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(commands) { command in
+                HStack(spacing: 6) {
+                    Image(systemName: Self.icon(command.source))
+                        .font(.system(size: 11, weight: .medium))
+                    Text(command.title)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .lineLimit(1)
+                    Button {
+                        withAnimation(.snappy(duration: 0.15)) { commands.removeAll { $0 == command } }
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 8.5, weight: .bold))
+                            .foregroundStyle(Theme.tertiary)
+                            .frame(width: 16, height: 16)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .hoverHighlight(radius: Radius.mark)
+                    .accessibilityLabel("Remove \(command.title)")
+                }
+                .foregroundStyle(Theme.text)
+                .padding(.leading, 8)
+                .padding(.trailing, 3)
+                .frame(height: 26)
+                .background(Theme.ink.opacity(0.07), in: .rect(cornerRadius: Radius.row, style: .continuous))
+                .help(command.description)
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
+            }
+        }
     }
 }

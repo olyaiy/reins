@@ -13,6 +13,10 @@ final class PasteMonitor {
     var isFocused = false
     /// Runs on ⌘Return while the composer has focus.
     var onCommandReturn: (() -> Void)?
+    enum Key { case up, down, enter, tab, escape }
+    /// Plain arrow, Return, Tab and Esc presses while the composer has focus,
+    /// for menus that open from it. Returns true when it used the key.
+    var onKey: ((Key) -> Bool)?
     private var token: Any?
 
     func install(_ add: @escaping @MainActor ([ImageAttachment]) -> Void) {
@@ -20,6 +24,24 @@ final class PasteMonitor {
         token = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             let command = flags == .command
+            let plain = flags.subtracting([.function, .numericPad]).isEmpty
+            if plain {
+                let key: Key? = switch event.keyCode {
+                case 126: .up
+                case 125: .down
+                case 36, 76: .enter
+                case 48: .tab
+                case 53: .escape
+                default: nil
+                }
+                if let key {
+                    let handled = MainActor.assumeIsolated { () -> Bool in
+                        guard let self, self.isFocused, let onKey = self.onKey else { return false }
+                        return onKey(key)
+                    }
+                    if handled { return nil }
+                }
+            }
             // Shift-Return: a new line at the cursor instead of sending.
             if flags == .shift, event.keyCode == 36 || event.keyCode == 76 {
                 let handled = MainActor.assumeIsolated { () -> Bool in
