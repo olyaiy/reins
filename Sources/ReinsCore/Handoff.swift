@@ -75,7 +75,11 @@ enum Handoff {
     /// running is ever cut off, and the caller tries again later.
     static func launch(_ app: URL, stillIdle: @escaping @MainActor () -> Bool) async -> Outcome {
         let waiter = HandoffWaiter()
-        guard await waiter.launch(app, environmentKey: environmentKey) else { return .failed }
+        guard await waiter.launch(app, environmentKey: environmentKey) else {
+            // Never leave a half-started copy running in the background.
+            waiter.newCopy?.terminate()
+            return .failed
+        }
         guard stillIdle() else {
             waiter.newCopy?.terminate()
             return .busy

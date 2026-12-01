@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds a release binary and wraps it in build/Reins.app.
+# Builds a release binary and installs it as ~/Applications/Reins.app, where
+# Spotlight and Raycast find it. build/Reins.app links to it.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -16,8 +17,9 @@ source_root=$(pwd)
 
 # Assemble beside the live app, then swap it in at the end, so a running
 # copy keeps its files until the new one is complete.
-final=build/Reins.app
-app=build/Reins.app.next
+final="$HOME/Applications/Reins.app"
+mkdir -p "$HOME/Applications" build
+app="$HOME/Applications/.Reins.app.next"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS"
 cp "$bin_dir/Reins" "$app/Contents/MacOS/Reins"
@@ -53,12 +55,21 @@ for module in ReinsCore PiKit; do
 done
 
 # Where the live reloader finds the sources and those modules.
-/usr/bin/sed -i '' "s|SOURCE_ROOT|$source_root|; s|BUILD_PRODUCTS|$(pwd)/$final/Contents/Resources/LiveModules|" "$app/Contents/Info.plist"
+/usr/bin/sed -i '' "s|SOURCE_ROOT|$source_root|; s|BUILD_PRODUCTS|$final/Contents/Resources/LiveModules|" "$app/Contents/Info.plist"
 
 codesign --force --sign - "$app" >/dev/null 2>&1
 
-rm -rf "$final.old"
-if [ -d "$final" ]; then mv "$final" "$final.old"; fi
+old="$HOME/Applications/.Reins.app.old"
+rm -rf "$old"
+if [ -d "$final" ]; then mv "$final" "$old"; fi
 mv "$app" "$final"
-rm -rf "$final.old"
+rm -rf "$old"
+
+# The old location becomes a link, so scripts and restarts that open
+# build/Reins.app still get this copy.
+if [ -d build/Reins.app ] && [ ! -L build/Reins.app ]; then rm -rf build/Reins.app; fi
+ln -sfn "$final" build/Reins.app
+
+# Tell Launch Services now, so launchers list it without waiting for Spotlight.
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$final" >/dev/null 2>&1 || true
 echo "$final"

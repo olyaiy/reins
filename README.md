@@ -17,8 +17,8 @@ Reins is a native SwiftUI front end for coding agents. Today it drives [Pi](http
 Needs macOS 26 and the Swift toolchain (Xcode or the Command Line Tools), plus Pi installed (`~/.local/bin/pi`).
 
 ```sh
-./scripts/bundle.sh      # builds build/Reins.app
-open build/Reins.app
+./scripts/bundle.sh      # builds and installs ~/Applications/Reins.app
+open ~/Applications/Reins.app
 ```
 
 `design/` holds the mock-ups the UI was designed from.
