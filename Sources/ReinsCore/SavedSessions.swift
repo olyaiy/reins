@@ -1,3 +1,4 @@
+import PiKit
 import Foundation
 
 /// A chat Pi saved to disk: from this app, an earlier launch, or the terminal.
@@ -99,6 +100,11 @@ enum SavedSessions {
             default:
                 break
             }
+        }
+        // A first message that ran a skill is titled by its words.
+        if let first = firstMessage {
+            let collapsed = PiCommand.collapsingSkill(first)
+            firstMessage = PiCommand.leading(collapsed).map { $0.rest.isEmpty ? $0.command : $0.rest } ?? collapsed
         }
         guard let title = name ?? firstMessage, !title.isEmpty else { return nil }
         let oneLine = title.split(whereSeparator: \.isNewline).first.map(String.init) ?? title

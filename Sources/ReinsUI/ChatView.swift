@@ -180,6 +180,8 @@ private struct MessageRow: View, Equatable {
     @ViewState private var editing = false
     @ViewState private var editText = ""
     @ViewState private var editImages: [ImageAttachment] = []
+    /// The message's leading skill or command, kept as a chip while editing.
+    @ViewState private var editCommand: String?
     @FocusState private var editFocused: Bool
 
     /// Only the message being written changes; the rest skip redrawing.
@@ -190,14 +192,16 @@ private struct MessageRow: View, Equatable {
     @ViewState private var hovered = false
 
     private func startEditing() {
-        editText = message.text
+        editCommand = leadingCommand?.command
+        editText = leadingCommand?.rest ?? message.text
         editImages = message.images.compactMap(ImageImport.normalize)
         withAnimation(.snappy(duration: 0.18)) { editing = true }
         DispatchQueue.main.async { editFocused = true }
     }
 
     private func submitEdit() {
-        let text = editText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = editText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = editCommand.map { "/\($0)" + (words.isEmpty ? "" : " " + words) } ?? words
         guard !text.isEmpty || !editImages.isEmpty else { return }
         edit?(text, editImages)
         editing = false
@@ -209,6 +213,12 @@ private struct MessageRow: View, Equatable {
         VStack(alignment: .leading, spacing: 8) {
             if !editImages.isEmpty {
                 AttachmentStrip(attachments: $editImages)
+            }
+            if let command = editCommand {
+                HStack(spacing: 4) {
+                    commandChip(command)
+                    IconButton(systemImage: "xmark", label: "Remove \(command)", size: 22) { editCommand = nil }
+                }
             }
             TextField("Message", text: $editText, axis: .vertical)
                 .textFieldStyle(.plain)
@@ -251,11 +261,33 @@ private struct MessageRow: View, Equatable {
         .overlay(RoundedRectangle(cornerRadius: Radius.well, style: .continuous).strokeBorder(Theme.ink.opacity(0.08)))
     }
 
+    /// A message that started with a skill or command shows it as a chip,
+    /// with the rest of the words in the bubble.
+    private var leadingCommand: (command: String, rest: String)? { PiCommand.leading(message.text) }
+
+    private func commandChip(_ name: String) -> some View {
+        let isSkill = name.hasPrefix("skill:")
+        return HStack(spacing: 6) {
+            Image(systemName: isSkill ? "book.closed" : "terminal")
+                .font(.system(size: 11, weight: .medium))
+            Text(isSkill ? String(name.dropFirst(6)) : name)
+                .font(.system(size: 12.5, weight: .medium))
+        }
+        .foregroundStyle(Theme.secondary)
+        .padding(.horizontal, 9)
+        .frame(height: 26)
+        .background(Theme.ink.opacity(0.06), in: .rect(cornerRadius: Radius.row, style: .continuous))
+        .help(isSkill ? "Ran the \(name.dropFirst(6)) skill" : "Ran /\(name)")
+    }
+
+    private var bubbleText: String { leadingCommand?.rest ?? message.text }
+
     private var userBubble: some View {
-        Text(message.text)
+        // Not selectable: a double-click opens it for editing instead, and
+        // Copy is in its menu.
+        Text(bubbleText)
             .font(.system(size: 15))
             .lineSpacing(3)
-            .textSelection(.enabled)
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
             .background(
@@ -280,8 +312,20 @@ private struct MessageRow: View, Equatable {
                     if !message.images.isEmpty {
                         MessageImages(images: message.images)
                     }
-                    if !message.text.isEmpty {
+                    if let command = leadingCommand?.command {
+                        commandChip(command)
+                    }
+                    if !bubbleText.isEmpty {
                         userBubble
+                            // Double-click to change what you said.
+                            .onTapGesture(count: 2) { if edit != nil { startEditing() } }
+                            .contextMenu {
+                                if edit != nil {
+                                    Button { startEditing() } label: { Label("Edit", systemImage: "pencil") }
+                                }
+                                Button { copyToPasteboard(message.text) } label: { Label("Copy", systemImage: "doc.on.doc") }
+                            }
+                            .menuIcons()
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)

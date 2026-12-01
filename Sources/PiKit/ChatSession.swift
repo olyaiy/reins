@@ -140,7 +140,11 @@ public final class ChatSession: Identifiable {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty || !images.isEmpty, let pi else { return }
 
-        if messages.isEmpty, !hasCustomTitle { title = prompt.isEmpty ? "Image" : String(prompt.prefix(48)) }
+        if messages.isEmpty, !hasCustomTitle {
+            // A leading /command isn't what the chat is about; the words are.
+            let words = PiCommand.leading(prompt).map { $0.rest.isEmpty ? $0.command.replacingOccurrences(of: "skill:", with: "") : $0.rest } ?? prompt
+            title = words.isEmpty ? "Image" : String(words.prefix(48))
+        }
         lastActivity = .now
         // Mid-run messages wait above the composer until Pi takes them, so
         // they land in the transcript where they really happened.

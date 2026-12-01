@@ -52,6 +52,27 @@ public struct PiCommand: Identifiable, Sendable, Hashable, Codable {
     public var path: String?
     public var id: String { name }
 
+    /// `<skill name="x" …>…</skill>` at the start of a saved message, as
+    /// Pi expands "/skill:x", becomes "/skill:x" again.
+    public static func collapsingSkill(_ text: String) -> String {
+        guard text.hasPrefix("<skill name=\""),
+              let nameEnd = text.dropFirst(13).firstIndex(of: "\""),
+              let close = text.range(of: "</skill>")
+        else { return text }
+        let name = String(text[text.index(text.startIndex, offsetBy: 13)..<nameEnd])
+        let rest = text[close.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return "/skill:\(name)" + (rest.isEmpty ? "" : " " + rest)
+    }
+
+    /// A message's leading "/command", split from what follows it.
+    public static func leading(_ text: String) -> (command: String, rest: String)? {
+        guard text.hasPrefix("/"), let first = text.split(separator: " ", maxSplits: 1).first,
+              first.count > 1, !first.dropFirst().contains("/")
+        else { return nil }
+        let rest = text.dropFirst(first.count).trimmingCharacters(in: .whitespacesAndNewlines)
+        return (String(first.dropFirst()), rest)
+    }
+
     /// The name people know it by: "aside-browser", not "skill:aside-browser".
     public var title: String {
         name.hasPrefix("skill:") ? String(name.dropFirst(6)) : name
@@ -119,6 +140,12 @@ public struct HistoryMessage: Sendable {
                 default: break
                 }
             }
+        }
+        // Pi saves a /skill message with the skill's whole file in front;
+        // show it as the command that was typed.
+        if role == .user {
+            text = PiCommand.collapsingSkill(text)
+            parts = parts.map { if case .text(let t) = $0 { return .text(PiCommand.collapsingSkill(t)) } else { return $0 } }
         }
         if role == .toolResult {
             toolCallID = object["toolCallId"] as? String
