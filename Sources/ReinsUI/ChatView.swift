@@ -581,7 +581,7 @@ private struct Composer: View {
         Group {
             if large {
                 VStack(alignment: .leading, spacing: 4) {
-                    QueuedStrip(queued: chat.queued)
+                    QueuedStrip(chat: chat)
                     if !attachments.isEmpty {
                         AttachmentStrip(attachments: Bindable(chat).draftImages, warning: imageWarning)
                             .padding(.horizontal, 6)
@@ -614,7 +614,7 @@ private struct Composer: View {
                 )
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    QueuedStrip(queued: chat.queued)
+                    QueuedStrip(chat: chat)
                     if !attachments.isEmpty {
                         AttachmentStrip(attachments: Bindable(chat).draftImages, warning: imageWarning)
                             .padding(.horizontal, 4)
@@ -896,7 +896,15 @@ private struct Greeting: View {
 /// Messages waiting for Pi to take them: queued ones go after the reply,
 /// steering ones at its next step.
 private struct QueuedStrip: View {
-    let queued: [QueuedMessage]
+    let chat: ChatSession
+    private var queued: [QueuedMessage] { chat.queued }
+
+    /// Back into the composer to change, ahead of anything already there.
+    private func edit(_ item: QueuedMessage) {
+        guard let taken = chat.takeQueuedForEditing(item.id) else { return }
+        chat.draft = chat.draft.isEmpty ? taken.text : taken.text + "\n" + chat.draft
+        chat.draftImages = taken.attachments + chat.draftImages
+    }
 
     var body: some View {
         if !queued.isEmpty {
@@ -915,8 +923,14 @@ private struct QueuedStrip: View {
                             .foregroundStyle(Theme.nav)
                             .lineLimit(1)
                         Spacer(minLength: 0)
+                        if item.mode != .steer {
+                            QueuedAction(icon: "arrow.up", label: "Send now") { chat.sendQueuedNow(item.id) }
+                        }
+                        QueuedAction(icon: "pencil", label: "Edit") { edit(item) }
+                        QueuedAction(icon: "xmark", label: "Dismiss") { chat.dismissQueued(item.id) }
                     }
-                    .padding(.horizontal, 10)
+                    .padding(.leading, 10)
+                    .padding(.trailing, 3)
                     .frame(height: 28)
                     .background(Theme.ink.opacity(0.04), in: .rect(cornerRadius: Radius.row, style: .continuous))
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -926,6 +940,32 @@ private struct QueuedStrip: View {
             .padding(.top, 4)
             .animation(.snappy(duration: 0.18), value: queued.map(\.id))
         }
+    }
+}
+
+/// A small labelled action on a queued message: send now, edit, dismiss.
+private struct QueuedAction: View {
+    let icon: String
+    let label: String
+    let action: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: 9.5, weight: .semibold))
+                if label == "Send now" { Text(label).font(.system(size: 11.5, weight: .medium)) }
+            }
+            .foregroundStyle(hovered ? Theme.text : Theme.secondary)
+            .padding(.horizontal, label == "Send now" ? 7 : 0)
+            .frame(minWidth: 22, minHeight: 22)
+            .background(hovered ? Theme.hover : .clear, in: .rect(cornerRadius: Radius.mark, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(label)
+        .accessibilityLabel(label)
     }
 }
 

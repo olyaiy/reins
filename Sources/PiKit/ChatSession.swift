@@ -33,8 +33,10 @@ public struct ChatMessage: Identifiable, Sendable {
 public struct QueuedMessage: Identifiable, Sendable {
     public let id = UUID()
     public var text: String
-    public var images: [Data]
+    /// Kept whole, so the message can be put back in Pi's queue as it was.
+    public var attachments: [ImageAttachment]
     public var mode: ChatSession.SendMode
+    public var images: [Data] { attachments.map(\.data) }
 }
 
 /// An image to send with a prompt.
@@ -183,7 +185,7 @@ public final class ChatSession: Identifiable {
         // Mid-run messages wait above the composer until Pi takes them, so
         // they land in the transcript where they really happened.
         if isRunning {
-            queued.append(QueuedMessage(text: prompt, images: images.map(\.data), mode: mode))
+            queued.append(QueuedMessage(text: prompt, attachments: images, mode: mode))
         } else {
             messages.append(ChatMessage(role: .user, text: prompt, images: images.map(\.data)))
         }
@@ -204,6 +206,7 @@ public final class ChatSession: Identifiable {
         }
         interruptedAt = nil
         pi.send(command)
+        if isRunning, mode == .steer, queued.last?.mode == .steer { deliverSteerNow() }
         // A new chat's file exists once the prompt is in; learn its path now,
         // so work under way can be recorded and resumed.
         if sessionFile == nil { pi.send(["type": "get_state"]) }
@@ -211,6 +214,52 @@ public final class ChatSession: Identifiable {
 
     public func stop() {
         pi?.send(["type": "abort"])
+    }
+
+    // MARK: Queued messages
+
+    /// Takes a queued message back without sending it.
+    public func dismissQueued(_ id: QueuedMessage.ID) {
+        guard queued.contains(where: { $0.id == id }) else { return }
+        queued.removeAll { $0.id == id }
+        rebuildPiQueue()
+    }
+
+    /// Takes a queued message back to change it; returns it for the composer.
+    public func takeQueuedForEditing(_ id: QueuedMessage.ID) -> QueuedMessage? {
+        guard let item = queued.first(where: { $0.id == id }) else { return nil }
+        dismissQueued(id)
+        return item
+    }
+
+    /// Sends a queued message now: it steers the agent at its next step
+    /// instead of waiting for the reply to finish.
+    public func sendQueuedNow(_ id: QueuedMessage.ID) {
+        guard let index = queued.firstIndex(where: { $0.id == id }) else { return }
+        var item = queued.remove(at: index)
+        item.mode = .steer
+        queued.insert(item, at: 0)
+        rebuildPiQueue()
+        deliverSteerNow()
+    }
+
+    /// Pi can clear its queue but not drop one message, so clear it and put
+    /// back what's left, in order.
+    private func rebuildPiQueue() {
+        guard let pi, isRunning else { return }
+        pi.send(["type": "clear_queue"])
+        for item in queued {
+            var command: [String: Any] = [
+                "type": "prompt", "message": item.text,
+                "streamingBehavior": item.mode == .steer ? "steer" : "followUp",
+            ]
+            if !item.attachments.isEmpty {
+                command["images"] = item.attachments.map {
+                    ["type": "image", "data": $0.data.base64EncodedString(), "mimeType": $0.mimeType]
+                }
+            }
+            pi.send(command)
+        }
     }
 
     /// An edit to a message already sent: which one, and what it becomes.
@@ -223,6 +272,18 @@ public final class ChatSession: Identifiable {
         var entryID: String?
     }
     @ObservationIgnored private var pendingEdit: PendingEdit?
+    /// Set while stopping the current step so a steering message runs now;
+    /// Pi keeps queued messages through that stop.
+    @ObservationIgnored private var interruptingForSteer = false
+
+    /// A steering message reaches the agent only between steps; a long tool
+    /// call would hold it back. Stopping that step delivers it straight away.
+    private func deliverSteerNow() {
+        let toolRunning = messages.last { $0.role == .work }?.steps.contains { $0.kind != .thinking && $0.status == .running } ?? false
+        guard isRunning, toolRunning else { return }
+        interruptingForSteer = true
+        pi?.send(["type": "abort"])
+    }
 
     /// Rewrites a message you sent: the chat goes back to just before it
     /// and continues from the new version. Pi forks the session there, so
@@ -433,8 +494,13 @@ public final class ChatSession: Identifiable {
             case .agentSettled:
                 flush()
                 finishRun()
-                // Anything still waiting was dropped, for example by Stop.
-                queued.removeAll()
+                // Anything still waiting was dropped, for example by Stop, unless
+                // the stop was to deliver a steering message, which Pi runs next.
+                if interruptingForSteer {
+                    interruptingForSteer = false
+                } else {
+                    queued.removeAll()
+                }
                 // A stopped run that was in the way of an edit.
                 if pendingEdit?.waitingForStop == true {
                     pendingEdit?.waitingForStop = false

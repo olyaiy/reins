@@ -371,10 +371,20 @@ private struct ToolLine: View {
                             .truncationMode(.middle)
                     }
                     Spacer(minLength: 8)
-                    Text(meta)
-                        .font(.system(size: 11.5))
-                        .monospacedDigit()
-                        .foregroundStyle(failed ? Theme.danger.opacity(0.85) : Theme.tertiary.opacity(0.8))
+                    if running, let started = step.startedAt {
+                        // How long it's been going, ticking each second.
+                        TimelineView(.periodic(from: started, by: 1)) { context in
+                            Text(StepText.seconds(max(0, context.date.timeIntervalSince(started))))
+                                .font(.system(size: 11.5))
+                                .monospacedDigit()
+                                .foregroundStyle(Theme.secondary)
+                        }
+                    } else {
+                        Text(meta)
+                            .font(.system(size: 11.5))
+                            .monospacedDigit()
+                            .foregroundStyle(failed ? Theme.danger.opacity(0.85) : Theme.tertiary.opacity(0.8))
+                    }
                 }
                 .frame(height: 24)
                 .contentShape(.rect)
