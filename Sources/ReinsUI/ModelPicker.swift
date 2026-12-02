@@ -189,9 +189,10 @@ struct ModelPickerButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(PressableStyle())
-        // A long model name shortens rather than pushing the composer wider.
+        // The full name whenever it fits: the button keeps its width ahead of
+        // the text field, and shortens only when the window is too narrow.
         .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: 260)
+        .layoutPriority(1)
         .onHover { hovered = $0 }
         .animation(.snappy(duration: 0.18), value: isOpen)
         .help("Choose model")
