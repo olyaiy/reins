@@ -41,7 +41,7 @@ enum Theme {
 /// Values come from `DesignValues`, so they can be tuned live in developer mode.
 @MainActor
 enum Radius {
-    /// The chat and browser wells, and floating panels.
+    /// The chat and side-panel wells, and floating panels.
     static var well: CGFloat { DesignValues.shared.number("radius.well") }
     /// The composer, which holds 32 pt controls with 6 pt of padding.
     static var composer: CGFloat { DesignValues.shared.number("radius.composer") }

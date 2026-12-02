@@ -19,7 +19,7 @@ struct ChatWell: View {
             } trailing: {
                 IconButton(
                     systemImage: "sidebar.right",
-                    label: model.panelOpen ? "Hide browser (⌘\\)" : "Show browser (⌘\\)"
+                    label: model.panelOpen ? "Hide panel (⌘\\)" : "Show panel (⌘\\)"
                 ) { model.togglePanel() }
             }
 
@@ -737,7 +737,6 @@ private struct Composer: View {
         Menu {
             Group {
                 Button { add(ImageImport.choose()) } label: { Label("Attach Images…", systemImage: "photo.on.rectangle") }
-                Button { if !model.panelOpen { model.togglePanel() } } label: { Label("Show Browser", systemImage: "globe") }
             }
             .menuIcons()
         } label: {

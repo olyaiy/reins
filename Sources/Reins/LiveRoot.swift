@@ -19,7 +19,8 @@ struct LiveRoot: View {
         }
         .environment(model)
         // Top right, under the header: clear of the composer and the send button.
-        .overlay(alignment: .topTrailing) { LiveStatusPill(model: model) }
+        // Measured from the window's top edge, not below the title bar area.
+        .overlay(alignment: .topTrailing) { LiveStatusPill(model: model).ignoresSafeArea() }
     }
 }
 
@@ -48,8 +49,10 @@ private struct LiveStatusPill: View {
                         .foregroundStyle(.tertiary)
                         .lineLimit(1)
                 }
-                .padding(.top, 15)
-                .padding(.trailing, 60)
+                // In the header line, just left of the panel button.
+                .frame(height: Chrome.headerHeight)
+                .padding(.top, Chrome.inset)
+                .padding(.trailing, Chrome.inset + 10 + 30 + 8)
                 .transition(.opacity.combined(with: .move(edge: .top)))
                 .help(help)
             }

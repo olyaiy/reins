@@ -165,6 +165,8 @@ struct ModelPickerButton: View {
                 if let current = chat.model {
                     ProviderMark(provider: current.provider)
                     Text(ModelCatalog.short(ModelCatalog.clean(current.name)))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                     if chat.thinkingLevels.count > 1, !chat.thinkingLevel.isEmpty {
                         Text(ThinkingSlider.name(chat.thinkingLevel))
                             .foregroundStyle(Theme.tertiary)
@@ -187,7 +189,9 @@ struct ModelPickerButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(PressableStyle())
-        .fixedSize()
+        // A long model name shortens rather than pushing the composer wider.
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 260)
         .onHover { hovered = $0 }
         .animation(.snappy(duration: 0.18), value: isOpen)
         .help("Choose model")

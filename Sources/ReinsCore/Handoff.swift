@@ -15,15 +15,15 @@ enum Handoff {
     private static let environmentKey = "REINS_HANDOFF"
 
     /// Set in the new copy while it's taking over.
-    private(set) static var incoming: (token: String, frame: NSRect?, activate: Bool, windowNumber: Int?)?
+    private(set) static var incoming: (token: String, frame: NSRect?, activate: Bool, windowNumber: Int?, hidden: Bool)?
     private static weak var model: AppModel?
 
     // MARK: New copy
 
     /// Called when the restored state is read, before any window exists.
-    static func receive(frame: NSRect?, activate: Bool, windowNumber: Int? = nil, model: AppModel) {
+    static func receive(frame: NSRect?, activate: Bool, windowNumber: Int? = nil, hidden: Bool = false, model: AppModel) {
         guard let token = ProcessInfo.processInfo.environment[environmentKey] else { return }
-        incoming = (token, frame, activate, windowNumber)
+        incoming = (token, frame, activate, windowNumber, hidden)
         self.model = model
     }
 
@@ -39,7 +39,10 @@ enum Handoff {
         Task { @MainActor in
             await waitUntilLoaded()
             window.alphaValue = 1
-            if incoming.activate {
+            if incoming.hidden {
+                // Hidden before the restart: stay hidden.
+                NSApp.hide(nil)
+            } else if incoming.activate {
                 NSApp.activate()
                 window.makeKeyAndOrderFront(nil)
             } else if let old = incoming.windowNumber {

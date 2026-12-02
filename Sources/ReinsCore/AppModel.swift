@@ -17,7 +17,6 @@ enum Route: Hashable {
 @Observable
 final class AppModel {
     let preferences = Preferences()
-    let browser = BrowserModel()
     private(set) var chats: [ChatSession] = []
     /// Chats Pi has saved, including ones from the terminal and earlier launches.
     private(set) var savedSessions: [SavedSession] = []
@@ -76,10 +75,6 @@ final class AppModel {
         if let width = environment["REINS_PANEL_WIDTH"].flatMap(Double.init) {
             panelWidth = min(max(width, 320), 960)
         }
-        if let address = environment["REINS_OPEN_BROWSER"] {
-            panelOpen = true
-            browser.load(address)
-        }
         restoreAfterRestart()
         resumeInterruptedWork()
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { [weak self] _ in
@@ -111,6 +106,8 @@ final class AppModel {
         /// The old window's number, so the new one can take its place in the
         /// window stack instead of jumping in front.
         var windowNumber: Int?
+        /// Reins was hidden (⌘H): the new copy stays hidden too.
+        var wasHidden: Bool?
         /// Unsent messages, by session file; "new" is the blank new chat.
         var drafts: [String: Draft]?
     }
@@ -148,6 +145,7 @@ final class AppModel {
             chats: files, current: current, page: page, sidebarVisible: sidebarVisible, sidebarWidth: sidebarWidth,
             frame: window.map { NSStringFromRect($0.frame) }, wasActive: NSApp.isActive,
             windowNumber: window?.windowNumber,
+            wasHidden: NSApp.isHidden,
             drafts: drafts.isEmpty ? nil : drafts
         )
         UserDefaults.standard.set(try? JSONEncoder().encode(state), forKey: Self.restoreKey)
@@ -159,7 +157,7 @@ final class AppModel {
         else { return }
         UserDefaults.standard.removeObject(forKey: Self.restoreKey)
         Handoff.receive(frame: state.frame.map(NSRectFromString), activate: state.wasActive ?? false,
-                        windowNumber: state.windowNumber, model: self)
+                        windowNumber: state.windowNumber, hidden: state.wasHidden ?? false, model: self)
         sidebarVisible = state.sidebarVisible
         sidebarWidth = state.sidebarWidth
         // Reopen only the chat on screen and any with an unsent draft. Every

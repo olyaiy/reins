@@ -34,7 +34,7 @@ struct ReinsApp: App {
             CommandGroup(replacing: .sidebar) {
                 Button("Toggle Sidebar") { model.toggleSidebar() }
                     .keyboardShortcut("s", modifiers: .control)
-                Button("Toggle Browser") { model.togglePanel() }
+                Button("Toggle Panel") { model.togglePanel() }
                     .keyboardShortcut("\\")
                 Button("Search Chats") { model.startSearch() }
                     .keyboardShortcut("k")

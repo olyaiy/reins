@@ -3,7 +3,7 @@ import SwiftUI
 @testable import ReinsCore
 
 /// Sidebar on the window background, then one or two rounded wells:
-/// the chat (or Agent Config) and, when open, the browser.
+/// the chat (or Agent Config) and, when open, the side panel.
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @ViewState private var dragStart: CGFloat?
@@ -31,7 +31,7 @@ struct ContentView: View {
     }
 
     /// The chat well never gets narrower than this; the sidebar and the
-    /// browser give up width first.
+    /// side panel give up width first.
     private static let minimumChatWidth: CGFloat = 420
 
     private func sidebarWidth(in width: CGFloat) -> CGFloat {
@@ -72,13 +72,14 @@ struct ContentView: View {
                         AllChatsPage()
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // The chat side gives way before the panel is pushed off-window.
+                .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
                 .background(WellBackground())
 
-                // The browser belongs to chats; other pages get the full width.
+                // The panel belongs to chats; other pages get the full width.
                 if model.panelOpen, case .chat = model.route {
                     resizeHandle
-                    BrowserWell()
+                    ArtifactsWell()
                         .frame(width: panelWidth(in: width))
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
@@ -126,7 +127,7 @@ struct ContentView: View {
                     }
                     .onEnded { _ in dragStart = nil }
             )
-            .accessibilityLabel("Resize browser")
+            .accessibilityLabel("Resize side panel")
     }
 }
 

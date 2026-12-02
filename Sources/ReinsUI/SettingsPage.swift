@@ -623,7 +623,7 @@ private struct ShortcutsSettings: View {
     private let shortcuts: [(String, [String])] = [
         ("New chat", ["⌘", "N"]),
         ("Show or hide the sidebar", ["⌘", "S"]),
-        ("Show or hide the browser", ["⌘", "\\"]),
+        ("Show or hide the side panel", ["⌘", "\\"]),
         ("Search chats", ["⌘", "K"]),
         ("Stop the reply", ["⌘", "."]),
         ("Settings", ["⌘", ","]),
