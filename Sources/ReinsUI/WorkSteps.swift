@@ -63,7 +63,7 @@ struct WorkGroupView: View, Equatable {
                 LiveHeader(steps: steps)
                     .padding(.bottom, 6)
             } else {
-                FoldedLine(steps: steps, label: outcome(steps), expanded: expanded) {
+                FoldedLine(steps: steps, touched: TouchedItem.cached(message), label: outcome(steps), expanded: expanded) {
                     withAnimation(.snappy(duration: 0.18)) { expanded.toggle() }
                 }
                 .onAppear { requestOutcome(steps) }
@@ -159,6 +159,8 @@ private struct LiveHeader: View {
 /// One plain line once the reply is done: what was done, and how long.
 private struct FoldedLine: View {
     let steps: [WorkStep]
+    /// What the run touched, worked out once per change to its steps.
+    let touched: [TouchedItem]
     /// What the run came to: "Found HW11: 13 questions, 37 points".
     let label: String
     let expanded: Bool
@@ -181,7 +183,6 @@ private struct FoldedLine: View {
                     .help(StepText.summary(steps))
                     .contentTransition(.opacity)
                     .animation(.easeOut(duration: 0.25), value: label)
-                let touched = TouchedItem.from(steps)
                 if !touched.isEmpty {
                     TouchedIcons(items: touched)
                         .padding(.leading, 2)
@@ -687,6 +688,19 @@ enum TouchedItem: Hashable {
         case .web(let host): host
         case .symbol(_, let help): help
         }
+    }
+
+    private nonisolated(unsafe) static var cache: [String: [TouchedItem]] = [:]
+
+    /// The run's items, worked out once per change to its steps rather
+    /// than on every redraw.
+    static func cached(_ message: ChatMessage) -> [TouchedItem] {
+        let key = "\(message.id)#\(message.revision)"
+        if let items = cache[key] { return items }
+        if cache.count > 2000 { cache.removeAll() }
+        let items = from(message.steps)
+        cache[key] = items
+        return items
     }
 
     /// Files, programs, sites and tools from a run's steps, first seen first.

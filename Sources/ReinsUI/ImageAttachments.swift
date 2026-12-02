@@ -153,7 +153,8 @@ struct MessageImages: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(Array(images.enumerated()), id: \.offset) { _, data in
-                if let image = NSImage(data: data) {
+                // A small decoded copy, made once, not the full image per draw.
+                if let image = ImageThumbnails.image(data, maxPixel: images.count == 1 ? 560 : 280) {
                     Image(nsImage: image)
                         .resizable()
                         .aspectRatio(contentMode: .fit)

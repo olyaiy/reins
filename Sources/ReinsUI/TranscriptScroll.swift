@@ -1,0 +1,175 @@
+import AppKit
+import SwiftUI
+
+/// A native scroll view around SwiftUI content.
+///
+/// SwiftUI's ScrollView redraws its content for every scroll offset; an
+/// AppKit scroll view just moves the layers already drawn, so scrolling
+/// costs next to nothing however long the chat is. It also gives exact
+/// control over the two things a chat needs:
+/// - stay pinned to the bottom while a reply streams in, unless you've
+///   scrolled up to read;
+/// - when earlier messages are added above, keep what you were looking at
+///   where it was.
+struct TranscriptScroll<Content: View>: NSViewRepresentable {
+    /// Changes whenever the content does, so it's re-hosted.
+    let version: Int
+    /// Called when you scroll near the top, to load earlier messages.
+    var nearTop: (@MainActor () -> Void)?
+    /// Set just before content is added above what's on screen.
+    var growingAbove: Bool
+    @ViewBuilder var content: () -> Content
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var controller: NSHostingController<TranscriptRoot<Content>>?
+        var host: NSView? { controller?.view }
+        var height: NSLayoutConstraint?
+        var measuredWidth: CGFloat = 0
+
+        /// Sizes the content for the real column width. SwiftUI's own
+        /// "ideal size" can come out shorter than the content really is,
+        /// and a frame that's too short makes SwiftUI squeeze rows together.
+        func fitHeight() {
+            guard let controller, let scroll, let height else { return }
+            let width = scroll.contentView.bounds.width
+            guard width > 0 else { return }
+            measuredWidth = width
+            // A short chat sits at the bottom, just above the composer.
+            let viewHeight = scroll.contentView.bounds.height
+            if abs(controller.rootView.minHeight - viewHeight) > 0.5 {
+                controller.rootView = TranscriptRoot(minHeight: viewHeight, content: controller.rootView.content)
+            }
+            let fitted = controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
+            if abs(height.constant - fitted) > 0.5 { height.constant = ceil(fitted) }
+        }
+
+        @objc func clipFrameChanged(_ note: Notification) {
+            guard let scroll else { return }
+            let size = scroll.contentView.bounds.size
+            guard abs(size.width - measuredWidth) > 0.5 || abs(size.height - (controller?.rootView.minHeight ?? 0)) > 0.5 else { return }
+            fitHeight()
+        }
+        weak var scroll: NSScrollView?
+        var pinnedToBottom = true
+        var nearTop: (@MainActor () -> Void)?
+        var growingAbove = false
+        var lastHeight: CGFloat = 0
+        var didFirstLayout = false
+        var askedForEarlier = false
+
+        @objc func boundsChanged(_ note: Notification) {
+            guard let scroll, let document = scroll.documentView else { return }
+            let clip = scroll.contentView.bounds
+            pinnedToBottom = clip.maxY >= document.frame.height - 24
+            if clip.minY < 400 {
+                if !askedForEarlier, nearTop != nil {
+                    askedForEarlier = true
+                    DispatchQueue.main.async { [weak self] in self?.nearTop?() }
+                }
+            } else {
+                askedForEarlier = false
+            }
+        }
+
+        @objc func frameChanged(_ note: Notification) {
+            guard let scroll, let document = scroll.documentView else { return }
+            let height = document.frame.height
+            defer { lastHeight = height }
+            let clip = scroll.contentView
+            if !didFirstLayout {
+                guard height > 0 else { return }
+                didFirstLayout = true
+                scrollToBottom(scroll)
+                return
+            }
+            let grew = height - lastHeight
+            if growingAbove, grew != 0 {
+                // Earlier messages came in above: keep the view where it was.
+                growingAbove = false
+                askedForEarlier = false
+                clip.scroll(to: NSPoint(x: 0, y: clip.bounds.minY + grew))
+                scroll.reflectScrolledClipView(clip)
+            } else if pinnedToBottom {
+                scrollToBottom(scroll)
+            }
+        }
+
+        func scrollToBottom(_ scroll: NSScrollView) {
+            guard let document = scroll.documentView else { return }
+            let y = max(0, document.frame.height - scroll.contentView.bounds.height)
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+            scroll.reflectScrolledClipView(scroll.contentView)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.contentView.drawsBackground = false
+        scroll.contentView.postsBoundsChangedNotifications = true
+
+        // Hosting views are top-down, so content starts at the top.
+        let controller = NSHostingController(rootView: TranscriptRoot(minHeight: 0, content: content()))
+        controller.sizingOptions = []
+        let host = controller.view
+        host.translatesAutoresizingMaskIntoConstraints = false
+        host.postsFrameChangedNotifications = true
+        scroll.documentView = host
+        let clip = scroll.contentView
+        NSLayoutConstraint.activate([
+            host.leadingAnchor.constraint(equalTo: clip.leadingAnchor),
+            host.trailingAnchor.constraint(equalTo: clip.trailingAnchor),
+            host.topAnchor.constraint(equalTo: clip.topAnchor),
+        ])
+        let height = host.heightAnchor.constraint(equalToConstant: 1)
+        height.isActive = true
+        clip.postsFrameChangedNotifications = true
+
+        let coordinator = context.coordinator
+        coordinator.controller = controller
+        coordinator.scroll = scroll
+        coordinator.height = height
+        coordinator.nearTop = nearTop
+        NotificationCenter.default.addObserver(coordinator, selector: #selector(Coordinator.boundsChanged(_:)),
+                                               name: NSView.boundsDidChangeNotification, object: clip)
+        NotificationCenter.default.addObserver(coordinator, selector: #selector(Coordinator.frameChanged(_:)),
+                                               name: NSView.frameDidChangeNotification, object: host)
+        NotificationCenter.default.addObserver(coordinator, selector: #selector(Coordinator.clipFrameChanged(_:)),
+                                               name: NSView.frameDidChangeNotification, object: clip)
+        DispatchQueue.main.async { coordinator.fitHeight() }
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.nearTop = nearTop
+        if growingAbove { coordinator.growingAbove = true }
+        if let controller = coordinator.controller {
+            controller.rootView = TranscriptRoot(minHeight: controller.rootView.minHeight, content: content())
+        }
+        coordinator.fitHeight()
+    }
+
+    static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
+        NotificationCenter.default.removeObserver(coordinator)
+    }
+}
+
+
+/// The hosted content, at least as tall as the view and aligned to its
+/// bottom, so a short chat sits just above the composer.
+struct TranscriptRoot<Content: View>: View {
+    var minHeight: CGFloat
+    var content: Content
+
+    var body: some View {
+        content.frame(maxWidth: .infinity, minHeight: minHeight, alignment: .bottom)
+    }
+}

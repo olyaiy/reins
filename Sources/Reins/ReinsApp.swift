@@ -11,6 +11,7 @@ struct ReinsApp: App {
 
     init() {
         OverlayScrollers.install()
+        ScrollBench.shared.listen(model: model)
         LiveReload.shared.start(
             with: UIRoot(make: ReinsUI.makeRootView),
             watch: LiveReload.isAvailable && UserDefaults.standard.object(forKey: "liveReload") as? Bool ?? true
@@ -44,6 +45,8 @@ struct ReinsApp: App {
                 if LiveReload.isAvailable {
                     Button("Reload UI") { LiveReload.shared.reloadNow() }
                         .keyboardShortcut("r")
+                    Button("Measure Scrolling") { ScrollBench.shared.run(label: "menu") }
+                        .keyboardShortcut("m", modifiers: [.command, .option])
                 }
             }
             CommandGroup(replacing: .appSettings) {

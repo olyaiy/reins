@@ -23,5 +23,7 @@ let package = Package(
         .executableTarget(name: "Reins", dependencies: ["ReinsUI", "ReinsCore", "PiKit"]),
         // Headless check: sends one prompt and prints the stream with timings.
         .executableTarget(name: "pi-smoke", dependencies: ["PiKit"]),
+        // Times what the transcript pays per redraw: swift run -c release reins-bench
+        .executableTarget(name: "reins-bench", dependencies: ["ReinsCore", "PiKit"]),
     ]
 )

@@ -13,7 +13,11 @@ import PiKit
 final class RunOutcomes {
     static let shared = RunOutcomes()
 
-    private(set) var lines: [String: String] = [:]
+    /// One observable box per run, so a new line redraws only its own fold
+    /// line, not every fold line on screen.
+    @Observable final class Line { var text: String?; init(_ text: String?) { self.text = text } }
+    @ObservationIgnored private var boxes: [String: Line] = [:]
+    @ObservationIgnored private var lines: [String: String] = [:]
     @ObservationIgnored private var inFlight: Set<String> = []
     @ObservationIgnored private var waiting: [(key: String, job: () async -> String?)] = []
     @ObservationIgnored private var running = 0
@@ -38,7 +42,14 @@ final class RunOutcomes {
         return "goal|\(first.id)#\(tools.count)"
     }
 
-    func line(for key: String) -> String? { lines[key] }
+    func line(for key: String) -> String? { box(key).text }
+
+    private func box(_ key: String) -> Line {
+        if let box = boxes[key] { return box }
+        let box = Line(lines[key])
+        boxes[key] = box
+        return box
+    }
 
     /// Asks for a run's line if it doesn't have one yet.
     func request(steps: [WorkStep], question: String, after: String, models: [PiModel], executable: String) {
@@ -61,6 +72,7 @@ final class RunOutcomes {
                 inFlight.remove(next.key)
                 if let line, !line.isEmpty {
                     lines[next.key] = line
+                    box(next.key).text = line
                     save()
                 }
                 pump()

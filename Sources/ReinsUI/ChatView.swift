@@ -49,75 +49,86 @@ struct ChatWell: View {
         }
     }
 
-    /// Space above a message. Narration, steps and the answer of one reply
-    /// sit close together; a new turn gets room to breathe.
-    static func gap(before index: Int, in messages: [ChatMessage]) -> CGFloat {
-        guard index > 0 else { return 0 }
-        if messages[index].role == .user || messages[index - 1].role == .user { return 32 }
-        return 14
-    }
+    /// How many of the newest messages are laid out. A plain stack lays out
+    /// once and then scrolls without re-measuring rows (a lazy stack keeps
+    /// measuring, which stutters); capping it keeps opening a long chat fast.
+    /// Earlier messages load in batches as you reach the top.
+    @ViewState private var shownCount = 24
+    private static let batch = 60
 
-    /// What the agent said right after a run, for its outcome line; nil
-    /// while that's still being written.
-    static func textAfter(_ index: Int, in messages: [ChatMessage]) -> String? {
-        guard let next = messages[(index + 1)...].first(where: { $0.role != .work }) else { return "" }
-        if next.role == .assistant { return next.isStreaming ? nil : next.text }
-        return ""
-    }
+    @ViewState private var growingAbove = false
+    @Environment(\.colorScheme) private var colorScheme
 
-    /// The last piece of a reply, which carries the copy button.
-    static func endsTurn(_ index: Int, in messages: [ChatMessage]) -> Bool {
-        messages[index].role == .user || index == messages.count - 1 || messages[index + 1].role == .user
+    private func loadEarlier() {
+        guard chat.messages.count > shownCount else { return }
+        growingAbove = true
+        shownCount += Self.batch
+        DispatchQueue.main.async { growingAbove = false }
     }
 
     private var transcript: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                let messages = chat.messages
-                ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
+        let messages = chat.messages
+        let layout = TranscriptRow.layout(messages)
+        let start = max(0, messages.count - shownCount)
+        let lastID = messages.last?.id
+        return TranscriptScroll(version: messages.count, nearTop: start > 0 ? { loadEarlier() } : nil, growingAbove: growingAbove) {
+            VStack(alignment: .leading, spacing: 0) {
+                if start > 0 {
+                    EarlierMessages(count: start) { loadEarlier() }
+                }
+                ForEach(Array(messages[start...].enumerated()), id: \.element.id) { offset, message in
+                    let index = start + offset
+                    let row = layout[index]
                     Group {
                         if message.role == .work {
-                            // Live while a step runs, or while this is the newest
-                            // thing in a reply that's still going.
                             WorkGroupView(
                                 message: message,
                                 // Live: the newest thing in a running reply, or a
                                 // tool still running (thinking can't be trusted to
                                 // report its end, so it doesn't count).
-                                isLive: (chat.isRunning && message.id == chat.messages.last?.id)
+                                isLive: (chat.isRunning && message.id == lastID)
                                     || message.steps.contains { $0.status == .running && $0.kind != .thinking },
-                                question: messages[..<index].last { $0.role == .user }?.text ?? "",
-                                after: Self.textAfter(index, in: messages),
+                                question: row.question,
+                                after: row.after,
                                 models: chat.availableModels
                             )
                             .equatable()
                         } else {
                             MessageRow(message: message,
-                                       showActions: Self.endsTurn(index, in: messages),
+                                       showActions: row.endsTurn,
                                        edit: message.role == .user ? { text, images in
                                 chat.edit(message, text: text, images: images)
                             } : nil)
                             .equatable()
                         }
                     }
-                    .padding(.top, Self.gap(before: index, in: messages))
-                    .transition(.opacity.combined(with: .offset(y: 8)))
+                    .padding(.top, row.gap)
                 }
             }
-            .animation(.easeOut(duration: 0.22), value: chat.messages.count)
+            // Every row at its natural height, as in a SwiftUI scroll view:
+            // never squeezed to fit a proposed height.
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 28)
             .padding(.top, 18)
             // Room for the last reply's copy button, which hangs below it.
             .padding(.bottom, 40)
             .frame(maxWidth: columnWidth)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .top)
+            // Hosted by AppKit, so pass on what SwiftUI would have.
+            .environment(model)
+            .environment(\.colorScheme, colorScheme)
         }
-        .defaultScrollAnchor(.bottom)
         .overlay {
             if pickerOpen {
                 // Clicking anywhere above the composer closes the picker.
                 Color.black.opacity(0.001).onTapGesture { pickerOpen = false }
             }
+        }
+        // Open on the newest few, which lay out in a frame or two, then add a
+        // batch above once they're on screen, without moving the view.
+        .task {
+            try? await Task.sleep(for: .milliseconds(60))
+            loadEarlier()
         }
     }
 
@@ -1135,5 +1146,29 @@ private struct CommandChips: View {
                 .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }
+    }
+}
+
+/// The top of a long chat. Earlier messages load as you scroll near the top;
+/// this also loads them on a click.
+private struct EarlierMessages: View {
+    let count: Int
+    let load: () -> Void
+
+    var body: some View {
+        Button(action: load) {
+            HStack(spacing: 6) {
+                Image(systemName: "arrow.up").font(.system(size: 10, weight: .semibold))
+                Text("\(count) earlier messages")
+            }
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.tertiary)
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .hoverHighlight()
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 18)
     }
 }
