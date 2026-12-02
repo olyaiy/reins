@@ -83,3 +83,56 @@ let newImage = MainActor.assumeIsolated {
 print("\nSummary")
 for (label, old, new) in results { print(String(format: "  rows, %@: %.0f× faster", label as NSString, old / new)) }
 print(String(format: "  image row: %.0f× faster", oldImage / newImage))
+
+// MARK: Loading
+
+print("\nLoading")
+let sessions = SavedSessions.root.path
+let big = (try? FileManager.default.contentsOfDirectory(atPath: sessions))?
+    .flatMap { folder in ((try? FileManager.default.contentsOfDirectory(atPath: sessions + "/" + folder)) ?? []).map { sessions + "/" + folder + "/" + $0 } }
+    .filter { $0.hasSuffix(".jsonl") }
+    .max { ((try? FileManager.default.attributesOfItem(atPath: $0)[.size] as? Int) ?? 0) < ((try? FileManager.default.attributesOfItem(atPath: $1)[.size] as? Int) ?? 0) } ?? ""
+let bigSize = (try? FileManager.default.attributesOfItem(atPath: big)[.size] as? Int) ?? 0
+print("  biggest chat: \(bigSize / 1024) KB")
+
+let listCold = time("saved chats list, reading every file", runs: 3) { _ = SavedSessions.loadUncached() }
+_ = SavedSessions.load()  // writes the index
+let listIndexed = time("saved chats list, from the saved index", runs: 20) {
+    SavedSessions.forgetMemoryCache()  // as at launch
+    _ = SavedSessions.load()
+}
+
+let fromFile = time("open chat: history read from its file", runs: 20) {
+    _ = ChatSession.transcript(from: SessionFile.history(at: big))
+}
+
+// Opening the old way: start Pi on the session and ask it for the messages.
+func piHistory() -> Double {
+    let pi = Process()
+    pi.executableURL = PiProcess.locate()
+    pi.arguments = ["--mode", "rpc", "--session", big, "--no-extensions", "--no-mcp", "--no-skills", "--no-context-files", "--no-prompt-templates", "--no-themes"]
+    let input = Pipe(), output = Pipe()
+    pi.standardInput = input; pi.standardOutput = output; pi.standardError = Pipe()
+    let started = DispatchTime.now().uptimeNanoseconds
+    try? pi.run()
+    input.fileHandleForWriting.write(Data(#"{"type":"get_messages","id":"h"}"#.utf8 + [0x0A]))
+    var buffer = Data()
+    while !String(decoding: buffer, as: UTF8.self).contains(#""command":"get_messages""#) || !buffer.contains(0x0A) {
+        let chunk = output.fileHandleForReading.availableData
+        if chunk.isEmpty { break }
+        buffer += chunk
+        if let range = String(decoding: buffer, as: UTF8.self).range(of: #""command":"get_messages""#),
+           String(decoding: buffer, as: UTF8.self)[range.upperBound...].contains("\n") { break }
+    }
+    let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000
+    pi.terminate()
+    return elapsed
+}
+var piTimes: [Double] = []
+for _ in 0..<3 { piTimes.append(piHistory()) }
+let piOpen = piTimes.sorted()[1]
+print(String(format: "  %-44@ %10.2f µs", "open chat: start Pi and ask for history" as NSString, piOpen))
+
+print("\nLoading summary")
+print(String(format: "  saved chats list: %.0f× faster", listCold / listIndexed))
+print(String(format: "  open chat history: %.0f× faster", piOpen / fromFile))

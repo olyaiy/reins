@@ -81,6 +81,10 @@ final class AppModel {
             browser.load(address)
         }
         restoreAfterRestart()
+        resumeInterruptedWork()
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.saveWorkBeforeQuitting() }
+        }
     }
 
     /// With OpenRouter connected, make its Hermes models available too.
@@ -104,6 +108,9 @@ final class AppModel {
         /// can take over exactly in place.
         var frame: String?
         var wasActive: Bool?
+        /// The old window's number, so the new one can take its place in the
+        /// window stack instead of jumping in front.
+        var windowNumber: Int?
         /// Unsent messages, by session file; "new" is the blank new chat.
         var drafts: [String: Draft]?
     }
@@ -140,6 +147,7 @@ final class AppModel {
         let state = RestoreState(
             chats: files, current: current, page: page, sidebarVisible: sidebarVisible, sidebarWidth: sidebarWidth,
             frame: window.map { NSStringFromRect($0.frame) }, wasActive: NSApp.isActive,
+            windowNumber: window?.windowNumber,
             drafts: drafts.isEmpty ? nil : drafts
         )
         UserDefaults.standard.set(try? JSONEncoder().encode(state), forKey: Self.restoreKey)
@@ -150,11 +158,16 @@ final class AppModel {
               let state = try? JSONDecoder().decode(RestoreState.self, from: data)
         else { return }
         UserDefaults.standard.removeObject(forKey: Self.restoreKey)
-        Handoff.receive(frame: state.frame.map(NSRectFromString), activate: state.wasActive ?? true, model: self)
+        Handoff.receive(frame: state.frame.map(NSRectFromString), activate: state.wasActive ?? false,
+                        windowNumber: state.windowNumber, model: self)
         sidebarVisible = state.sidebarVisible
         sidebarWidth = state.sidebarWidth
-        for file in state.chats.reversed() {
-            if let saved = SavedSessions.session(at: file) { open(saved) }
+        // Reopen only the chat on screen and any with an unsent draft. Every
+        // open chat runs its own Pi process; the rest stay in the sidebar
+        // and open in milliseconds when clicked.
+        let wanted = Set([state.current].compactMap { $0 } + (state.drafts ?? [:]).keys.filter { $0 != "new" })
+        for file in state.chats.reversed() where wanted.contains(file) {
+            if let saved = SavedSessions.session(at: file) { open(saved, show: false) }
         }
         for (file, draft) in state.drafts ?? [:] where file != "new" {
             if let chat = chats.first(where: { $0.sessionFile == file }) {
@@ -210,7 +223,7 @@ final class AppModel {
             options.workingDirectory = URL(fileURLWithPath: preferences.workingDirectory)
         }
         let chat = ChatSession(options: options)
-        chat.onSettled = { [weak self] in self?.refreshSaved() }
+        configure(chat)
         if let carried {
             chat.draft = carried.draft
             chat.draftImages = carried.draftImages
@@ -239,10 +252,11 @@ final class AppModel {
     }
 
     /// Opens a saved chat: Pi resumes it and the transcript loads from its file.
-    func open(_ saved: SavedSession) {
+    @discardableResult
+    func open(_ saved: SavedSession, show: Bool = true) -> ChatSession {
         if let chat = chats.first(where: { $0.sessionFile == saved.path }) {
-            route = .chat(chat.id)
-            return
+            if show { route = .chat(chat.id) }
+            return chat
         }
         var options = PiProcess.Options()
         options.agent = preferences.agent
@@ -255,9 +269,47 @@ final class AppModel {
         }
         // Keep its place in the sidebar: it hasn't been used just by opening it.
         let chat = ChatSession(options: options, title: title(of: saved), lastActivity: saved.active)
-        chat.onSettled = { [weak self] in self?.refreshSaved() }
+        configure(chat)
         chats.insert(chat, at: 0)
-        route = .chat(chat.id)
+        if show { route = .chat(chat.id) }
+        return chat
+    }
+
+    /// Every chat reports when it settles (to refresh the saved list) and
+    /// when work starts or stops (to keep the record of work under way).
+    private func configure(_ chat: ChatSession) {
+        chat.onSettled = { [weak self] in self?.refreshSaved() }
+        chat.onRunChange = { RunJournal.shared.update($0) }
+    }
+
+    // MARK: Interrupted work
+
+    /// Chats whose work was cut off last time: picked back up on their own
+    /// if it was only a few minutes ago, otherwise left with a Continue
+    /// button in the chat.
+    private func resumeInterruptedWork() {
+        for (path, stoppedAt) in RunJournal.shared.takeInterrupted() {
+            guard let saved = SavedSessions.session(at: path) else { continue }
+            let chat = open(saved, show: false)
+            if Date().timeIntervalSince(stoppedAt) < Self.autoContinueWindow {
+                chat.continueAfterInterruption()
+            } else {
+                chat.interruptedAt = stoppedAt
+            }
+        }
+    }
+
+    /// How recent a cut-off run has to be to continue without asking.
+    static let autoContinueWindow: TimeInterval = 180
+
+    /// Quitting with work under way: note it, and stop each run so Pi saves
+    /// the step in progress, then give it a moment to write.
+    private func saveWorkBeforeQuitting() {
+        let running = chats.filter(\.isRunning)
+        guard !running.isEmpty else { return }
+        RunJournal.shared.markInterrupted()
+        running.forEach { $0.stop() }
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
     }
 
     // MARK: Chat actions
@@ -322,7 +374,7 @@ final class AppModel {
         let name = title + " copy"
         let chat = ChatSession(options: options, title: name)
         chat.rename(name)
-        chat.onSettled = { [weak self] in self?.refreshSaved() }
+        configure(chat)
         chats.insert(chat, at: 0)
         route = .chat(chat.id)
     }

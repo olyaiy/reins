@@ -133,7 +133,19 @@ struct ChatWell: View {
     }
 
     private var composer: some View {
-        Composer(chat: chat, pickerOpen: $pickerOpen, large: chat.messages.isEmpty, wellHeight: wellHeight)
+        VStack(spacing: 8) {
+            if let stoppedAt = chat.interruptedAt, !chat.isRunning {
+                InterruptedBanner(stoppedAt: stoppedAt) {
+                    chat.continueAfterInterruption()
+                } dismiss: {
+                    chat.interruptedAt = nil
+                }
+                .frame(maxWidth: columnWidth)
+                .transition(.opacity)
+            }
+            Composer(chat: chat, pickerOpen: $pickerOpen, large: chat.messages.isEmpty, wellHeight: wellHeight)
+        }
+        .animation(.snappy(duration: 0.18), value: chat.interruptedAt)
             .frame(maxWidth: columnWidth + 40)
             .padding(.horizontal, 16)
             .padding(.bottom, 14)
@@ -1170,5 +1182,43 @@ private struct EarlierMessages: View {
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
         .padding(.bottom, 18)
+    }
+}
+
+/// Work that was cut off when Reins closed, too long ago to pick up on its
+/// own: one quiet line above the composer, with a way to carry on.
+private struct InterruptedBanner: View {
+    let stoppedAt: Date
+    let resume: () -> Void
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "pause.circle")
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(Theme.secondary)
+            Text("Stopped when Reins closed")
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.secondary)
+            Text(stoppedAt, format: .relative(presentation: .named))
+                .font(.system(size: 12.5))
+                .foregroundStyle(Theme.tertiary)
+            Spacer(minLength: 8)
+            Button(action: resume) {
+                Label("Continue", systemImage: "play.fill")
+                    .labelStyle(.titleAndIcon)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(Theme.well)
+                    .padding(.horizontal, 10)
+                    .frame(height: 26)
+                    .background(Theme.text, in: .rect(cornerRadius: Radius.row, style: .continuous))
+            }
+            .buttonStyle(PressableStyle())
+            IconButton(systemImage: "xmark", label: "Dismiss", size: 26, action: dismiss)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 4)
+        .frame(height: 36)
+        .background(Theme.raised.opacity(0.7), in: .rect(cornerRadius: Radius.control, style: .continuous))
     }
 }

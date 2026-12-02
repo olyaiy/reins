@@ -62,7 +62,9 @@ public final class ChatSession: Identifiable {
     public private(set) var title = "New chat"
     /// When this chat last had a message; the sidebar sorts by it.
     public private(set) var lastActivity: Date
-    public private(set) var isRunning = false
+    public private(set) var isRunning = false {
+        didSet { if oldValue != isRunning { onRunChange?(self) } }
+    }
     public private(set) var status: Status = .ready
     public private(set) var model: PiModel?
     public private(set) var availableModels: [PiModel] = []
@@ -70,7 +72,9 @@ public final class ChatSession: Identifiable {
     public private(set) var thinkingLevels: [String] = []
     /// The session file Pi writes to. Known straight away for a resumed
     /// chat; for a new one, once Pi reports it after the first request.
-    public private(set) var sessionFile: String?
+    public private(set) var sessionFile: String? {
+        didSet { if oldValue != sessionFile { onRunChange?(self) } }
+    }
     /// Opened from a saved chat (resumed or duplicated) rather than started fresh.
     public let isResumed: Bool
     /// A fresh chat nobody has written in yet. The app keeps one ready, out
@@ -102,6 +106,18 @@ public final class ChatSession: Identifiable {
     @ObservationIgnored private var appliedDefaultThinking = false
     /// Called when a run settles, so the app can refresh its list of saved chats.
     @ObservationIgnored public var onSettled: (() -> Void)?
+    /// Called when a run starts or stops, or the session file becomes known,
+    /// so the app can keep a record of work under way.
+    @ObservationIgnored public var onRunChange: ((ChatSession) -> Void)?
+    /// When this chat's run was cut off by Reins quitting, if it was and
+    /// hasn't been continued.
+    public var interruptedAt: Date?
+
+    /// Picks the work back up after Reins quit in the middle of it.
+    public func continueAfterInterruption() {
+        interruptedAt = nil
+        send("Continue where you left off. (Reins was closed while you were working; the last step may not have finished.)")
+    }
 
     /// Spawns Pi immediately, so startup is paid before the first prompt.
     public init(options: PiProcess.Options = PiProcess.Options(), title: String? = nil, lastActivity: Date = .now) {
@@ -120,7 +136,25 @@ public final class ChatSession: Identifiable {
             pi.send(["type": "get_available_models"])
             pi.send(["type": "get_commands"])
             pi.send(["type": "get_available_thinking_levels"])
-            if isResumed { pi.send(["type": "get_messages"]) }
+            if let file = options.sessionFile ?? options.forkFile {
+                // The transcript straight from the file: shown in milliseconds
+                // rather than after Pi's startup. Pi is asked only if the file
+                // can't be read.
+                Task.detached(priority: .userInitiated) { [weak self] in
+                    let history = SessionFile.history(at: file)
+                    let messages = ChatSession.transcript(from: history)
+                    await MainActor.run {
+                        guard let self else { return }
+                        if messages.isEmpty {
+                            self.pi?.send(["type": "get_messages"])
+                        } else {
+                            // Anything sent before it loaded (a resumed run's
+                            // "continue") goes after the history.
+                            self.messages = messages + self.messages
+                        }
+                    }
+                }
+            }
             Task { [weak self] in
                 for await batch in pi.events {
                     guard let self else { break }
@@ -168,7 +202,11 @@ public final class ChatSession: Identifiable {
             timeToFirstToken = nil
             messages.append(ChatMessage(role: .assistant, text: "", isStreaming: true))
         }
+        interruptedAt = nil
         pi.send(command)
+        // A new chat's file exists once the prompt is in; learn its path now,
+        // so work under way can be recorded and resumed.
+        if sessionFile == nil { pi.send(["type": "get_state"]) }
     }
 
     public func stop() {
@@ -496,7 +534,7 @@ public final class ChatSession: Identifiable {
 
     /// A saved conversation as chat messages: text where it was written, and
     /// each run of thinking and tool calls as one `work` message between.
-    static func transcript(from history: [HistoryMessage]) -> [ChatMessage] {
+    public nonisolated static func transcript(from history: [HistoryMessage]) -> [ChatMessage] {
         var messages: [ChatMessage] = []
         func work() -> Int {
             if messages.last?.role != .work { messages.append(ChatMessage(role: .work, text: "")) }

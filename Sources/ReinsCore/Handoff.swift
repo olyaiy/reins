@@ -15,15 +15,15 @@ enum Handoff {
     private static let environmentKey = "REINS_HANDOFF"
 
     /// Set in the new copy while it's taking over.
-    private(set) static var incoming: (token: String, frame: NSRect?, activate: Bool)?
+    private(set) static var incoming: (token: String, frame: NSRect?, activate: Bool, windowNumber: Int?)?
     private static weak var model: AppModel?
 
     // MARK: New copy
 
     /// Called when the restored state is read, before any window exists.
-    static func receive(frame: NSRect?, activate: Bool, model: AppModel) {
+    static func receive(frame: NSRect?, activate: Bool, windowNumber: Int? = nil, model: AppModel) {
         guard let token = ProcessInfo.processInfo.environment[environmentKey] else { return }
-        incoming = (token, frame, activate)
+        incoming = (token, frame, activate, windowNumber)
         self.model = model
     }
 
@@ -32,6 +32,9 @@ enum Handoff {
     static func prepare(_ window: NSWindow) {
         guard let incoming else { return }
         window.alphaValue = 0
+        // Opening the window can make Reins the active app; if it wasn't
+        // before the restart, give focus straight back to what was.
+        if !incoming.activate, NSApp.isActive { NSApp.deactivate() }
         if let frame = incoming.frame { window.setFrame(frame, display: false) }
         Task { @MainActor in
             await waitUntilLoaded()
@@ -39,10 +42,12 @@ enum Handoff {
             if incoming.activate {
                 NSApp.activate()
                 window.makeKeyAndOrderFront(nil)
+            } else if let old = incoming.windowNumber {
+                // Reins wasn't in front: take the old window's exact place in
+                // the stack, so whatever you were working in stays on top.
+                window.order(.above, relativeTo: old)
             } else {
-                // Launched in the background: plain orderFront can leave the
-                // window off screen until the app is activated.
-                window.orderFrontRegardless()
+                window.orderBack(nil)
             }
             DistributedNotificationCenter.default().postNotificationName(
                 notification, object: incoming.token, userInfo: nil, deliverImmediately: true

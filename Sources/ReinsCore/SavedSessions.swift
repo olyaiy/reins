@@ -2,7 +2,7 @@ import PiKit
 import Foundation
 
 /// A chat Pi saved to disk: from this app, an earlier launch, or the terminal.
-struct SavedSession: Identifiable, Hashable, Sendable {
+struct SavedSession: Identifiable, Hashable, Sendable, Codable {
     let path: String
     let title: String
     let workingDirectory: String?
@@ -23,6 +23,14 @@ enum SavedSessions {
 
     /// Newest first, across every working folder.
     static func load(limit: Int = 200) -> [SavedSession] {
+        loadIndex()
+        let sessions = files(limit: limit).compactMap { cached($0.0, modified: $0.1) }
+        saveIndex()
+        return sessions
+    }
+
+    /// Session files and their modified dates, newest first.
+    private static func files(limit: Int) -> [(URL, Date)] {
         let fileManager = FileManager.default
         let folders = (try? fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         var files: [(URL, Date)] = []
@@ -37,16 +45,64 @@ enum SavedSessions {
             }
         }
         files.sort { $0.1 > $1.1 }
-        return files.prefix(limit).compactMap { cached($0.0, modified: $0.1) }
+        return Array(files.prefix(limit))
     }
 
     /// Files are read again only when they change, so refreshing the list
     /// after every reply costs a directory listing, not a read of every chat.
+    /// The index is kept on disk too, so a launch doesn't read them all.
     private final class Cache: @unchecked Sendable {
         let lock = NSLock()
-        var entries: [String: (modified: Date, size: Int, session: SavedSession?)] = [:]
+        var entries: [String: Entry] = [:]
+        var loadedFromDisk = false
+        var dirty = false
+    }
+    private struct Entry: Codable {
+        var modified: Date
+        var size: Int
+        var session: SavedSession?
     }
     private static let cache = Cache()
+
+    private static var indexFile: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appending(path: "Library/Application Support/Reins/session-index.json")
+    }
+
+    private static func loadIndex() {
+        cache.lock.lock()
+        defer { cache.lock.unlock() }
+        guard !cache.loadedFromDisk else { return }
+        cache.loadedFromDisk = true
+        if let data = try? Data(contentsOf: indexFile),
+           let saved = try? JSONDecoder().decode([String: Entry].self, from: data) {
+            cache.entries.merge(saved) { current, _ in current }
+        }
+    }
+
+    private static func saveIndex() {
+        cache.lock.lock()
+        guard cache.dirty else { cache.lock.unlock(); return }
+        cache.dirty = false
+        let entries = cache.entries
+        cache.lock.unlock()
+        guard let data = try? JSONEncoder().encode(entries) else { return }
+        try? FileManager.default.createDirectory(at: indexFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: indexFile, options: .atomic)
+    }
+
+    /// Forgets the in-memory copy, as a fresh launch would. For measuring.
+    static func forgetMemoryCache() {
+        cache.lock.lock()
+        cache.entries = [:]
+        cache.loadedFromDisk = false
+        cache.lock.unlock()
+    }
+
+    /// Every chat read from its file, ignoring the index. For measuring.
+    static func loadUncached(limit: Int = 200) -> [SavedSession] {
+        files(limit: limit).compactMap { read($0.0, modified: $0.1) }
+    }
 
     private static func cached(_ file: URL, modified: Date) -> SavedSession? {
         let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
@@ -56,7 +112,8 @@ enum SavedSessions {
         if let hit, hit.modified == modified, hit.size == size { return hit.session }
         let session = read(file, modified: modified)
         cache.lock.lock()
-        cache.entries[file.path] = (modified, size, session)
+        cache.entries[file.path] = Entry(modified: modified, size: size, session: session)
+        cache.dirty = true
         cache.lock.unlock()
         return session
     }
