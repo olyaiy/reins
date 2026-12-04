@@ -318,37 +318,67 @@ private struct ThoughtLine: View {
     }
 }
 
-/// Thinking as it arrives, in a steady window about six lines tall. Lines
-/// stay where they are and the window follows the newest one, so it can be
-/// read as it's written; scroll up to read what went past.
+/// Thinking as it arrives, in a steady window about five lines tall that
+/// shows the newest lines. It doesn't scroll by itself, so scrolling the
+/// chat over it isn't caught; the whole thought opens once it's done.
 private struct ThinkingStream: View {
     let text: String
     @ViewState private var contentHeight: CGFloat = 20
 
     var body: some View {
-        ScrollView {
-            Text(StepText.markdown(text.trimmingCharacters(in: .whitespacesAndNewlines)))
-                .font(.system(size: 12.5))
-                .foregroundStyle(Theme.secondary.opacity(0.85))
-                .lineSpacing(3.5)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 2)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
-                // Short thinking starts at the top of the window, not the bottom.
-                .frame(minHeight: 96, alignment: .topLeading)
-        }
-        .scrollIndicators(.never)
-        .defaultScrollAnchor(.bottom)
-        .defaultScrollAnchor(.bottom, for: .sizeChanges)
-        // A steady window: open at full height and stay that size, with text
-        // flowing up inside it, rather than growing a line at a time.
-        .frame(height: 96)
+        Text(StepText.markdown(text.trimmingCharacters(in: .whitespacesAndNewlines)))
+            .font(.system(size: 12.5))
+            .foregroundStyle(Theme.secondary.opacity(0.85))
+            .lineSpacing(3.5)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 2)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            // A steady window: open at full height and stay that size, with
+            // text flowing up inside it. Short thinking sits at the top.
+            .frame(height: 96, alignment: contentHeight > 96 ? .bottom : .top)
+            .clipped()
         // Earlier lines fade out at the top instead of being cut.
         .mask {
             VStack(spacing: 0) {
                 LinearGradient(colors: [.black.opacity(contentHeight > 96 ? 0.25 : 1), .black], startPoint: .top, endPoint: .bottom).frame(height: 22)
                 Color.black
+            }
+        }
+    }
+}
+
+/// What a tool returned: the first lines, then the rest on request. Not a
+/// scroll area, so it never catches the chat's scrolling.
+private struct ToolOutput: View {
+    let text: String
+    let failed: Bool
+    @ViewState private var showAll = false
+    private static let preview = 30
+
+    var body: some View {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+        let long = lines.count > Self.preview
+        VStack(alignment: .leading, spacing: 6) {
+            Text(long && !showAll ? lines.prefix(Self.preview).joined(separator: "\n") : text)
+                .font(.system(size: 11.5, design: .monospaced))
+                .foregroundStyle(failed ? Theme.danger : Theme.tertiary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if long {
+                Button {
+                    withAnimation(.snappy(duration: 0.18)) { showAll.toggle() }
+                } label: {
+                    Label(showAll ? "Show less" : "Show all \(lines.count) lines",
+                          systemImage: showAll ? "chevron.up" : "chevron.down")
+                        .labelStyle(.titleAndIcon)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Theme.secondary)
+                        .padding(.horizontal, 8)
+                        .frame(height: 24)
+                        .hoverHighlight(radius: Radius.mark)
+                }
+                .buttonStyle(.plain)
             }
         }
     }
@@ -441,15 +471,9 @@ private struct ToolLine: View {
                     .lineLimit(8)
             }
             if !step.text.isEmpty {
-                ScrollView {
-                    Text(step.text)
-                        .font(.system(size: 11.5, design: .monospaced))
-                        .foregroundStyle(failed ? Theme.danger : Theme.tertiary)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: 220)
-                .fixedSize(horizontal: false, vertical: true)
+                // No scroll area of its own (it would catch the chat's
+                // scrolling): the first lines, and the rest on request.
+                ToolOutput(text: step.text, failed: failed)
             }
         }
         .padding(.horizontal, 12)

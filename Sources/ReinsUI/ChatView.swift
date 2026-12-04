@@ -481,16 +481,16 @@ private struct CodeBlock: View {
             .padding(.horizontal, 12)
             .frame(height: 32)
 
-            ScrollView(.horizontal) {
-                Text(code)
-                    .font(.system(size: 12.5, design: .monospaced))
-                    .foregroundStyle(Theme.body)
-                    .lineSpacing(3)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 12)
-            }
-            .scrollIndicators(.never)
+            // Long lines wrap rather than scrolling sideways: a scroll area here
+            // would catch the chat's scrolling whenever the pointer is over it.
+            Text(code)
+                .font(.system(size: 12.5, design: .monospaced))
+                .foregroundStyle(Theme.body)
+                .lineSpacing(3)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
         }
         .background(Theme.code, in: .rect(cornerRadius: Radius.control, style: .continuous))
     }
