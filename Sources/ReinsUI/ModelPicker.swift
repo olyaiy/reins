@@ -58,8 +58,15 @@ struct ModelCatalog {
 
     // MARK: Naming
 
+    /// Drops a "(latest)" suffix, and the "Lab: " prefix routers add
+    /// ("DeepSeek: DeepSeek V4.1 Flash"): the logo already says whose it is.
     static func clean(_ name: String) -> String {
-        name.hasSuffix(" (latest)") ? String(name.dropLast(" (latest)".count)) : name
+        var name = name.hasSuffix(" (latest)") ? String(name.dropLast(" (latest)".count)) : name
+        if let colon = name.range(of: ": "), name.distance(from: name.startIndex, to: colon.lowerBound) <= 24,
+           !name[..<colon.lowerBound].contains(where: \.isNumber) {
+            name = String(name[colon.upperBound...])
+        }
+        return name
     }
 
     static func short(_ name: String) -> String {
@@ -194,7 +201,8 @@ struct ModelPickerButton: View {
         .fixedSize(horizontal: false, vertical: true)
         .onHover { hovered = $0 }
         .animation(.snappy(duration: 0.18), value: isOpen)
-        .help("Choose model")
+        // The full name, and whose it is, whatever fits on the button.
+        .help(chat.model.map { "\($0.name) · \(Provider.named($0.provider).name)" } ?? "Choose model")
         .accessibilityLabel("Model: \(chat.model?.name ?? "loading")")
     }
 }
