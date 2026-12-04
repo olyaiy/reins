@@ -62,6 +62,25 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         var lastHeight: CGFloat = 0
         var didFirstLayout = false
         var askedForEarlier = false
+        /// You're scrolling (a flick's momentum included). Any scroll the
+        /// view makes itself now would cut it dead, so it makes none.
+        var liveScrolling = false
+        /// Reached the top mid-scroll: load earlier messages once it ends.
+        var earlierWanted = false
+
+        @objc func liveScrollStarted(_ note: Notification) { liveScrolling = true }
+
+        @objc func liveScrollEnded(_ note: Notification) {
+            liveScrolling = false
+            guard let scroll, let document = scroll.documentView else { return }
+            let clip = scroll.contentView.bounds
+            pinnedToBottom = clip.maxY >= document.frame.height - 24
+            if earlierWanted, clip.minY < 400 {
+                earlierWanted = false
+                askedForEarlier = true
+                DispatchQueue.main.async { [weak self] in self?.nearTop?() }
+            }
+        }
 
         @objc func boundsChanged(_ note: Notification) {
             guard let scroll, let document = scroll.documentView else { return }
@@ -69,11 +88,16 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
             if !gliding { pinnedToBottom = clip.maxY >= document.frame.height - 24 }
             if clip.minY < 400 {
                 if !askedForEarlier, nearTop != nil {
-                    askedForEarlier = true
-                    DispatchQueue.main.async { [weak self] in self?.nearTop?() }
+                    if liveScrolling {
+                        earlierWanted = true
+                    } else {
+                        askedForEarlier = true
+                        DispatchQueue.main.async { [weak self] in self?.nearTop?() }
+                    }
                 }
             } else {
                 askedForEarlier = false
+                earlierWanted = false
             }
         }
 
@@ -95,7 +119,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
                 askedForEarlier = false
                 clip.scroll(to: NSPoint(x: 0, y: clip.bounds.minY + grew))
                 scroll.reflectScrolledClipView(clip)
-            } else if pinnedToBottom {
+            } else if pinnedToBottom, !liveScrolling {
                 glideToBottom()
             }
         }
@@ -108,6 +132,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
             DispatchQueue.main.async { [weak self] in
                 guard let self, let scroll = self.scroll, let document = scroll.documentView else { return }
                 self.glideScheduled = false
+                guard !self.liveScrolling else { return }
                 let clip = scroll.contentView
                 let target = max(0, document.frame.height - clip.bounds.height)
                 let distance = target - clip.bounds.minY
@@ -130,7 +155,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         }
 
         func scrollToBottom(_ scroll: NSScrollView) {
-            guard let document = scroll.documentView else { return }
+            guard !liveScrolling, let document = scroll.documentView else { return }
             let y = max(0, document.frame.height - scroll.contentView.bounds.height)
             scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
             scroll.reflectScrolledClipView(scroll.contentView)
@@ -177,6 +202,10 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
                                                name: NSView.frameDidChangeNotification, object: host)
         NotificationCenter.default.addObserver(coordinator, selector: #selector(Coordinator.clipFrameChanged(_:)),
                                                name: NSView.frameDidChangeNotification, object: clip)
+        NotificationCenter.default.addObserver(coordinator, selector: #selector(Coordinator.liveScrollStarted(_:)),
+                                               name: NSScrollView.willStartLiveScrollNotification, object: scroll)
+        NotificationCenter.default.addObserver(coordinator, selector: #selector(Coordinator.liveScrollEnded(_:)),
+                                               name: NSScrollView.didEndLiveScrollNotification, object: scroll)
         DispatchQueue.main.async { coordinator.fitHeight() }
         return scroll
     }

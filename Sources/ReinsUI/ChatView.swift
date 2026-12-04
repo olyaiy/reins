@@ -59,6 +59,15 @@ struct ChatWell: View {
     @ViewState private var growingAbove = false
     @Environment(\.colorScheme) private var colorScheme
 
+    /// Everything up to a generous cap; longer chats keep loading in batches.
+    private func loadAll() {
+        let target = min(chat.messages.count, 400)
+        guard target > shownCount else { return }
+        growingAbove = true
+        shownCount = target
+        DispatchQueue.main.async { growingAbove = false }
+    }
+
     private func loadEarlier() {
         guard chat.messages.count > shownCount else { return }
         growingAbove = true
@@ -129,6 +138,10 @@ struct ChatWell: View {
         .task {
             try? await Task.sleep(for: .milliseconds(60))
             loadEarlier()
+            // Then the rest, while you're not scrolling yet, so reaching the
+            // top never has to load anything in the middle of a scroll.
+            try? await Task.sleep(for: .milliseconds(700))
+            loadAll()
         }
     }
 
