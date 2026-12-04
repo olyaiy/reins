@@ -29,6 +29,8 @@ struct WorkGroupView: View, Equatable {
     }
 
     @ViewState private var expanded = false
+    /// Thoughts shown while a run is live; earlier ones fold into a count.
+    private static let liveGroups = 3
     @ViewState private var open: Set<String> = []
 
     /// Only the newest thought of a live run can still be thinking. Pi's
@@ -70,15 +72,28 @@ struct WorkGroupView: View, Equatable {
                 .onChange(of: after) { _, _ in requestOutcome(steps) }
             }
             if isLive || expanded {
-                let groups = StepGroup.make(steps)
+                let all = StepGroup.make(steps)
+                // While working, only the latest few thoughts and their tools:
+                // the block stops growing, so it doesn't keep shoving the chat.
+                let shown = isLive && all.count > Self.liveGroups ? Array(all.suffix(Self.liveGroups)) : all
+                let hidden = all.count - shown.count
                 VStack(alignment: .leading, spacing: 14) {
-                    ForEach(groups) { group in
+                    if hidden > 0 {
+                        let hiddenSteps = all.prefix(hidden).reduce(0) { $0 + ($1.thought == nil ? 0 : 1) + $1.tools.count }
+                        Text(hiddenSteps == 1 ? "1 earlier step" : "\(hiddenSteps) earlier steps")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.tertiary)
+                            .padding(.leading, 24)
+                    }
+                    ForEach(shown) { group in
                         GroupView(group: group, open: $open)
+                            .transition(.opacity)
                     }
                 }
+                .animation(.easeOut(duration: 0.2), value: steps.count)
                 // Opening tools hang straight from the fold or Working line,
                 // the way later tools hang from their thought.
-                .padding(.top, groups.first?.thought == nil ? 4 : (isLive ? 0 : 10))
+                .padding(.top, shown.first?.thought == nil && hidden == 0 ? 4 : (isLive ? 0 : 10))
                 .transition(.opacity)
             }
         }
@@ -320,15 +335,19 @@ private struct ThinkingStream: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 2)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                // Short thinking starts at the top of the window, not the bottom.
+                .frame(minHeight: 96, alignment: .topLeading)
         }
         .scrollIndicators(.never)
         .defaultScrollAnchor(.bottom)
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
-        .frame(height: min(contentHeight, 114))
+        // A steady window: open at full height and stay that size, with text
+        // flowing up inside it, rather than growing a line at a time.
+        .frame(height: 96)
         // Earlier lines fade out at the top instead of being cut.
         .mask {
             VStack(spacing: 0) {
-                LinearGradient(colors: [.black.opacity(contentHeight > 114 ? 0.25 : 1), .black], startPoint: .top, endPoint: .bottom).frame(height: 22)
+                LinearGradient(colors: [.black.opacity(contentHeight > 96 ? 0.25 : 1), .black], startPoint: .top, endPoint: .bottom).frame(height: 22)
                 Color.black
             }
         }

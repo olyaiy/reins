@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 
 /// A native scroll view around SwiftUI content.
@@ -52,6 +53,10 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         }
         weak var scroll: NSScrollView?
         var pinnedToBottom = true
+        /// A glide to the bottom is under way; scrolling it causes doesn't
+        /// count as you scrolling away.
+        var gliding = false
+        var glideScheduled = false
         var nearTop: (@MainActor () -> Void)?
         var growingAbove = false
         var lastHeight: CGFloat = 0
@@ -61,7 +66,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         @objc func boundsChanged(_ note: Notification) {
             guard let scroll, let document = scroll.documentView else { return }
             let clip = scroll.contentView.bounds
-            pinnedToBottom = clip.maxY >= document.frame.height - 24
+            if !gliding { pinnedToBottom = clip.maxY >= document.frame.height - 24 }
             if clip.minY < 400 {
                 if !askedForEarlier, nearTop != nil {
                     askedForEarlier = true
@@ -91,7 +96,36 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
                 clip.scroll(to: NSPoint(x: 0, y: clip.bounds.minY + grew))
                 scroll.reflectScrolledClipView(clip)
             } else if pinnedToBottom {
-                scrollToBottom(scroll)
+                glideToBottom()
+            }
+        }
+
+        /// Follows new content with a short, smooth scroll instead of a jump,
+        /// at most once per frame however many updates arrive.
+        func glideToBottom() {
+            guard !glideScheduled else { return }
+            glideScheduled = true
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let scroll = self.scroll, let document = scroll.documentView else { return }
+                self.glideScheduled = false
+                let clip = scroll.contentView
+                let target = max(0, document.frame.height - clip.bounds.height)
+                let distance = target - clip.bounds.minY
+                guard abs(distance) > 0.5 else { return }
+                // A big jump (opening, a long paste) isn't worth animating.
+                if abs(distance) > 900 { return self.scrollToBottom(scroll) }
+                self.gliding = true
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.22
+                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    context.allowsImplicitAnimation = true
+                    clip.animator().setBoundsOrigin(NSPoint(x: 0, y: target))
+                } completionHandler: { [weak self] in
+                    MainActor.assumeIsolated {
+                        self?.gliding = false
+                        scroll.reflectScrolledClipView(clip)
+                    }
+                }
             }
         }
 

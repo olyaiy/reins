@@ -185,11 +185,21 @@ private struct Sidebar: View {
                             // history has its own page.
                             if rest.count > Self.visibleChats {
                                 let rowHeight = DesignValues.shared.number("sidebar.chatRowHeight") + 1
+                                // No scroll bar or track: the last row fades out to
+                                // show there's more, and the list scrolls under it.
                                 ScrollView {
                                     VStack(alignment: .leading, spacing: 1) { ForEach(rest) { row(for: $0) } }
+                                        .padding(.bottom, 10)
                                 }
-                                .scrollIndicators(.automatic)
+                                .scrollIndicators(.never)
                                 .frame(height: rowHeight * CGFloat(Self.visibleChats) - 1)
+                                .mask {
+                                    VStack(spacing: 0) {
+                                        Color.black
+                                        LinearGradient(colors: [.black, .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                                            .frame(height: 22)
+                                    }
+                                }
                                 SidebarItem(icon: "list.bullet", title: "All chats", shortcut: "\(rest.count)",
                                             isSelected: model.route == .allChats) { model.route = .allChats }
                                     .padding(.top, 4)
@@ -287,30 +297,12 @@ private struct Sidebar: View {
         return chats.filter { $0.title.localizedCaseInsensitiveContains(query) }
     }
 
-    /// "Chats", which folds the list away.
+    /// "Chats", which folds the list away. Hovering brightens it; a hover
+    /// fill could stay behind when the list below it changes under the pointer.
     private func chatsHeading(count: Int) -> some View {
-        Button {
+        ChatsHeading(collapsed: chatsCollapsed, count: count) {
             withAnimation(.snappy(duration: 0.2)) { chatsCollapsed.toggle() }
-        } label: {
-            HStack(spacing: 6) {
-                Text("Chats")
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 8, weight: .bold))
-                    .rotationEffect(.degrees(chatsCollapsed ? 0 : 90))
-                Spacer(minLength: 0)
-                if chatsCollapsed { Text("\(count)").monospacedDigit() }
-            }
-            .font(.system(size: 11.5))
-            .foregroundStyle(Theme.tertiary)
-            .padding(.horizontal, 10)
-            .frame(height: 26)
-            .contentShape(.rect)
-            .hoverHighlight()
         }
-        .buttonStyle(.plain)
-        .padding(.top, 8)
-        .padding(.bottom, 2)
-        .accessibilityLabel(chatsCollapsed ? "Show chats" : "Hide chats")
     }
 
     private func listHeading(_ text: String) -> some View {
@@ -565,4 +557,35 @@ private struct SidebarEntry: Identifiable {
     let file: String?
     let isPinned: Bool
     let isArchived: Bool
+}
+
+private struct ChatsHeading: View {
+    let collapsed: Bool
+    let count: Int
+    let toggle: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: 6) {
+                Text("Chats")
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8, weight: .bold))
+                    .rotationEffect(.degrees(collapsed ? 0 : 90))
+                Spacer(minLength: 0)
+                if collapsed { Text("\(count)").monospacedDigit() }
+            }
+            .font(.system(size: 11.5))
+            .foregroundStyle(hovered ? Theme.secondary : Theme.tertiary)
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovered)
+        .padding(.top, 8)
+        .padding(.bottom, 2)
+        .accessibilityLabel(collapsed ? "Show chats" : "Hide chats")
+    }
 }
