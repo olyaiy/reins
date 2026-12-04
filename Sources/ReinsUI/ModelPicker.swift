@@ -189,10 +189,9 @@ struct ModelPickerButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(PressableStyle())
-        // The full name whenever it fits: the button keeps its width ahead of
-        // the text field, and shortens only when the window is too narrow.
+        // The full name when there's room; the message box keeps its own
+        // minimum width first, and the name shortens to make way.
         .fixedSize(horizontal: false, vertical: true)
-        .layoutPriority(1)
         .onHover { hovered = $0 }
         .animation(.snappy(duration: 0.18), value: isOpen)
         .help("Choose model")

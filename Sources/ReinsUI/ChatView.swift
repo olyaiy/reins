@@ -630,6 +630,8 @@ private struct Composer: View {
                             .font(.system(size: 15))
                             .lineLimit(1...10)
                             .padding(.vertical, 7)
+                            // Room to type always comes before the model's name.
+                            .frame(minWidth: 240)
                         ModelPickerButton(chat: chat, isOpen: $pickerOpen)
                         actionButton
                     }
