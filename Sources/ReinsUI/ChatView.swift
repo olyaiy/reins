@@ -613,6 +613,9 @@ private struct Composer: View {
                         .strokeBorder(Theme.ink.opacity(focused ? 0.10 : 0.05))
                 )
             } else {
+                // The box holds what you write; the model sits just below it,
+                // out of the way of the text.
+                VStack(alignment: .trailing, spacing: 2) {
                 VStack(alignment: .leading, spacing: 6) {
                     QueuedStrip(chat: chat)
                     if !attachments.isEmpty {
@@ -630,9 +633,7 @@ private struct Composer: View {
                             .font(.system(size: 15))
                             .lineLimit(1...10)
                             .padding(.vertical, 7)
-                            // Room to type always comes before the model's name.
-                            .frame(minWidth: 240)
-                        ModelPickerButton(chat: chat, isOpen: $pickerOpen)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         actionButton
                     }
                 }
@@ -643,6 +644,9 @@ private struct Composer: View {
                         .strokeBorder(Theme.ink.opacity(focused ? 0.10 : 0.0))
                 )
                 .animation(.easeOut(duration: 0.15), value: focused)
+                ModelPickerButton(chat: chat, isOpen: $pickerOpen)
+                    .padding(.trailing, 4)
+                }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
