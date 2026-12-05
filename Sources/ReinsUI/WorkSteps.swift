@@ -60,6 +60,22 @@ struct WorkGroupView: View, Equatable {
 
     var body: some View {
         let steps = steps
+        // Only thinking, no tools: nothing to fold. The thoughts show as they
+        // are (each opens to its full text) instead of a fold line that just
+        // repeats the first one.
+        if !isLive, !steps.contains(where: { $0.kind != .thinking }) {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(StepGroup.make(steps)) { group in
+                    GroupView(group: group, open: $open)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            folded(steps)
+        }
+    }
+
+    private func folded(_ steps: [WorkStep]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if isLive {
                 LiveHeader(steps: steps)
