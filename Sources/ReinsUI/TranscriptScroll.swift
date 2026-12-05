@@ -39,10 +39,19 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
             // A short chat sits at the bottom, just above the composer.
             let viewHeight = scroll.contentView.bounds.height
             if abs(controller.rootView.minHeight - viewHeight) > 0.5 {
-                controller.rootView = TranscriptRoot(minHeight: viewHeight, content: controller.rootView.content)
+                controller.rootView = TranscriptRoot(minHeight: viewHeight, content: controller.rootView.content,
+                                                     heightChanged: controller.rootView.heightChanged)
             }
             let fitted = controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
             if abs(height.constant - fitted) > 0.5 { height.constant = ceil(fitted) }
+        }
+
+        /// The content says how tall it now is: size the scroll range to match,
+        /// so nothing ends up above the top where it can't be reached.
+        func contentHeightChanged(_ contentHeight: CGFloat) {
+            guard let scroll, let height else { return }
+            let target = ceil(max(contentHeight, scroll.contentView.bounds.height))
+            if abs(height.constant - target) > 0.5 { height.constant = target }
         }
 
         @objc func clipFrameChanged(_ note: Notification) {
@@ -175,7 +184,10 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         scroll.contentView.postsBoundsChangedNotifications = true
 
         // Hosting views are top-down, so content starts at the top.
-        let controller = NSHostingController(rootView: TranscriptRoot(minHeight: 0, content: content()))
+        let coordinator = context.coordinator
+        let controller = NSHostingController(rootView: TranscriptRoot(minHeight: 0, content: content()) { [weak coordinator] in
+            coordinator?.contentHeightChanged($0)
+        })
         controller.sizingOptions = []
         let host = controller.view
         host.translatesAutoresizingMaskIntoConstraints = false
@@ -191,7 +203,6 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         height.isActive = true
         clip.postsFrameChangedNotifications = true
 
-        let coordinator = context.coordinator
         coordinator.controller = controller
         coordinator.scroll = scroll
         coordinator.height = height
@@ -215,7 +226,8 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         coordinator.nearTop = nearTop
         if growingAbove { coordinator.growingAbove = true }
         if let controller = coordinator.controller {
-            controller.rootView = TranscriptRoot(minHeight: controller.rootView.minHeight, content: content())
+            controller.rootView = TranscriptRoot(minHeight: controller.rootView.minHeight, content: content(),
+                                                 heightChanged: controller.rootView.heightChanged)
         }
         coordinator.fitHeight()
     }
@@ -231,8 +243,13 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
 struct TranscriptRoot<Content: View>: View {
     var minHeight: CGFloat
     var content: Content
+    /// The content's natural height, whenever it changes for any reason:
+    /// a new message, or something opened inside a row.
+    var heightChanged: (CGFloat) -> Void = { _ in }
 
     var body: some View {
-        content.frame(maxWidth: .infinity, minHeight: minHeight, alignment: .bottom)
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heightChanged($0) }
+            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .bottom)
     }
 }
