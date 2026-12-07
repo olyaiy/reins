@@ -93,29 +93,49 @@ final class InnerScroll: NSScrollView {
 @MainActor final class LiveScrollMeter: NSObject {
     static let shared = LiveScrollMeter()
     private var link: CADisplayLink?
-    private var stamps: [CFTimeInterval] = []
+    private weak var scroll: NSScrollView?
+    private struct Sample { var time: CFTimeInterval; var late: CFTimeInterval; var y: CGFloat; var height: CGFloat }
+    private var samples: [Sample] = []
     private var budget: CFTimeInterval = 1.0 / 120
 
-    func start(on view: NSView) {
+    func start(on scroll: NSScrollView) {
         stop(write: false)
-        stamps = []
-        budget = 1.0 / Double(view.window?.screen?.maximumFramesPerSecond ?? 120)
-        let link = view.displayLink(target: self, selector: #selector(tick(_:)))
+        samples = []
+        self.scroll = scroll
+        budget = 1.0 / Double(scroll.window?.screen?.maximumFramesPerSecond ?? 120)
+        let link = scroll.displayLink(target: self, selector: #selector(tick(_:)))
         link.add(to: .main, forMode: .common)
         self.link = link
     }
 
-    @objc private func tick(_ link: CADisplayLink) { stamps.append(link.timestamp) }
+    @objc private func tick(_ link: CADisplayLink) {
+        guard let scroll else { return }
+        samples.append(Sample(time: link.timestamp, late: CACurrentMediaTime() - link.timestamp,
+                              y: scroll.contentView.bounds.minY, height: scroll.documentView?.frame.height ?? 0))
+    }
 
     func stop(write: Bool = true) {
         link?.invalidate()
         link = nil
-        guard write, stamps.count > 4 else { return }
-        let gaps = zip(stamps.dropFirst(), stamps).map { ($0 - $1) * 1000 }
+        guard write, samples.count > 4 else { return }
+        let gaps = zip(samples.dropFirst(), samples).map { ($0.time - $1.time) * 1000 }
         let slow = gaps.filter { $0 > budget * 1000 * 1.5 }
-        let line = String(format: "%@ · %d frames · budget %.1f ms · dropped %d (%.1f%%) · worst gap %.1f ms\n",
+        let deltas = zip(samples.dropFirst(), samples).map { $0.y - $1.y }
+        // A stall: the view held still for a frame between two frames that moved.
+        var stalls = 0, reversals = 0, jumps = 0
+        for i in 1..<max(1, deltas.count - 1) {
+            if deltas[i] == 0, deltas[i - 1] != 0, deltas[i + 1] != 0 { stalls += 1 }
+            if deltas[i] != 0, deltas[i - 1] != 0, (deltas[i] > 0) != (deltas[i - 1] > 0) { reversals += 1 }
+            let around = (abs(deltas[i - 1]) + abs(deltas[i + 1])) / 2
+            if around > 1, abs(deltas[i]) > around * 2.2 { jumps += 1 }
+        }
+        let heightChanges = zip(samples.dropFirst(), samples).filter { abs($0.height - $1.height) > 0.5 }.count
+        let lateMax = (samples.map(\.late).max() ?? 0) * 1000
+        var line = String(format: "%@ · %d frames · budget %.1f ms · dropped %d (%.1f%%) · worst gap %.1f ms · late max %.1f ms · stalls %d · reversals %d · jumps %d · height changes %d\n",
                           ISO8601DateFormatter().string(from: .now), gaps.count, budget * 1000, slow.count,
-                          Double(slow.count) / Double(gaps.count) * 100, gaps.max() ?? 0)
+                          Double(slow.count) / Double(gaps.count) * 100, gaps.max() ?? 0, lateMax,
+                          stalls, reversals, jumps, heightChanges)
+        line += "  dy " + deltas.map { String(format: "%.0f", $0) }.joined(separator: " ") + "\n"
         let url = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support/Reins/scroll-live.txt")
         if let handle = try? FileHandle(forWritingTo: url) {
             handle.seekToEndOfFile(); handle.write(Data(line.utf8)); try? handle.close()
