@@ -240,7 +240,7 @@ private struct MessageRow: View, Equatable {
 
     private func startEditing() {
         editCommand = leadingCommand?.command
-        editText = leadingCommand?.rest ?? message.text
+        editText = sent.body
         editImages = message.images.compactMap(ImageImport.normalize)
         withAnimation(.snappy(duration: 0.18)) { editing = true }
         DispatchQueue.main.async { editFocused = true }
@@ -248,7 +248,14 @@ private struct MessageRow: View, Equatable {
 
     private func submitEdit() {
         let words = editText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let text = editCommand.map { "/\($0)" + (words.isEmpty ? "" : " " + words) } ?? words
+        let servers = sent.servers
+        let written = editCommand.map { "/\($0)" + (words.isEmpty ? "" : " " + words) } ?? words
+        // Skills and servers named in the words keep working in the new version.
+        var known: [String: MessageToken] = [:]
+        for (_, token) in MessageToken.pieces(of: written, known: { MessageToken(written: $0, servers: servers) }) {
+            if let token { known[token.text] = token }
+        }
+        let text = OutgoingMessage.compose(written, known: known)
         guard !text.isEmpty || !editImages.isEmpty else { return }
         edit?(text, editImages)
         editing = false
@@ -310,7 +317,11 @@ private struct MessageRow: View, Equatable {
 
     /// A message that started with a skill or command shows it as a chip,
     /// with the rest of the words in the bubble.
-    private var leadingCommand: (command: String, rest: String)? { PiCommand.leading(message.text) }
+    private var sent: OutgoingMessage.Read { OutgoingMessage.read(message.text) }
+    private var leadingCommand: (command: String, rest: String)? {
+        let sent = sent
+        return sent.leadingCommand.map { ($0, sent.body) }
+    }
 
     private func commandChip(_ name: String) -> some View {
         let isSkill = name.hasPrefix("skill:")
@@ -327,12 +338,12 @@ private struct MessageRow: View, Equatable {
         .help(isSkill ? "Ran the \(name.dropFirst(6)) skill" : "Ran /\(name)")
     }
 
-    private var bubbleText: String { leadingCommand?.rest ?? message.text }
+    private var bubbleText: String { sent.body }
 
     private var userBubble: some View {
         // Not selectable: a double-click opens it for editing instead, and
         // Copy is in its menu.
-        Text(bubbleText)
+        OutgoingMessage.text(bubbleText, servers: sent.servers)
             .font(.system(size: 15))
             .lineSpacing(3)
             .padding(.horizontal, 14)
@@ -528,66 +539,69 @@ private struct Composer: View {
         nonmutating set { chat.draftImages = newValue }
     }
     @ViewState private var paste = PasteMonitor()
-    @FocusState private var focused: Bool
-    /// The slash menu's highlighted row, and the word it was closed for.
-    @ViewState private var slashHighlight = 0
-    @ViewState private var slashDismissed: String?
+    @ViewState private var fieldControl = TokenFieldController()
+    @ViewState private var focused = false
+    /// The word at the cursor when it starts with / or @, which opens the
+    /// menu of things to point at; and the word the menu was closed for.
+    @ViewState private var caretWord: String?
+    @ViewState private var menuHighlight = 0
+    @ViewState private var menuDismissed: String?
 
-    /// The word being typed, when it starts with a slash: "/asi" → "asi".
-    private var slashQuery: String? {
-        let text = chat.draft
-        guard let last = text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == " " || $0 == "\n" }).last,
-              last.hasPrefix("/"), !last.dropFirst().contains("/") else { return nil }
-        let query = String(last.dropFirst())
-        return slashDismissed == text ? nil : query
+    private var servers: [McpServers.Server] { McpServers.load(folder: model.preferences.workingDirectory) }
+
+    /// Every token this chat knows, by how it's written.
+    private var knownTokens: [String: MessageToken] {
+        var known: [String: MessageToken] = [:]
+        for command in chat.commands { known["/" + command.name] = MessageToken(command) }
+        for server in servers { known["@" + server.name] = MessageToken(server: server.name, detail: server.detail) }
+        return known
     }
 
-    /// Skills and commands matching what's typed after the slash. Names
-    /// that start with it come first, then ones that contain it anywhere.
-    private var slashMatches: [PiCommand] {
-        guard let query = slashQuery?.lowercased() else { return [] }
-        let chosen = Set(chat.draftCommands.map(\.name))
-        let available = chat.commands.filter { !chosen.contains($0.name) }
+    private var menuQuery: String? {
+        guard let word = caretWord, word != menuDismissed else { return nil }
+        return word
+    }
+
+    /// What the word at the cursor can become: skills and commands after a
+    /// slash, MCP servers after an @. Names that start with what's typed
+    /// come first, then ones that contain it.
+    private var menuMatches: [MessageToken] {
+        guard let word = menuQuery, let lead = word.first else { return [] }
+        let query = word.dropFirst().lowercased()
+        let used = draft
+        let available: [MessageToken] = lead == "/"
+            ? chat.commands.map(MessageToken.init).filter { !used.contains($0.text + " ") }
+            : servers.map { MessageToken(server: $0.name, detail: $0.detail) }.filter { !used.contains($0.text + " ") }
         guard !query.isEmpty else { return available }
-        let starts = available.filter { $0.title.lowercased().hasPrefix(query) || $0.name.lowercased().hasPrefix(query) }
-        let contains = available.filter { command in
-            !starts.contains(command)
-                && (command.name.lowercased().contains(query) || command.description.lowercased().contains(query))
+        let bare = { (token: MessageToken) in String(token.text.dropFirst()).lowercased() }
+        let starts = available.filter { $0.title.lowercased().hasPrefix(query) || bare($0).hasPrefix(query) }
+        let contains = available.filter { token in
+            !starts.contains(token) && (bare(token).contains(query) || token.detail.lowercased().contains(query))
         }
         return starts + contains
     }
 
-    private var slashOpen: Bool { slashQuery != nil && !slashMatches.isEmpty }
+    private var menuOpen: Bool { menuQuery != nil && !menuMatches.isEmpty }
 
-    /// Turns the slash word into a chip on the message.
-    private func pickCommand(_ command: PiCommand) {
-        var text = chat.draft
-        if let range = text.range(of: "/" + (slashQuery ?? ""), options: .backwards) {
-            text.removeSubrange(range)
-        }
-        chat.draft = text
-        if !chat.draftCommands.contains(command) { chat.draftCommands.append(command) }
-        slashHighlight = 0
-        focused = true
+    private func pick(_ token: MessageToken) {
+        fieldControl.insert(token)
+        menuHighlight = 0
     }
 
-    private func slashKey(_ key: PasteMonitor.Key) -> Bool {
-        guard slashOpen else { return false }
-        let matches = slashMatches
+    private func menuKey(_ key: PasteMonitor.Key) -> Bool {
+        guard menuOpen else { return false }
+        let matches = menuMatches
         switch key {
-        case .up: slashHighlight = max(0, slashHighlight - 1)
-        case .down: slashHighlight = min(matches.count - 1, slashHighlight + 1)
-        case .enter, .tab: pickCommand(matches[min(slashHighlight, matches.count - 1)])
-        case .escape: slashDismissed = chat.draft
+        case .up: menuHighlight = max(0, menuHighlight - 1)
+        case .down: menuHighlight = min(matches.count - 1, menuHighlight + 1)
+        case .enter, .tab: pick(matches[min(menuHighlight, matches.count - 1)])
+        case .escape: menuDismissed = caretWord
         }
         return true
     }
 
     private func focusSoon() {
-        DispatchQueue.main.async {
-            NSApp.keyWindow?.makeFirstResponder(nil)
-            focused = true
-        }
+        DispatchQueue.main.async { fieldControl.focus() }
     }
 
     var body: some View {
@@ -600,17 +614,8 @@ private struct Composer: View {
                             .padding(.horizontal, 6)
                             .padding(.top, 6)
                     }
-                    // Picked skills sit in the line, right before the words.
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        if !chat.draftCommands.isEmpty {
-                            CommandChips(commands: Bindable(chat).draftCommands)
-                                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-                        }
-                        field
-                            .font(.system(size: 16))
-                            .lineLimit(3...12)
-                    }
-                    .padding(.horizontal, 8)
+                    field(size: 16, lines: 2...12)
+                        .padding(.horizontal, 8)
                     .padding(.top, 8)
                     HStack(spacing: 6) {
                         addMenu
@@ -638,14 +643,8 @@ private struct Composer: View {
                     }
                     HStack(alignment: .bottom, spacing: 6) {
                         addMenu
-                        if !chat.draftCommands.isEmpty {
-                            CommandChips(commands: Bindable(chat).draftCommands)
-                                .padding(.vertical, 3)
-                        }
-                        field
-                            .font(.system(size: 15))
-                            .lineLimit(1...10)
-                            .padding(.vertical, 7)
+                        field(size: 15, lines: 1...10)
+                            .padding(.vertical, 5)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         actionButton
                     }
@@ -699,40 +698,39 @@ private struct Composer: View {
             }
         }
         .overlay(alignment: opensUpward ? .bottomLeading : .topLeading) {
-            if slashOpen {
-                SlashMenu(commands: slashMatches, highlighted: min(slashHighlight, slashMatches.count - 1),
-                          maxHeight: min(320, roomForPanel)) { pickCommand($0) }
+            if menuOpen {
+                SlashMenu(tokens: menuMatches, highlighted: min(menuHighlight, menuMatches.count - 1),
+                          maxHeight: min(320, roomForPanel)) { pick($0) }
                     .offset(y: opensUpward ? -(composerHeight + 6) : composerHeight + 6)
                     .transition(.opacity)
             }
         }
-        .onChange(of: slashQuery) { _, _ in slashHighlight = 0 }
-        .animation(.snappy(duration: 0.12), value: slashOpen)
+        .onChange(of: menuQuery) { _, _ in menuHighlight = 0 }
+        .animation(.snappy(duration: 0.12), value: menuOpen)
         .animation(.snappy(duration: 0.16), value: pickerOpen)
         .animation(.snappy(duration: 0.18), value: attachments.count)
         .onAppear {
-            focused = true
+            focusSoon()
             paste.install { add($0) }
             paste.onCommandReturn = { send(.steer) }
-            paste.onKey = { slashKey($0) }
+            paste.onKey = { menuKey($0) }
             if !model.pendingAttachments.isEmpty {
                 attachments += model.pendingAttachments
                 model.pendingAttachments = []
             }
         }
         .onDisappear { paste.remove() }
-        .onChange(of: focused) { _, isFocused in paste.isFocused = isFocused }
-        // Opening or switching to a chat puts the cursor in the box, ready
+                // Opening or switching to a chat puts the cursor in the box, ready
         // to type. Deferred a tick so it wins over the sidebar click.
         .onChange(of: chat.id) { _, _ in focusSoon() }
         .onChange(of: large) { _, _ in focusSoon() }
         .task { focusSoon() }
-        .onChange(of: pickerOpen) { _, open in if !open { focused = true } }
+        .onChange(of: pickerOpen) { _, open in if !open { focusSoon() } }
     }
 
     private func add(_ images: [ImageAttachment]) {
         attachments.append(contentsOf: images)
-        focused = true
+        focusSoon()
     }
 
     /// Shown when the chosen model can't look at images.
@@ -742,14 +740,24 @@ private struct Composer: View {
     }
 
     private var canSend: Bool {
-        !trimmedDraft.isEmpty || !chat.draftCommands.isEmpty || (!attachments.isEmpty && imageWarning == nil)
+        !trimmedDraft.isEmpty || (!attachments.isEmpty && imageWarning == nil)
     }
 
-    private var field: some View {
-        TextField(placeholder, text: Bindable(chat).draft, axis: .vertical)
-            .textFieldStyle(.plain)
-            .focused($focused)
-            .onSubmit { send(.queue) }
+    private func field(size: CGFloat, lines: ClosedRange<Int>) -> some View {
+        let known = knownTokens
+        return TokenField(
+            text: Bindable(chat).draft,
+            placeholder: placeholder,
+            fontSize: size,
+            minLines: lines.lowerBound,
+            maxLines: lines.upperBound,
+            known: { known[$0] },
+            knownVersion: known.count,
+            controller: fieldControl,
+            onFocus: { focused = $0; paste.isFocused = $0 },
+            onCaretWord: { caretWord = $0 },
+            onSubmit: { send(.queue) }
+        )
     }
 
     private var addMenu: some View {
@@ -822,20 +830,11 @@ private struct Composer: View {
     /// nothing running, both just send.
     private func send(_ mode: ChatSession.SendMode) {
         guard canSend else { return }
-        // A picked skill or command leads the message, which is how Pi runs
-        // it ("/skill:name the request"). Pi runs one per message; any others
-        // are named so the agent loads them too.
-        var text = trimmedDraft
-        if let first = chat.draftCommands.first {
-            text = "/\(first.name)" + (text.isEmpty ? "" : " " + text)
-            let others = chat.draftCommands.dropFirst().map(\.title)
-            if !others.isEmpty { text += "\n\nAlso use: " + others.joined(separator: ", ") + "." }
-        }
+        let text = OutgoingMessage.compose(trimmedDraft, known: knownTokens)
         // Images go only to models that can read them.
         chat.send(text, images: imageWarning == nil ? attachments : [], mode: mode)
         draft = ""
         attachments = []
-        chat.draftCommands = []
     }
 }
 
@@ -1089,29 +1088,29 @@ private struct DropHint: View {
 
 // MARK: Slash menu
 
-/// What the slash word can turn into: this chat's skills, prompt templates
-/// and extension commands, narrowed as you type.
+/// What the word at the cursor can turn into: skills, prompt templates and
+/// extension commands after a slash, MCP servers after an @.
 private struct SlashMenu: View {
-    let commands: [PiCommand]
+    let tokens: [MessageToken]
     let highlighted: Int
     let maxHeight: CGFloat
-    let pick: (PiCommand) -> Void
+    let pick: (MessageToken) -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
-                    ForEach(Array(commands.enumerated()), id: \.element.id) { index, command in
-                        SlashRow(command: command, isHighlighted: index == highlighted) { pick(command) }
-                            .id(command.id)
+                    ForEach(Array(tokens.enumerated()), id: \.element.id) { index, token in
+                        SlashRow(token: token, isHighlighted: index == highlighted) { pick(token) }
+                            .id(token.id)
                     }
                 }
                 .padding(5)
             }
             .scrollIndicators(.never)
             .onChange(of: highlighted) { _, index in
-                guard commands.indices.contains(index) else { return }
-                proxy.scrollTo(commands[index].id)
+                guard tokens.indices.contains(index) else { return }
+                proxy.scrollTo(tokens[index].id)
             }
         }
         .frame(width: 440)
@@ -1125,7 +1124,7 @@ private struct SlashMenu: View {
 }
 
 private struct SlashRow: View {
-    let command: PiCommand
+    let token: MessageToken
     let isHighlighted: Bool
     let pick: () -> Void
     @ViewState private var hovered = false
@@ -1133,89 +1132,35 @@ private struct SlashRow: View {
     var body: some View {
         Button(action: pick) {
             HStack(spacing: 10) {
-                Image(systemName: CommandChips.icon(command.source))
+                Image(systemName: token.icon)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(isHighlighted || hovered ? Theme.text : Theme.secondary)
                     .frame(width: 18)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(command.title)
+                    Text(token.title)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(Theme.text)
                         .lineLimit(1)
-                    if !command.description.isEmpty {
-                        Text(command.description)
+                    if !token.detail.isEmpty {
+                        Text(token.detail)
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.tertiary)
                             .lineLimit(1)
                     }
                 }
                 Spacer(minLength: 8)
-                Text(CommandChips.kind(command.source))
+                Text(token.kindName)
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.tertiary)
             }
             .padding(.horizontal, 10)
-            .frame(height: command.description.isEmpty ? 32 : 42)
+            .frame(height: token.detail.isEmpty ? 32 : 42)
             .background(isHighlighted || hovered ? Theme.hover : .clear,
                         in: .rect(cornerRadius: Radius.row, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
-    }
-}
-
-/// The skills and commands picked for the next message, each removable.
-private struct CommandChips: View {
-    @Binding var commands: [PiCommand]
-
-    static func icon(_ source: PiCommand.Source) -> String {
-        switch source {
-        case .skill: "book.closed"
-        case .prompt: "text.quote"
-        case .`extension`: "puzzlepiece.extension"
-        }
-    }
-
-    static func kind(_ source: PiCommand.Source) -> String {
-        switch source {
-        case .skill: "Skill"
-        case .prompt: "Template"
-        case .`extension`: "Command"
-        }
-    }
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(commands) { command in
-                HStack(spacing: 6) {
-                    Image(systemName: Self.icon(command.source))
-                        .font(.system(size: 11, weight: .medium))
-                    Text(command.title)
-                        .font(.system(size: 12.5, weight: .medium))
-                        .lineLimit(1)
-                    Button {
-                        withAnimation(.snappy(duration: 0.15)) { commands.removeAll { $0 == command } }
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 8.5, weight: .bold))
-                            .foregroundStyle(Theme.tertiary)
-                            .frame(width: 16, height: 16)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .hoverHighlight(radius: Radius.mark)
-                    .accessibilityLabel("Remove \(command.title)")
-                }
-                .foregroundStyle(Theme.text)
-                .padding(.leading, 8)
-                .padding(.trailing, 3)
-                .frame(height: 26)
-                .background(Theme.ink.opacity(0.07), in: .rect(cornerRadius: Radius.row, style: .continuous))
-                .help(command.description)
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
-            }
-        }
     }
 }
 
