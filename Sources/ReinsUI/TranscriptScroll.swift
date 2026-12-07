@@ -77,10 +77,12 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         /// Reached the top mid-scroll: load earlier messages once it ends.
         var earlierWanted = false
 
-        @objc func liveScrollStarted(_ note: Notification) { liveScrolling = true }
+        @objc func liveScrollStarted(_ note: Notification) { liveScrolling = true; ChatScrolling.live = true }
 
         @objc func liveScrollEnded(_ note: Notification) {
             liveScrolling = false
+            ChatScrolling.live = false
+            ChatScrolling.lastMoved = CACurrentMediaTime()
             guard let scroll, let document = scroll.documentView else { return }
             let clip = scroll.contentView.bounds
             pinnedToBottom = clip.maxY >= document.frame.height - 24
@@ -95,6 +97,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
             guard let scroll, let document = scroll.documentView else { return }
             let clip = scroll.contentView.bounds
             if !gliding { pinnedToBottom = clip.maxY >= document.frame.height - 24 }
+            if liveScrolling { ChatScrolling.lastMoved = CACurrentMediaTime() }
             if clip.minY < 400 {
                 if !askedForEarlier, nearTop != nil {
                     if liveScrolling {

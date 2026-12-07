@@ -366,37 +366,14 @@ private struct ThinkingStream: View {
 
 /// What a tool returned: the first lines, then the rest on request. Not a
 /// scroll area, so it never catches the chat's scrolling.
+/// What a tool printed, in a short box that scrolls: most of the time it
+/// isn't read, so it shouldn't take over the chat.
 private struct ToolOutput: View {
     let text: String
     let failed: Bool
-    @ViewState private var showAll = false
-    private static let preview = 30
 
     var body: some View {
-        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-        let long = lines.count > Self.preview
-        VStack(alignment: .leading, spacing: 6) {
-            Text(long && !showAll ? lines.prefix(Self.preview).joined(separator: "\n") : text)
-                .font(.system(size: 11.5, design: .monospaced))
-                .foregroundStyle(failed ? Theme.danger : Theme.tertiary)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if long {
-                Button {
-                    withAnimation(.snappy(duration: 0.18)) { showAll.toggle() }
-                } label: {
-                    Label(showAll ? "Show less" : "Show all \(lines.count) lines",
-                          systemImage: showAll ? "chevron.up" : "chevron.down")
-                        .labelStyle(.titleAndIcon)
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Theme.secondary)
-                        .padding(.horizontal, 8)
-                        .frame(height: 24)
-                        .hoverHighlight(radius: Radius.mark)
-                }
-                .buttonStyle(.plain)
-            }
-        }
+        ScrollingText(text: text, color: failed ? Theme.danger : Theme.tertiary, maxHeight: 168)
     }
 }
 
@@ -487,8 +464,8 @@ private struct ToolLine: View {
                     .lineLimit(8)
             }
             if !step.text.isEmpty {
-                // No scroll area of its own (it would catch the chat's
-                // scrolling): the first lines, and the rest on request.
+                // Scrolls only when a scroll starts on it, not as the chat
+                // flicks past.
                 ToolOutput(text: step.text, failed: failed)
             }
         }
