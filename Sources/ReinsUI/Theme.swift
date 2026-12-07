@@ -12,7 +12,13 @@ enum Theme {
     @MainActor static var raised: Color { Appearance.shared.palette.raised }
     @MainActor static var control: Color { Appearance.shared.palette.control }
     @MainActor static var controlHover: Color { Appearance.shared.palette.controlHover }
-    @MainActor static var bubble: Color { Appearance.shared.palette.bubble }
+    /// Your messages: a cool blue against the warm surfaces, so they stand
+    /// apart from the replies at a glance.
+    @MainActor static var bubble: Color {
+        Appearance.shared.isDark
+            ? Color(hue: 0.60, saturation: 0.30, brightness: 0.27)
+            : Color(hue: 0.60, saturation: 0.12, brightness: 0.95)
+    }
     @MainActor static var panel: Color { Appearance.shared.palette.panel }
 
     @MainActor static var code: Color { Appearance.shared.palette.code }

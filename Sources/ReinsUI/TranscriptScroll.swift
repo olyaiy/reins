@@ -77,11 +77,16 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         /// Reached the top mid-scroll: load earlier messages once it ends.
         var earlierWanted = false
 
-        @objc func liveScrollStarted(_ note: Notification) { liveScrolling = true; ChatScrolling.live = true }
+        @objc func liveScrollStarted(_ note: Notification) {
+            liveScrolling = true
+            ChatScrolling.live = true
+            if let scroll { LiveScrollMeter.shared.start(on: scroll) }
+        }
 
         @objc func liveScrollEnded(_ note: Notification) {
             liveScrolling = false
             ChatScrolling.live = false
+            LiveScrollMeter.shared.stop()
             ChatScrolling.lastMoved = CACurrentMediaTime()
             guard let scroll, let document = scroll.documentView else { return }
             let clip = scroll.contentView.bounds
@@ -210,6 +215,8 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         coordinator.scroll = scroll
         coordinator.height = height
         coordinator.nearTop = nearTop
+        FlickReplay.scroll = scroll
+        FlickReplay.listen()
         NotificationCenter.default.addObserver(coordinator, selector: #selector(Coordinator.boundsChanged(_:)),
                                                name: NSView.boundsDidChangeNotification, object: clip)
         NotificationCenter.default.addObserver(coordinator, selector: #selector(Coordinator.frameChanged(_:)),
