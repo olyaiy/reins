@@ -24,7 +24,16 @@ enum Theme {
     @MainActor static var code: Color { Appearance.shared.palette.code }
 
     @MainActor static var text: Color { Appearance.shared.palette.text }
-    @MainActor static var body: Color { Appearance.shared.palette.body }
+    /// Reading text. A step below the brightest white in dark mode: near-white
+    /// on near-black glows at the edges over long reading (11.6:1 here).
+    @MainActor static var body: Color {
+        Appearance.shared.palette.isDark ? Color(red: 0xD9 / 255, green: 0xD5 / 255, blue: 0xCE / 255) : Appearance.shared.palette.body
+    }
+    /// What the agent says to itself between steps: smaller and a step
+    /// greyer than the answer, so you can skim straight to the answer.
+    @MainActor static var note: Color {
+        Appearance.shared.palette.isDark ? Color(red: 0x93 / 255, green: 0x8F / 255, blue: 0x88 / 255) : Appearance.shared.palette.secondary
+    }
     @MainActor static var nav: Color { Appearance.shared.palette.nav }
     @MainActor static var secondary: Color { Appearance.shared.palette.secondary }
     @MainActor static var tertiary: Color { Appearance.shared.palette.tertiary }

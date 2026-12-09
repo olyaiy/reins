@@ -105,6 +105,9 @@ struct ChatWell: View {
                         } else {
                             MessageRow(message: message,
                                        showActions: row.endsTurn,
+                                       // Followed by more steps: a note on the way, not the answer.
+                                       isNote: message.role == .assistant && index + 1 < messages.count
+                                           && messages[index + 1].role == .work,
                                        edit: message.role == .user ? { text, images in
                                 chat.edit(message, text: text, images: images)
                             } : nil)
@@ -222,6 +225,8 @@ private struct MessageRow: View, Equatable {
     let message: ChatMessage
     /// Whether this message shows its copy and edit buttons on hover.
     var showActions = true
+    /// Said between steps, not the answer: drawn smaller and softer.
+    var isNote = false
     /// For your messages: send a new version in place of this one.
     var edit: ((String, [ImageAttachment]) -> Void)?
     @ViewState private var editing = false
@@ -233,7 +238,7 @@ private struct MessageRow: View, Equatable {
 
     /// Only the message being written changes; the rest skip redrawing.
     nonisolated static func == (a: MessageRow, b: MessageRow) -> Bool {
-        a.message.id == b.message.id && a.message.isStreaming == b.message.isStreaming && a.showActions == b.showActions
+        a.message.id == b.message.id && a.message.isStreaming == b.message.isStreaming && a.showActions == b.showActions && a.isNote == b.isNote
             && a.message.text.utf8.count == b.message.text.utf8.count && a.message.images.count == b.message.images.count
     }
     @ViewState private var hovered = false
@@ -405,7 +410,7 @@ private struct MessageRow: View, Equatable {
             }
 
         case .assistant:
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: isNote ? 8 : 14) {
                 if message.text.isEmpty {
                     Circle()
                         .fill(Theme.live)
@@ -421,6 +426,7 @@ private struct MessageRow: View, Equatable {
                     }
                 }
             }
+            .environment(\.proseNote, isNote)
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
             .onHover { hovered = $0 }
@@ -450,12 +456,24 @@ private struct MessageRow: View, Equatable {
     }
 }
 
+private struct ProseNoteKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// Text the agent writes between steps, a note to itself rather than the answer.
+    var proseNote: Bool {
+        get { self[ProseNoteKey.self] }
+        set { self[ProseNoteKey.self] = newValue }
+    }
+}
+
 private struct ProseStyle: ViewModifier {
+    @Environment(\.proseNote) private var note
+
     func body(content: Content) -> some View {
+        let size = DesignValues.shared.number("chat.textSize")
         content
-            .font(.system(size: DesignValues.shared.number("chat.textSize")))
-            .foregroundStyle(Theme.body)
-            .lineSpacing(DesignValues.shared.number("chat.lineSpacing"))
+            .font(.system(size: note ? size - 2.5 : size))
+            .foregroundStyle(note ? Theme.note : Theme.body)
+            .lineSpacing(note ? 5 : DesignValues.shared.number("chat.lineSpacing"))
             .textSelection(.enabled)
             .tint(Theme.text)
     }

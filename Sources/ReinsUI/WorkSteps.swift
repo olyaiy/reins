@@ -81,7 +81,7 @@ struct WorkGroupView: View, Equatable {
                 LiveHeader(steps: steps)
                     .padding(.bottom, 6)
             } else {
-                FoldedLine(steps: steps, touched: TouchedItem.cached(message), label: outcome(steps), expanded: expanded) {
+                FoldedLine(steps: steps, label: outcome(steps), expanded: expanded) {
                     withAnimation(.snappy(duration: 0.18)) { expanded.toggle() }
                 }
                 .onAppear { requestOutcome(steps) }
@@ -190,8 +190,6 @@ private struct LiveHeader: View {
 /// One plain line once the reply is done: what was done, and how long.
 private struct FoldedLine: View {
     let steps: [WorkStep]
-    /// What the run touched, worked out once per change to its steps.
-    let touched: [TouchedItem]
     /// What the run came to: "Found HW11: 13 questions, 37 points".
     let label: String
     let expanded: Bool
@@ -203,33 +201,32 @@ private struct FoldedLine: View {
         Button(action: toggle) {
             HStack(spacing: 8) {
                 // A finished run: a check, or a mark if a step failed.
-                Image(systemName: failed ? "exclamationmark.circle" : "checkmark.circle")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(failed ? Theme.danger.opacity(0.85) : Theme.secondary)
+                // The quietest voice in the chat: smaller and greyer than the
+                // notes around it, one mark and no icon strip, so the eye can
+                // skip from note to note and on to the answer.
+                Image(systemName: failed ? "exclamationmark.circle" : "checkmark")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(failed ? Theme.danger.opacity(0.85) : Theme.tertiary)
                     .frame(width: 16)
                 Text(label)
-                    .font(.system(size: 13))
-                    .foregroundStyle(hovered ? Theme.ink : Theme.body.opacity(0.85))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(hovered ? Theme.body : Theme.meta)
                     .lineLimit(1)
                     .help(StepText.summary(steps))
                     .contentTransition(.opacity)
                     .animation(.easeOut(duration: 0.25), value: label)
-                if !touched.isEmpty {
-                    TouchedIcons(items: touched)
-                        .padding(.leading, 2)
-                }
                 if let time = StepText.totalTime(steps) {
-                    Text(time)
-                        .font(.system(size: 12.5))
+                    Text("· \(time)")
+                        .font(.system(size: 12))
                         .monospacedDigit()
                         .foregroundStyle(Theme.tertiary)
                 }
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: 8, weight: .bold))
                     .foregroundStyle(hovered ? Theme.secondary : Theme.tertiary)
                     .rotationEffect(.degrees(expanded ? 90 : 0))
             }
-            .frame(height: 26)
+            .frame(height: 24)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
