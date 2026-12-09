@@ -44,11 +44,11 @@ struct WorkGroupView: View, Equatable {
         return list
     }
 
-    /// What the run was for, once written; until then its last thought;
-    /// failing that, what it did.
+    /// What the run was for, once written; until then, what it did. Not a
+    /// thought's first sentence: opening the fold shows that thought again
+    /// right beneath it.
     private func outcome(_ steps: [WorkStep]) -> String {
         if let key = RunOutcomes.key(for: steps), let line = RunOutcomes.shared.line(for: key) { return line }
-        if let thought = steps.last(where: { $0.kind == .thinking && !$0.text.isEmpty }) { return StepText.gist(thought.text) }
         return StepText.summary(steps)
     }
 
