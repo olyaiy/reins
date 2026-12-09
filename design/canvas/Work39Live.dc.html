@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>G · While it works</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+
+.why{position:absolute;left:28px;top:84px;width:150px;font-size:12px;line-height:1.55;color:#8C8880}
+.why b{color:#CFCBC4;font-weight:500}
+.shimmer{background:linear-gradient(90deg,#6E6B65 0%,#ECE9E3 45%,#6E6B65 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.spin{width:11px;height:11px;border-radius:50%;border:1.6px solid rgba(255,255,255,0.12);border-top-color:#ECE9E3;display:inline-block;box-sizing:border-box}
+p{margin:0}
+.ruler{position:absolute;top:0;bottom:0;border-left:1px dashed rgba(232,197,71,0.35)}
+.tag{position:absolute;font-size:11px;color:#C9A94A;white-space:nowrap}
+
+</style>
+</helmet>
+<div style="width:1180px;height:820px;background:#141413;font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;color:#ECE9E3;position:relative;overflow:hidden">
+  <div style="position:absolute;inset:8px;background:#1D1C1B;border-radius:14px"></div>
+  <div style="position:absolute;left:24px;top:22px;font-size:13px;font-weight:600;color:#CFCBC4">PHYS 200 homework</div>
+  <div style="position:absolute;left:290px;top:70px;width:600px"><div style="display:flex;justify-content:flex-end;margin-bottom:26px"><div style="max-width:70%;padding:10px 15px;border-radius:18px;background:#2B3442;font-size:15px;line-height:1.5;color:#E6E9EE">Do the PHYS 200 radiation homework on PrairieLearn with me.</div></div><div style="display:flex;align-items:center;gap:9px;height:28px;font-size:13px"><span style="display:inline-flex;color:#8A867F;width:14px;justify-content:center"><span class="spin"></span></span><span class="shimmer" style="font-weight:500">Working</span><span style="color:#8A867F">· 2m 41s · 19 steps</span><span style="display:inline-flex;color:#8A867F"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span></div><div style="margin:10px 0 0 23px;font-size:14px;line-height:1.6;color:#A8A49C">Q8, Q9, Q10 are at 100%. Q6's options shuffle per variant, so I must match by text. Let me read the current variants.</div><div style="display:flex;align-items:center;gap:8px;margin:10px 0 0 23px;font-size:12.5px;color:#8A867F"><span style="display:inline-flex"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z"></path></svg></span>Reading the current Q6 variants<span style="color:#5E5B55">· 4s</span></div></div><div style="position:absolute;left:280px;width:620px;bottom:22px;display:flex;align-items:center;gap:6px;padding:6px;border-radius:16px;background:#272624;box-sizing:border-box">
+    <span style="width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:#A19D95"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span>
+    <span style="flex:1;font-size:15px;color:#807C75">Queue a message, or ⌘↩ to steer</span><span style="width:32px;height:32px;border-radius:10px;background:#ECE9E3;display:inline-flex;align-items:center;justify-content:center;color:#1D1C1B"><svg width="12" height="12" viewBox="0 0 12 12"><rect x="1" y="1" width="10" height="10" rx="2.5" fill="currentColor"></rect></svg></span></div>
+  <div class="why"><b>While it works.</b> Only its newest note and the step it's on, both inside the block. Each new note replaces the last one, so the chat doesn't grow by a paragraph every few seconds, and nothing you're reading gets shoved up. When it finishes, this becomes the one fold line.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
