@@ -190,6 +190,7 @@ private struct Sidebar: View {
                                 ScrollView {
                                     VStack(alignment: .leading, spacing: 1) { ForEach(rest) { row(for: $0) } }
                                         .padding(.bottom, 10)
+                                        .background(NoScroller())
                                 }
                                 .scrollIndicators(.never)
                                 .frame(height: rowHeight * CGFloat(Self.visibleChats) - 1)
@@ -235,6 +236,7 @@ private struct Sidebar: View {
                         }
                     }
                 }
+                .background(NoScroller())
             }
             .scrollIndicators(.never)
             .padding(.top, 8)
@@ -588,4 +590,24 @@ private struct ChatsHeading: View {
         .padding(.bottom, 2)
         .accessibilityLabel(collapsed ? "Show chats" : "Hide chats")
     }
+}
+
+/// Hides the scroll bar of the ScrollView it sits in. `.scrollIndicators(.never)`
+/// isn't enough: with a mouse connected macOS still draws the classic bar and track.
+struct NoScroller: NSViewRepresentable {
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            DispatchQueue.main.async { [weak self] in self?.hide() }
+        }
+        override func layout() { super.layout(); hide() }
+        func hide() {
+            guard let scroll = enclosingScrollView else { return }
+            if scroll.hasVerticalScroller { scroll.hasVerticalScroller = false }
+            if scroll.hasHorizontalScroller { scroll.hasHorizontalScroller = false }
+            if scroll.scrollerStyle != .overlay { scroll.scrollerStyle = .overlay }
+        }
+    }
+    func makeNSView(context: Context) -> Probe { Probe() }
+    func updateNSView(_ view: Probe, context: Context) { view.hide() }
 }
