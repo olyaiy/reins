@@ -24,7 +24,7 @@ enum Theme {
     /// Reading text. A step below the brightest white in dark mode: near-white
     /// on near-black glows at the edges over long reading (11.6:1 here).
     @MainActor static var body: Color {
-        Appearance.shared.palette.isDark ? Color(red: 0xD9 / 255, green: 0xD5 / 255, blue: 0xCE / 255) : Appearance.shared.palette.body
+        Appearance.shared.palette.isDark ? Color(red: 0xCF / 255, green: 0xCA / 255, blue: 0xC2 / 255) : Appearance.shared.palette.body
     }
     /// What the agent says to itself between steps: smaller and a step
     /// greyer than the answer, so you can skim straight to the answer.
