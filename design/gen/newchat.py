@@ -129,7 +129,7 @@ def one():
     body = f'''<div style="position:absolute;left:248px;top:0;right:0;bottom:0">
   <div style="position:absolute;right:16px;top:14px;color:#6E6A64">{ic(PANEL,16)}</div>
   <div style="position:absolute;left:50%;top:41%;transform:translate(-50%,-50%);width:700px">
-    {composer(700, bg="#22211F", h=148, ph="What are we making?", border="box-shadow:0 0 0 1px rgba(255,255,255,.05),0 18px 50px rgba(0,0,0,.35);")}
+    {composer(700, bg="#22211F", h=148, ph="What are we making?", chips=False, border="box-shadow:0 0 0 1px rgba(255,255,255,.05),0 18px 50px rgba(0,0,0,.35);")}
   </div>
 </div>'''
     return frame(win, body, sidebar(win, icons=True))
@@ -144,7 +144,7 @@ def bottom():
     <div style="font-size:34px;font-weight:400;letter-spacing:-.6px;line-height:1.2;color:#ECE9E3">Good evening.</div>
     <div style="font-size:34px;font-weight:400;letter-spacing:-.6px;line-height:1.2;color:#6E6A64">Bring me a messy idea.</div>
   </div>
-  <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:22px;width:{col+20}px">{composer(col+20, bg="#272624", h=112)}</div>
+  <div style="position:absolute;left:50%;transform:translateX(-50%);bottom:22px;width:{col+20}px">{composer(col+20, bg="#272624", h=112, chips=False)}</div>
 </div>'''
     return frame(win, body, sidebar(win, times=True))
 
