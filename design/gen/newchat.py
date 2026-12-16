@@ -168,11 +168,8 @@ def resume():
     return frame(win, body, "")
 
 BOARDS = [
-    ("NewToday", "0 · Today, marked up", today),
-    ("NewLift", "A · Lift the well (smallest change)", lift),
     ("NewOne", "B · One surface, one raised thing", one),
     ("NewBottom", "C · Start where it will live", bottom),
-    ("NewResume", "D · Sidebar hidden, recents come along", resume),
 ]
 for name, title, fn in BOARDS:
     open(os.path.join(OUT, name + ".dc.html"), "w").write(page(title, W, H, "", fn()))
