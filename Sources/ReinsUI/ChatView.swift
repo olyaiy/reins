@@ -69,6 +69,10 @@ struct ChatWell: View {
         DispatchQueue.main.async { growingAbove = false }
     }
 
+    private static func steps(in messages: [ChatMessage], fold: UUID, folds: [Int: UUID]) -> [WorkStep] {
+        folds.filter { $0.value == fold }.keys.sorted().flatMap { messages[$0].role == .work ? messages[$0].steps : [] }
+    }
+
     private func loadEarlier() {
         guard chat.messages.count > shownCount else { return }
         growingAbove = true
@@ -76,9 +80,37 @@ struct ChatWell: View {
         DispatchQueue.main.async { growingAbove = false }
     }
 
+    /// Turns whose working-out is open, by the id of their first step.
+    @ViewState private var openTurns: Set<UUID> = []
+
+    /// For each finished turn, the messages that were working-out: every run
+    /// of steps, and anything said before the last of them. They fold into
+    /// one line at the first of them, so a reply opens on its answer.
+    private static func workingOut(_ messages: [ChatMessage], running: Bool) -> [Int: UUID] {
+        var result: [Int: UUID] = [:]
+        var start = 0
+        while start < messages.count {
+            var end = start
+            if messages[start].role == .user { end += 1 }
+            while end < messages.count && messages[end].role != .user { end += 1 }
+            // The turn being written stays open as it happens.
+            let live = running && end == messages.count
+            let body = (messages[start].role == .user ? start + 1 : start)..<end
+            if !live, let lastWork = body.last(where: { messages[$0].role == .work }) {
+                let folded = body.filter { $0 <= lastWork && (messages[$0].role == .work || messages[$0].role == .assistant) }
+                if let first = folded.first {
+                    for index in folded { result[index] = messages[first].id }
+                }
+            }
+            start = max(end, start + 1)
+        }
+        return result
+    }
+
     private var transcript: some View {
         let messages = chat.messages
         let layout = TranscriptRow.layout(messages)
+        let folds = Self.workingOut(messages, running: chat.isRunning)
         let start = max(0, messages.count - shownCount)
         let lastID = messages.last?.id
         return TranscriptScroll(version: messages.count, nearTop: start > 0 ? { loadEarlier() } : nil, growingAbove: growingAbove) {
@@ -89,6 +121,17 @@ struct ChatWell: View {
                 ForEach(Array(messages[start...].enumerated()), id: \.element.id) { offset, message in
                     let index = start + offset
                     let row = layout[index]
+                    let fold = folds[index]
+                    let isFoldStart = fold != nil && (index == 0 || folds[index - 1] != fold)
+                    if let fold, isFoldStart {
+                        TurnFold(steps: Self.steps(in: messages, fold: fold, folds: folds), open: openTurns.contains(fold)) {
+                            withAnimation(.snappy(duration: 0.18)) {
+                                if openTurns.contains(fold) { openTurns.remove(fold) } else { openTurns.insert(fold) }
+                            }
+                        }
+                        .padding(.top, row.gap)
+                    }
+                    if fold == nil || openTurns.contains(fold!) {
                     Group {
                         if message.role == .work {
                             WorkGroupView(
@@ -115,7 +158,8 @@ struct ChatWell: View {
                             .equatable()
                         }
                     }
-                    .padding(.top, row.gap)
+                    .padding(.top, isFoldStart ? 10 : row.gap)
+                    }
                 }
             }
             // Every row at its natural height, as in a SwiftUI scroll view:
@@ -372,7 +416,7 @@ private struct MessageRow: View, Equatable {
         func isItem(_ b: MarkdownBlock) -> Bool {
             switch b.kind { case .bullet, .ordered: true; default: false }
         }
-        if isItem(previous) && isItem(block) { return 8 }
+        if isItem(previous) && isItem(block) { return 10 }
         if case .heading = block.kind { return 24 }
         if case .heading = previous.kind { return 8 }
         return 18
@@ -1032,8 +1076,10 @@ private struct MarkdownBlockView: View, Equatable {
             // Inline code is a size down and a step quieter: SF Mono at full
             // size reads larger and louder than the rounded text around it.
             if let intent = run.inlinePresentationIntent, intent.contains(.code) {
-                text[run.range].font = .system(size: size - 1.5, design: .monospaced)
-                text[run.range].foregroundColor = Theme.nav
+                let strong = intent.contains(.stronglyEmphasized)
+                text[run.range].inlinePresentationIntent = nil
+                text[run.range].font = .system(size: size - 1.5, weight: strong ? .medium : .regular, design: .monospaced)
+                text[run.range].foregroundColor = strong ? Theme.ink.opacity(0.94) : Theme.nav
                 continue
             }
             guard let intent = run.inlinePresentationIntent, intent.contains(.stronglyEmphasized) else { continue }
@@ -1058,7 +1104,7 @@ private struct MarkdownBlockView: View, Equatable {
                 .textSelection(.enabled)
                 .padding(.top, level <= 2 ? 6 : 2)
         case .bullet(let indent):
-            item(marker: "•", indent: indent)
+            item(marker: indent == 0 ? "•" : "◦", indent: indent)
         case .ordered(let indent, let number):
             item(marker: number + ".", indent: indent)
         case .quote:
@@ -1089,15 +1135,15 @@ private struct MarkdownBlockView: View, Equatable {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(marker)
                 .font(.system(size: DesignValues.shared.number("chat.textSize")))
-                .foregroundStyle(Theme.tertiary)
-                .frame(minWidth: 14, alignment: .trailing)
+                .foregroundStyle(Theme.secondary)
+                .frame(minWidth: 12, alignment: .leading)
             prose(block.inline)
         }
-        .padding(.leading, CGFloat(indent) * 20)
+        .padding(.leading, 2 + CGFloat(indent) * 18)
     }
 
-    /// No lines and no box: the header row sits on a soft fill, and columns
-    /// of figures line up on the right with even-width digits.
+    /// No box: a quiet header over one hairline, and columns of figures
+    /// lined up on the right with even-width digits.
     private var table: some View {
         let rows = block.rows
         let numeric = Self.numericColumns(rows)
@@ -1114,17 +1160,12 @@ private struct MarkdownBlockView: View, Equatable {
                             .padding(.vertical, index == 0 ? 8 : 6)
                     }
                 }
-                .background {
-                    if index == 0 {
-                        RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                            .fill(Theme.ink.opacity(0.035))
-                            .padding(.horizontal, -12)
-                    }
+                if index == 0 {
+                    Rectangle().fill(Theme.hairline).frame(height: 1).gridCellUnsizedAxes(.horizontal)
                 }
             }
         }
         .textSelection(.enabled)
-        .padding(.horizontal, 12)
         .padding(.vertical, 2)
     }
 
@@ -1176,6 +1217,52 @@ private struct DraftBlock<Content: View>: View {
         .padding(.bottom, 14)
         .background(Theme.code, in: .rect(cornerRadius: Radius.control + 2, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Radius.control + 2, style: .continuous).strokeBorder(Theme.ink.opacity(0.05)))
+    }
+}
+
+/// One quiet line standing in for a finished turn's working-out: its
+/// thoughts, its steps and what was said between them. Click to open.
+private struct TurnFold: View {
+    let steps: [WorkStep]
+    let open: Bool
+    let toggle: () -> Void
+    @ViewState private var hovered = false
+
+    private var label: String {
+        let tools = steps.filter { $0.kind != .thinking }.count
+        if tools == 0 { return "Thought it through" }
+        return tools == 1 ? "Worked through 1 step" : "Worked through \(tools) steps"
+    }
+
+    var body: some View {
+        let failed = steps.contains { $0.status == .failed }
+        Button(action: toggle) {
+            HStack(spacing: 8) {
+                Image(systemName: failed ? "exclamationmark.circle" : "checkmark")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(failed ? Theme.danger.opacity(0.85) : Theme.tertiary)
+                    .frame(width: 16)
+                Text(label)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(hovered ? Theme.body : Theme.meta)
+                if let time = StepText.totalTime(steps) {
+                    Text("· \(time)")
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.tertiary)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(hovered ? Theme.secondary : Theme.tertiary)
+                    .rotationEffect(.degrees(open ? 90 : 0))
+            }
+            .frame(height: 24)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovered)
+        .accessibilityHint(open ? "Hides the working-out" : "Shows the working-out")
     }
 }
 
