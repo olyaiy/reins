@@ -21,10 +21,10 @@ enum Theme {
     @MainActor static var code: Color { Appearance.shared.palette.code }
 
     @MainActor static var text: Color { Appearance.shared.palette.text }
-    /// Reading text. A step below the brightest white in dark mode: near-white
-    /// on near-black glows at the edges over long reading (11.6:1 here).
+    /// Reading text. Well below white in dark mode, so it doesn't glow on the
+    /// near-black page and bold phrases can stand out by brightness alone.
     @MainActor static var body: Color {
-        Appearance.shared.palette.isDark ? Color(red: 0xCF / 255, green: 0xCA / 255, blue: 0xC2 / 255) : Appearance.shared.palette.body
+        Appearance.shared.palette.isDark ? Color(red: 0xB9 / 255, green: 0xB4 / 255, blue: 0xAC / 255) : Appearance.shared.palette.body
     }
     /// What the agent says to itself between steps: smaller and a step
     /// greyer than the answer, so you can skim straight to the answer.

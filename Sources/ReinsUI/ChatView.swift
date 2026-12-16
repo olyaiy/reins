@@ -121,10 +121,6 @@ struct ChatWell: View {
             // Every row at its natural height, as in a SwiftUI scroll view:
             // never squeezed to fit a proposed height.
             .fixedSize(horizontal: false, vertical: true)
-            // SF Rounded for the whole conversation: friendly, still grown-up.
-            // Views that set an explicit size name the design themselves;
-            // this covers the rest. Code keeps its monospaced face.
-            .fontDesign(.rounded)
             .padding(.horizontal, 28)
             .padding(.top, 18)
             // Room for the last reply's copy button, which hangs below it.
@@ -360,7 +356,7 @@ private struct MessageRow: View, Equatable {
         // Not selectable: a double-click opens it for editing instead, and
         // Copy is in its menu.
         OutgoingMessage.text(bubbleText, servers: sent.servers)
-            .font(.system(size: DesignValues.shared.number("chat.textSize"), design: .rounded))
+            .font(.system(size: DesignValues.shared.number("chat.textSize")))
             .foregroundStyle(Theme.body)
             .lineSpacing(3)
             .padding(.horizontal, 15)
@@ -492,7 +488,7 @@ private struct ProseStyle: ViewModifier {
     func body(content: Content) -> some View {
         let size = DesignValues.shared.number("chat.textSize")
         content
-            .font(.system(size: note ? size - 2.5 : size, design: .rounded))
+            .font(.system(size: note ? size - 2 : size))
             .foregroundStyle(note ? Theme.note : Theme.body)
             .lineSpacing(note ? 5 : DesignValues.shared.number("chat.lineSpacing"))
             .textSelection(.enabled)
@@ -1026,16 +1022,17 @@ private struct MarkdownBlockView: View, Equatable {
         a.block == b.block && a.isLast == b.isLast
     }
 
-    /// Bold in a reply is drawn semibold and a step brighter, not full bold:
-    /// a paragraph with several bold phrases stays even instead of blotchy.
+    /// Bold in a reply is drawn by brightness more than weight: medium, in
+    /// near-white against the quieter body, so a paragraph with several bold
+    /// phrases stays even instead of blotchy.
     private func softened(_ text: AttributedString) -> AttributedString {
-        let size = DesignValues.shared.number("chat.textSize") - (note ? 2.5 : 0)
+        let size = DesignValues.shared.number("chat.textSize") - (note ? 2 : 0)
         var text = text
         for run in text.runs {
             // Inline code is a size down and a step quieter: SF Mono at full
             // size reads larger and louder than the rounded text around it.
             if let intent = run.inlinePresentationIntent, intent.contains(.code) {
-                text[run.range].font = .system(size: size - 2, design: .monospaced)
+                text[run.range].font = .system(size: size - 1.5, design: .monospaced)
                 text[run.range].foregroundColor = Theme.nav
                 continue
             }
@@ -1043,9 +1040,9 @@ private struct MarkdownBlockView: View, Equatable {
             var rest = intent
             rest.remove(.stronglyEmphasized)
             text[run.range].inlinePresentationIntent = rest.isEmpty ? nil : rest
-            let font = Font.system(size: size, weight: .semibold, design: .rounded)
+            let font = Font.system(size: size, weight: .medium)
             text[run.range].font = rest.contains(.emphasized) ? font.italic() : font
-            text[run.range].foregroundColor = note ? Theme.body : Theme.text
+            text[run.range].foregroundColor = note ? Theme.body : Theme.ink.opacity(0.94)
         }
         return text
     }
@@ -1056,7 +1053,7 @@ private struct MarkdownBlockView: View, Equatable {
             prose(block.inline)
         case .heading(let level):
             Text(block.inline)
-                .font(.system(size: [22, 19, 17, 15.5, 15, 15][min(level, 6) - 1], weight: .semibold, design: .rounded))
+                .font(.system(size: [20, 17.5, 16, 15, 14.5, 14.5][min(level, 6) - 1], weight: .semibold))
                 .foregroundStyle(Theme.text)
                 .textSelection(.enabled)
                 .padding(.top, level <= 2 ? 6 : 2)
@@ -1091,7 +1088,7 @@ private struct MarkdownBlockView: View, Equatable {
     private func item(marker: String, indent: Int) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(marker)
-                .font(.system(size: DesignValues.shared.number("chat.textSize"), design: .rounded))
+                .font(.system(size: DesignValues.shared.number("chat.textSize")))
                 .foregroundStyle(Theme.tertiary)
                 .frame(minWidth: 14, alignment: .trailing)
             prose(block.inline)
@@ -1110,7 +1107,7 @@ private struct MarkdownBlockView: View, Equatable {
                     ForEach(Array(cells.enumerated()), id: \.offset) { column, cell in
                         Text(cell)
                             .font(.system(size: index == 0 ? 12.5 : DesignValues.shared.number("chat.textSize") - 1.5,
-                                          weight: index == 0 ? .semibold : .regular, design: .rounded))
+                                          weight: index == 0 ? .semibold : .regular))
                             .monospacedDigit()
                             .foregroundStyle(index == 0 ? Theme.secondary : Theme.body)
                             .gridColumnAlignment(numeric.contains(column) ? .trailing : .leading)
