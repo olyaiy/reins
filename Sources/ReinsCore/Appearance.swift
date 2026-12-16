@@ -61,6 +61,8 @@ enum AnimationSpeed: String, CaseIterable, Identifiable {
 /// Every colour one setting produces, in light or dark.
 struct Palette: Sendable {
     let window, well, panel, raised, bubble, control, controlHover, code: Color
+    /// The message box: a step up from the page, with no border.
+    let composer: Color
     let text, body, nav, secondary, tertiary, meta: Color
     /// Pure white in dark mode, black in light: for hovers, strokes and emphasis.
     let ink: Color
@@ -79,17 +81,18 @@ struct Palette: Sendable {
                 // Lighter surfaces carry a little less colour, as paint does.
                 Color(hue: s.hue, saturation: saturation * (1 - lift * 2), brightness: base + lift)
             }
-            // The sidebar sits a step up and the chat well is the darkest
-            // surface, so the place you work reads as the deepest.
-            window = surface(0.036)
-            well = surface(0)
+            // The sidebar and the page are one shade, with no edge between
+            // them: only the message box sits a step up.
+            window = surface(0.016)
+            well = surface(0.016)
             panel = surface(0.059)
             raised = surface(0.075)
+            composer = surface(0.055)
             bubble = surface(0.09)
             control = surface(0.118)
             controlHover = surface(0.153)
-            // Code blocks sit just above the well, like a sheet laid on it.
-            code = surface(0.022)
+            // Code blocks sit just above the page, like a sheet laid on it.
+            code = surface(0.038)
             text = Color(hex: 0xECE9E3)
             body = Color(hex: 0xE4E0D9)
             nav = Color(hex: 0xCFCBC4)
@@ -111,6 +114,7 @@ struct Palette: Sendable {
             well = surface(0.075)
             panel = surface(0.1)
             raised = surface(0.12)
+            composer = surface(0.12)
             bubble = surface(0.025)
             control = surface(-0.005)
             controlHover = surface(-0.04)

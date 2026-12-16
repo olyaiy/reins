@@ -14,7 +14,8 @@ struct ChatWell: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            WellHeader(title: chat.title) {
+            // A new chat has nothing to name yet: the greeting says it.
+            WellHeader(title: chat.messages.isEmpty ? "" : chat.title) {
                 EmptyView()
             } trailing: {
                 IconButton(
@@ -168,21 +169,27 @@ struct ChatWell: View {
             .padding(.top, 6)
     }
 
-    /// A new chat gets a big composer, a little above the middle of the well.
+    /// A new chat gets a big composer, a little above the middle of the
+    /// well, with the greeting set on the same column as the text you type.
     private var emptyState: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 0) {
             Spacer()
-            if case .failed(let reason) = chat.status {
-                Label(reason, systemImage: "exclamationmark.triangle")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.danger)
-            } else {
-                Greeting()
-                    .padding(.bottom, 10)
+            Group {
+                if case .failed(let reason) = chat.status {
+                    Label(reason, systemImage: "exclamationmark.triangle")
+                        .font(.system(size: 13))
+                        .foregroundStyle(Theme.danger)
+                } else {
+                    Greeting()
+                }
             }
+            .frame(maxWidth: columnWidth + 40, alignment: .leading)
+            .padding(.horizontal, 22)
+            .padding(.bottom, 20)
             composer
             Spacer()
-            Spacer()
+            // A little more room below than above.
+            Spacer().frame(height: wellHeight * 0.12)
         }
         .frame(maxWidth: .infinity)
         .background {
@@ -643,11 +650,13 @@ private struct Composer: View {
                     }
                 }
                 .padding(10)
-                .background(Theme.raised, in: .rect(cornerRadius: Radius.control + 10, style: .continuous))
+                // A step up from the page, no border; a faint edge only while typing.
+                .background(Theme.composer, in: .rect(cornerRadius: Radius.composer, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: Radius.control + 10, style: .continuous)
-                        .strokeBorder(Theme.ink.opacity(focused ? 0.10 : 0.05))
+                    RoundedRectangle(cornerRadius: Radius.composer, style: .continuous)
+                        .strokeBorder(Theme.ink.opacity(focused ? 0.06 : 0))
                 )
+                .animation(.easeOut(duration: 0.15), value: focused)
             } else {
                 // The box holds what you write; the model sits just below it,
                 // out of the way of the text.
@@ -668,7 +677,7 @@ private struct Composer: View {
                     }
                 }
                 .padding(6)
-                .background(Theme.raised, in: .rect(cornerRadius: Radius.composer, style: .continuous))
+                .background(Theme.composer, in: .rect(cornerRadius: Radius.composer, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: Radius.composer, style: .continuous)
                         .strokeBorder(Theme.ink.opacity(focused ? 0.10 : 0.0))
@@ -802,7 +811,7 @@ private struct Composer: View {
     private var placeholder: String {
         if chat.isRunning { return "Queue a message, or ⌘↩ to steer" }
         // The model is named on the button beside the field, so keep this short.
-        return chat.messages.isEmpty ? "Message" : "Reply"
+        return chat.messages.isEmpty ? "Ask anything, or drop in a document" : "Reply"
     }
 
     @ViewBuilder private var actionButton: some View {
@@ -911,39 +920,39 @@ private struct OptionPill: View {
     }
 }
 
-/// A short, friendly line above the new-chat composer. It changes every
-/// few seconds with a soft cross-fade, starting on a random line.
+/// Two lines above the new-chat composer: a greeting for the time of day,
+/// then the question, a step quieter.
 private struct Greeting: View {
-    static let lines = [
-        "What are we making today?",
-        "Bring me a messy idea.",
-        "Start rough. We'll sand it down.",
-        "Got a hunch? Let's chase it.",
-        "Half a thought is plenty.",
-        "Paste the tangle, I'll find the thread.",
-        "Where should we start?",
-        "Tiny question or big plan, both welcome.",
-    ]
+    @ViewState private var now = Date()
 
-    @ViewState private var index = Int.random(in: 0..<Greeting.lines.count)
+    private var salutation: String {
+        switch Calendar.current.component(.hour, from: now) {
+        case 5..<12: "Good morning."
+        case 12..<17: "Good afternoon."
+        default: "Good evening."
+        }
+    }
 
     var body: some View {
-        Text(Self.lines[index])
-            .font(.system(size: 30, weight: .semibold))
-            .tracking(-0.4)
-            .foregroundStyle(Theme.text)
-            .id(index)
-            .transition(.opacity.combined(with: .offset(y: 4)))
-            .frame(height: 40)
-            .task {
-                while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(7))
-                    withAnimation(.easeInOut(duration: 0.45)) {
-                        index = (index + 1) % Self.lines.count
-                    }
-                }
+        let dark = Appearance.shared.isDark
+        VStack(alignment: .leading, spacing: 1) {
+            Text(salutation)
+                .foregroundStyle(Theme.body)
+            Text("What are we working on?")
+                .foregroundStyle(dark ? Color(red: 0x6A / 255, green: 0x66 / 255, blue: 0x5F / 255) : Theme.tertiary)
+        }
+        .font(.system(size: 34, weight: .regular))
+        .tracking(-0.85)
+        .lineSpacing(0)
+        .task {
+            // Morning turns to afternoon while the window is open.
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                now = Date()
             }
-            .accessibilityAddTraits(.isHeader)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

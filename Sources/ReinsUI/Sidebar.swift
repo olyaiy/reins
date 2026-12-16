@@ -156,7 +156,8 @@ private struct Sidebar: View {
             .padding(.top, Chrome.inset)
 
             VStack(spacing: 1) {
-                SidebarItem(icon: "plus", title: "New chat", shortcut: "⌘N", isSelected: model.currentChatIsUntouched) { model.newChat() }
+                // Never drawn as selected: the empty chat itself shows you're on a new one.
+                SidebarItem(icon: "plus", title: "New chat", shortcut: "⌘N") { model.newChat() }
                 if model.isSearching {
                     searchField
                 } else {
@@ -478,7 +479,8 @@ private struct ChatListRow: View {
             } else {
                 Text(title)
                     .font(.system(size: DesignValues.shared.number("sidebar.chatTextSize")))
-                    .foregroundStyle(isSelected ? Theme.ink : hovered ? Theme.text : Theme.nav)
+                    // A step quieter than the nav above, so the list reads as content.
+                    .foregroundStyle(isSelected ? Theme.ink : hovered ? Theme.text : Theme.secondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 0)

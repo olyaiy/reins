@@ -10,6 +10,7 @@ enum Theme {
     @MainActor static var window: Color { Appearance.shared.palette.window }
     @MainActor static var well: Color { Appearance.shared.palette.well }
     @MainActor static var raised: Color { Appearance.shared.palette.raised }
+    @MainActor static var composer: Color { Appearance.shared.palette.composer }
     @MainActor static var control: Color { Appearance.shared.palette.control }
     @MainActor static var controlHover: Color { Appearance.shared.palette.controlHover }
     /// Your messages: a cool blue against the warm surfaces, so they stand
