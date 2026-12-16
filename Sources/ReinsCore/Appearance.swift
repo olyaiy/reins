@@ -79,14 +79,17 @@ struct Palette: Sendable {
                 // Lighter surfaces carry a little less colour, as paint does.
                 Color(hue: s.hue, saturation: saturation * (1 - lift * 2), brightness: base + lift)
             }
-            window = surface(0)
-            well = surface(0.036)
+            // The sidebar sits a step up and the chat well is the darkest
+            // surface, so the place you work reads as the deepest.
+            window = surface(0.036)
+            well = surface(0)
             panel = surface(0.059)
             raised = surface(0.075)
             bubble = surface(0.09)
             control = surface(0.118)
             controlHover = surface(0.153)
-            code = surface(0.008)
+            // Code blocks sit just above the well, like a sheet laid on it.
+            code = surface(0.022)
             text = Color(hex: 0xECE9E3)
             body = Color(hex: 0xE4E0D9)
             nav = Color(hex: 0xCFCBC4)
