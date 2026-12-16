@@ -40,7 +40,7 @@ def S(**k):
     base = dict(font=SF, size=16, lh=1.62, body="#D9D5CE", strong="#ECE9E3", strong_w=600, col=640,
                 user="bubble", user_bg="#262523", user_col="#E2DED7", user_font=None, user_size=None,
                 step="line", table="quiet", draft="block", turn_gap=34, para_gap=14, title="Comparing the vendor quotes",
-                head_font=None, track="0", answer_font=None)
+                head_font=None, track="0", answer_font=None, lead=False, gutter=170)
     base.update(k)
     return base
 
@@ -61,6 +61,13 @@ def user_msg(s, text, attachments=()):
         return (f'<div style="display:flex;gap:12px"><span style="width:26px;height:26px;border-radius:8px;background:#2E2C29;flex:none;display:flex;align-items:center;justify-content:center;font-family:{SF};font-size:12px;font-weight:600;color:#CFCBC4">A</span>'
                 f'<div style="flex:1"><div style="font-family:{SF};font-size:13px;font-weight:600;color:#CFCBC4;margin-bottom:3px">You</div>{chips}'
                 f'<div style="font-family:{f};font-size:{size}px;line-height:{s["lh"]};color:{s["user_col"]}">{text}</div></div></div>')
+    if s["user"] == "plain":  # no bubble: your words right-aligned, a step quieter
+        return (f'{chips}<div style="display:flex;justify-content:flex-end"><div style="max-width:72%;text-align:right;font-family:{f};font-size:{size}px;line-height:1.5;color:{s["user_col"]}">{text}</div></div>')
+    if s["user"] == "band":  # a soft band the width of the column
+        return (f'<div style="padding:12px 16px;border-radius:12px;background:{s["user_bg"]}">{chips}<div style="font-family:{f};font-size:{size}px;line-height:1.5;color:{s["user_col"]}">{text}</div></div>')
+    if s["user"] == "gutter":  # set in the left gutter, beside the answer it asked for
+        chip_list = "".join(f'<div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-family:{SF};font-size:11.5px;color:#77736C"><span style="display:inline-flex">{ic(DOC,12)}</span>{a}</div>' for a in attachments)
+        return f'<div style="font-family:{f};font-size:{size}px;line-height:1.45;color:{s["user_col"]}">{text}{chip_list}</div>'
     if s["user"] == "margin":  # quiet text with a short warm rule on the left
         return (f'{chips}<div style="padding-left:16px;box-shadow:inset 2px 0 0 #8A6A4F;font-family:{f};font-size:{size}px;line-height:1.55;color:{s["user_col"]}">{text}</div>')
     return text
@@ -75,6 +82,10 @@ def para(s, html):
     f = s["answer_font"] or s["font"]
     return f'<p style="margin:0 0 {s["para_gap"]}px;font-family:{f};font-size:{s["size"]}px;line-height:{s["lh"]};letter-spacing:{s["track"]};color:{s["body"]}">{html}</p>'
 
+def lead(s, text):
+    f = s["head_font"] or s["answer_font"] or s["font"]
+    return f'<p style="margin:0 0 {s["para_gap"] - 2}px;font-family:{f};font-size:{s["size"] + 3}px;line-height:1.4;letter-spacing:-.012em;color:{s["strong"]}">{text}</p>'
+
 def step(s, label, detail):
     if s["step"] == "line":
         return (f'<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px;font-family:{SF};font-size:13px;color:#77736C">'
@@ -82,6 +93,11 @@ def step(s, label, detail):
     if s["step"] == "chip":
         return (f'<div style="display:inline-flex;align-items:center;gap:8px;margin-bottom:16px;height:30px;padding:0 11px;border-radius:8px;background:rgba(255,255,255,.04);font-family:{SF};font-size:12.5px;color:#8C8880">'
                 f'<span style="display:inline-flex;color:#807C75">{ic(DOC,13)}</span><span>{label}</span><span style="color:#5F5B55">{detail}</span></div>')
+    if s["step"] == "files":  # what it read, as the files themselves
+        files = "".join(f'<span style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:7px;background:rgba(255,255,255,.04);color:#A19D95"><span style="display:inline-flex;color:#807C75">{ic(DOC,12)}</span>{n}</span>'
+                        for n in ("Swift Movers quote.pdf", "Northline quote.pdf"))
+        return (f'<div style="display:flex;align-items:center;gap:6px;margin-bottom:16px;font-family:{SF};font-size:12px;color:#6E6A64">'
+                f'<span style="margin-right:4px">Read</span>{files}</div>')
     if s["step"] == "margin":  # the step sits in the left margin, beside the answer
         return (f'<div style="position:relative"><div style="position:absolute;right:calc(100% + 22px);top:3px;width:150px;text-align:right;font-family:{SF};font-size:12px;line-height:1.4;color:#625E58">'
                 f'{label}<br><span style="color:#4E4B46">{detail}</span></div></div>')
@@ -140,13 +156,22 @@ def conversation(s):
     t = []
     t.append(user_msg(s, U1, attachments=("Swift Movers quote.pdf", "Northline quote.pdf")))
     a1 = (step(s, "Read 2 documents", "4 pages") +
-          para(s, f"{b(s, 'Northline is cheaper on paper, but not for your move.')} Swift includes packing and the weekend rate, which Northline charges extra for. Add those back and they come out about the same.") +
+          (lead(s, "Northline is cheaper on paper, but not for your move.") +
+           para(s, "Swift includes packing and the weekend rate, which Northline charges extra for. Add those back and they come out about the same.")
+           if s["lead"] else
+           para(s, f"{b(s, 'Northline is cheaper on paper, but not for your move.')} Swift includes packing and the weekend rate, which Northline charges extra for. Add those back and they come out about the same.")) +
           table(s) +
           para(s, f"On a weekday without packing, Northline saves you about $1,150. Otherwise it's a wash, and Swift's insurance is twice as high."))
     t.append(answer_wrap(s, a1))
     t.append(user_msg(s, U2))
     a2 = para(s, "Here's a reply you can send as is:") + draft(s) + para(s, "Want it a little warmer, or shorter?")
     t.append(answer_wrap(s, a2))
+    if s["user"] == "gutter":
+        g = s["gutter"]
+        pairs = [(t[0], t[1]), (t[2], t[3])]
+        return "".join(f'<div style="display:flex;gap:28px;margin-top:{s["turn_gap"] if i else 0}px;margin-left:-{g + 28}px">'
+                       f'<div style="width:{g}px;flex:none;padding-top:3px">{u}</div><div style="flex:1;min-width:0">{a}</div></div>'
+                       for i, (u, a) in enumerate(pairs))
     return "".join(f'<div style="margin-top:{s["turn_gap"] if i else 0}px">{x}</div>' for i, x in enumerate(t))
 
 def frame(s, *, side="#181716", main="#181716"):
@@ -172,6 +197,19 @@ VARIANTS = [
     ("Chat5", "5 · Geist, emphasis by brightness, not weight",
      S(font=GEIST, size=15.5, lh=1.62, body="#BDB8B0", strong="#F0EDE7", strong_w=500, track="-.006em", user_bg="#2A2826",
        table="quiet", draft="block"), (GEIST,)),
+    ("Chat7", "7 · Your words in the gutter, the answer beside them",
+     S(user="gutter", user_col="#A19D95", user_size=13.5, size=15.5, lh=1.62, step="files", table="lines", draft="block", col=600, turn_gap=40), ()),
+    ("Chat8", "8 · Answer first: a lead sentence, then the detail",
+     S(lead=True, user="plain", user_col="#8C8880", user_size=15, body="#BDB8B0", size=15.5, step="files", table="quiet", draft="quote", turn_gap=40), ()),
+    ("Chat9", "9 · Dense, for scanning: 14.5 pt, tight rows, small bubbles",
+     S(size=14.5, lh=1.55, user_size=14, user_bg="#2A2826", step="line", table="lines", draft="block", turn_gap=26, para_gap=10, col=620), ()),
+    ("Chat10", "10 · Instrument Sans, your turns as soft bands",
+     S(font=INSTR, size=16, lh=1.6, user="band", user_bg="rgba(255,255,255,.035)", user_col="#CFCBC4", user_size=15.5, step="files", table="quiet",
+       draft="paper", turn_gap=30), (INSTR,)),
+    ("Chat11", "11 · New York lead, SF body, plain right-hand messages",
+     S(lead=True, head_font=SERIF, user="plain", user_col="#A19D95", user_size=15, size=15.5, step="line", table="sheet", draft="block"), ()),
+    ("Chat12", "12 · SF Rounded, friendly but grown-up",
+     S(font=RND, size=16, lh=1.6, strong_w=600, user_bg="#2B2926", step="chip", table="quiet", draft="block", turn_gap=34), ()),
     ("Chat6", "6 · Bigger and roomier, a margin rule for your messages",
      S(size=17, lh=1.68, col=680, user="margin", user_col="#BDB8B0", step="chip", table="quiet", draft="block", turn_gap=40, para_gap=16), ()),
 ]
