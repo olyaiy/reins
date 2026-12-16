@@ -856,40 +856,58 @@ private struct Composer: View {
     }
 }
 
-/// Per-chat agent settings Pi supports, shown under the thinking control.
+/// Per-chat agent settings Pi supports, as pills along the foot of the
+/// model picker. A filled pill is on.
 private struct ChatOptions: View {
     @Bindable var chat: ChatSession
 
     var body: some View {
-        VStack(spacing: 2) {
-            row("Compact long chats", "rectangle.compress.vertical") {
-                Toggle("", isOn: Binding(get: { chat.autoCompaction }, set: { chat.setAutoCompaction($0) }))
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .labelsHidden()
+        HStack(spacing: 6) {
+            OptionPill(title: "Compact long chats", icon: "rectangle.compress.vertical", isOn: chat.autoCompaction,
+                       help: "Summarise the start of a long chat so it keeps fitting") {
+                chat.setAutoCompaction(!chat.autoCompaction)
             }
-            row("Retry when the provider is busy", "arrow.clockwise") {
-                Toggle("", isOn: Binding(get: { chat.autoRetry }, set: { chat.setAutoRetry($0) }))
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .labelsHidden()
+            OptionPill(title: "Retry when busy", icon: "arrow.clockwise", isOn: chat.autoRetry,
+                       help: "Try again when the provider is overloaded") {
+                chat.setAutoRetry(!chat.autoRetry)
             }
         }
     }
+}
 
-    private func row<Control: View>(_ title: String, _ icon: String, @ViewBuilder control: () -> Control) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(.system(size: 11.5))
-                .foregroundStyle(Theme.tertiary)
-                .frame(width: 16)
-            Text(title)
-                .font(.system(size: 12.5))
-                .foregroundStyle(Theme.secondary)
-            Spacer(minLength: 8)
-            control()
+private struct OptionPill: View {
+    let title: String
+    let icon: String
+    let isOn: Bool
+    let help: String
+    let action: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .medium))
+                Text(title)
+                    .font(.system(size: 13))
+            }
+            .foregroundStyle(isOn ? Theme.text : hovered ? Theme.secondary : Theme.tertiary)
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(isOn ? Theme.selected : hovered ? Theme.hover : .clear,
+                        in: .rect(cornerRadius: Radius.control, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                    .strokeBorder(Theme.ink.opacity(isOn ? 0 : 0.08))
+            )
+            .contentShape(.rect)
+            .animation(.easeOut(duration: 0.12), value: isOn)
         }
-        .frame(height: 32)
+        .buttonStyle(PressableStyle())
+        .onHover { hovered = $0 }
+        .help(help)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? "On" : "Off")
     }
 }
 

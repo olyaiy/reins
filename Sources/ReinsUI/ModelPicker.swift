@@ -226,10 +226,14 @@ struct ProviderMark: View {
     }
 }
 
+
 // MARK: - Panel
 
-/// Providers down a rail, models for the chosen one beside it. "All" shows
-/// the newest model of every family; search always looks across everything.
+/// Three columns: a rail of provider logos, the models with search on top,
+/// and reasoning for the chat's model beside them. Favourites lead the rail;
+/// providers that aren't connected wait behind the plus at its foot.
+/// The search field holds the keys: type to filter, arrows move, Return
+/// picks, ⌘1–⌘9 pick a row outright, Esc clears and then closes.
 struct ModelPanel: View {
     let models: [PiModel]
     let current: PiModel?
@@ -239,9 +243,9 @@ struct ModelPanel: View {
     var pickThinking: (String) -> Void = { _ in }
     /// Saves an API key for a provider that isn't connected yet; nil hides those providers.
     var connect: ((_ provider: String, _ apiKey: String) throws -> Void)?
-    /// Extra per-chat settings shown under the thinking control.
+    /// Per-chat settings, shown along the foot of the panel.
     var options: AnyView?
-    /// Height available for the whole panel; the list shrinks to fit.
+    /// Height available for the whole panel; the columns shrink to fit.
     var maxHeight: CGFloat = 480
     /// Starred model ids, in the order they were starred.
     var favourites: [String] = []
@@ -253,81 +257,77 @@ struct ModelPanel: View {
     @ViewState private var query = ""
     @ViewState private var provider: String?
     @ViewState private var highlighted: String?
+    /// Set by the arrow keys only, so pointing at a row never scrolls the list.
+    @ViewState private var scrollTarget: String?
     @ViewState private var showOlder = false
-    @ViewState private var showOptions = false
     @ViewState private var apiKey = ""
     @ViewState private var connectError: String?
     @ViewState private var justConnected: String?
-    @ViewState private var showSearch = false
     /// Search results narrowed to one provider; nil searches them all.
     @ViewState private var searchScope: String?
     @FocusState private var searchFocused: Bool
-    @FocusState private var panelFocused: Bool
+
+    private static let footerHeight: CGFloat = 52
 
     var body: some View {
         let rows = visibleRows()
 
-        VStack(alignment: .leading, spacing: 0) {
-            if showSearch {
-                search
-                    .padding(.horizontal, 6)
-                    .padding(.top, 6)
-            }
-
-            HStack(alignment: .top, spacing: 0) {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
                 rail
-                Theme.hairline.frame(width: 1).padding(.vertical, 4)
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        // Only the rows on screen are built.
-                        LazyVStack(alignment: .leading, spacing: 2) {
-                            content(rows)
+                Theme.hairline.frame(width: 1)
+                VStack(spacing: 0) {
+                    search
+                    ScrollViewReader { proxy in
+                        ScrollView {
+                            // Only the rows on screen are built.
+                            LazyVStack(alignment: .leading, spacing: 2) {
+                                content(rows)
+                            }
+                            .padding(6)
                         }
-                        .padding(6)
-                    }
-                    .scrollIndicators(.never)
-                    .onChange(of: highlighted) { _, id in
-                        if let id { withAnimation(.linear(duration: 0.08)) { proxy.scrollTo(id) } }
+                        .scrollIndicators(.never)
+                        .onChange(of: scrollTarget) { _, id in
+                            if let id { withAnimation(.linear(duration: 0.08)) { proxy.scrollTo(id) } }
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity)
+                Theme.hairline.frame(width: 1)
+                details
+                    .frame(width: 214)
             }
-            .frame(height: listHeight)
-            .clipped()
-            .padding(.top, showSearch ? 6 : 0)
+            .frame(height: columnHeight)
 
-            if thinkingLevels.count > 1 || options != nil {
-                footer
+            if let options {
+                Theme.hairline.frame(height: 1)
+                HStack(spacing: 6) {
+                    options
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 10)
+                .frame(height: Self.footerHeight)
             }
         }
-        .frame(width: 600)
+        .frame(width: 660)
         .background(Theme.panel, in: .rect(cornerRadius: Radius.well, style: .continuous))
+        .clipShape(.rect(cornerRadius: Radius.well, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
                 .strokeBorder(Theme.ink.opacity(0.08))
         )
         .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
         .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
-        // Keys work without the search field: arrows move, Return picks,
-        // Esc closes, and typing opens search with what was typed.
-        .focusable()
-        .focusEffectDisabled()
-        .focused($panelFocused)
-        .onKeyPress(.downArrow) { move(1); return .handled }
-        .onKeyPress(.upArrow) { move(-1); return .handled }
-        .onKeyPress(.return) { pickHighlighted(); return .handled }
-        .onKeyPress(.escape) { close(); return .handled }
-        .onKeyPress(characters: .alphanumerics, phases: .down) { press in
-            guard !showSearch else { return .ignored }
-            query = press.characters
-            openSearch()
-            return .handled
-        }
+        .onKeyPress(.escape) { escape(); return .handled }
         .onAppear {
             if toggleFavourite != nil, !favouriteEntries.isEmpty || !recentEntries.isEmpty {
                 provider = Self.favouritesKey
+            } else {
+                provider = current.map(\.provider).flatMap { connectedProviders.contains($0) ? $0 : nil }
+                    ?? connectedProviders.first
             }
             highlighted = current?.id ?? visibleRows().first?.id
-            panelFocused = true
+            DispatchQueue.main.async { searchFocused = true }
         }
         .onChange(of: query) { _, _ in highlighted = visibleRows().first?.id }
         .onChange(of: searchScope) { _, _ in highlighted = visibleRows().first?.id }
@@ -341,84 +341,92 @@ struct ModelPanel: View {
         }
     }
 
-    /// Search, footer and options take fixed room; the list gets the rest.
-    private var listHeight: CGFloat {
-        let fixed: CGFloat = (showSearch ? 46 : 6) + (thinkingLevels.count > 1 || options != nil ? 48 : 0) + (showOptions ? 106 : 0)
-        return min(340, max(180, maxHeight - fixed))
+    /// The footer takes fixed room; the columns get the rest.
+    private var columnHeight: CGFloat {
+        let fixed: CGFloat = options != nil ? Self.footerHeight + 1 : 0
+        return min(400, max(220, maxHeight - fixed))
     }
 
-    // MARK: Parts
+    // MARK: Search
 
     private var search: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 9) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Theme.tertiary)
-            TextField(searchScope.map { "Search \(Provider.named($0).name)" } ?? "Search all models", text: $query)
+            TextField(searchScope.map { "Search \(Provider.named($0).name)" } ?? "Search models", text: $query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(.system(size: 14))
                 .focused($searchFocused)
                 .onSubmit(pickHighlighted)
                 .onKeyPress(.downArrow) { move(1); return .handled }
                 .onKeyPress(.upArrow) { move(-1); return .handled }
-                .onKeyPress(.escape) { closeSearch(); return .handled }
-        }
-        .padding(.horizontal, 10)
-        .frame(height: 34)
-        .background(Theme.raised, in: .rect(cornerRadius: Radius.row, style: .continuous))
-    }
-
-    private func openSearch() {
-        // Searching from a provider's list looks in that provider first.
-        if let provider, connectedProviders.contains(provider) { searchScope = provider }
-        withAnimation(.snappy(duration: 0.15)) { showSearch = true }
-        DispatchQueue.main.async { searchFocused = true }
-    }
-
-    /// Esc in search clears and hides it; a second Esc closes the picker.
-    private func closeSearch() {
-        query = ""
-        searchScope = nil
-        withAnimation(.snappy(duration: 0.15)) { showSearch = false }
-        panelFocused = true
-    }
-
-    private var rail: some View {
-        ScrollView { railItems }
-            .scrollIndicators(.never)
-            .frame(width: 176)
-    }
-
-    private var railItems: some View {
-        VStack(spacing: 1) {
-            RailButton(title: "Search", isSelected: showSearch) {
-                Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium))
-            } action: { showSearch ? closeSearch() : openSearch() }
-            if toggleFavourite != nil {
-                RailButton(title: "Favourites", isSelected: provider == Self.favouritesKey) {
-                    Image(systemName: "star").font(.system(size: 13, weight: .medium))
-                } action: { provider = Self.favouritesKey }
-            }
-            RailButton(title: "All models", isSelected: provider == nil) {
-                Image(systemName: "square.grid.2x2").font(.system(size: 13, weight: .medium))
-            } action: { provider = nil }
-
-            ForEach(connectedProviders, id: \.self) { id in
-                RailButton(title: Provider.named(id).name, isSelected: provider == id) {
-                    ProviderLogo(provider: id, size: 16)
-                } action: { provider = id }
-            }
-            if connect != nil {
-                Theme.hairline.frame(height: 1).padding(.horizontal, 10).padding(.vertical, 6)
-                ForEach(otherProviders, id: \.self) { id in
-                    RailButton(title: Provider.named(id).name, isSelected: provider == id, dimmed: true) {
-                        ProviderLogo(provider: id, size: 16)
-                    } action: { provider = id }
+                .onKeyPress(.escape) { escape(); return .handled }
+                .onKeyPress(characters: .decimalDigits, phases: .down) { press in
+                    guard press.modifiers.contains(.command), let digit = Int(press.characters), digit > 0 else { return .ignored }
+                    pickNumbered(digit)
+                    return .handled
+                }
+            if !query.isEmpty {
+                IconButton(systemImage: "xmark.circle.fill", label: "Clear search", size: 24) {
+                    query = ""
+                    searchScope = nil
+                    searchFocused = true
                 }
             }
         }
-        .padding(6)
+        .padding(.horizontal, 14)
+        .frame(height: 46)
+        .overlay(alignment: .bottom) {
+            // The underline wakes up while you type.
+            (searchFocused && !query.isEmpty ? Theme.secondary : Theme.hairline)
+                .frame(height: 1)
+                .padding(.horizontal, 10)
+                .animation(.easeOut(duration: 0.15), value: query.isEmpty)
+        }
     }
+
+    // MARK: Rail
+
+    private var rail: some View {
+        VStack(spacing: 4) {
+            if toggleFavourite != nil {
+                RailIcon(title: "Favourites and recent", isSelected: provider == Self.favouritesKey) {
+                    Image(systemName: provider == Self.favouritesKey ? "star.fill" : "star")
+                        .font(.system(size: 15, weight: .medium))
+                } action: { choose(Self.favouritesKey) }
+                Theme.hairline.frame(width: 24, height: 1).padding(.vertical, 4)
+            }
+            ScrollView {
+                VStack(spacing: 4) {
+                    ForEach(connectedProviders, id: \.self) { id in
+                        RailIcon(title: Provider.named(id).name, isSelected: provider == id) {
+                            ProviderLogo(provider: id, size: 18)
+                        } action: { choose(id) }
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+            if connect != nil, !otherProviders.isEmpty {
+                RailIcon(title: "Connect a provider", isSelected: isConnecting) {
+                    Image(systemName: "plus").font(.system(size: 15, weight: .regular))
+                } action: { choose(Self.connectKey) }
+            }
+        }
+        .padding(.vertical, 8)
+        .frame(width: 56)
+    }
+
+    private var isConnecting: Bool {
+        provider == Self.connectKey || provider.map { !connectedProviders.contains($0) && $0 != Self.favouritesKey } ?? false
+    }
+
+    private func choose(_ id: String) {
+        provider = id
+        searchFocused = true
+    }
+
+    // MARK: List
 
     @ViewBuilder private func content(_ rows: [ModelCatalog.Entry]) -> some View {
         if !query.isEmpty {
@@ -426,7 +434,7 @@ struct ModelPanel: View {
             if rows.isEmpty {
                 note(searchScope.map { "No \(Provider.named($0).name) models match “\(query)”" } ?? "No models match “\(query)”")
             } else {
-                ForEach(rows) { entry in row(entry, detailed: true, showLogo: true, showProvider: true) }
+                rowList(rows, showProvider: true)
             }
         } else if provider == Self.favouritesKey {
             let starred = favouriteEntries
@@ -434,45 +442,71 @@ struct ModelPanel: View {
             if starred.isEmpty {
                 note("Star a model to keep it here.")
             } else {
-                ForEach(starred) { entry in row(entry, detailed: true, showLogo: true) }
+                rowList(starred)
             }
             if !recent.isEmpty {
                 sectionLabel("Recent", icon: "clock")
-                ForEach(recent) { entry in row(entry, detailed: true, showLogo: true) }
+                rowList(recent, numberedFrom: starred.count)
+            }
+        } else if provider == Self.connectKey {
+            ForEach(otherProviders, id: \.self) { id in
+                ProviderChoice(provider: id) { provider = id }
             }
         } else if let provider, !connectedProviders.contains(provider) {
             connectPrompt(provider)
         } else {
             let catalog = catalog(for: provider)
-            ForEach(catalog.latest) { entry in row(entry, detailed: true, showLogo: provider == nil) }
+            rowList(catalog.latest)
             if !catalog.older.isEmpty {
                 moreToggle(count: catalog.older.count)
                 if showOlder {
-                    ForEach(catalog.older) { entry in row(entry, detailed: false, showLogo: provider == nil) }
+                    rowList(catalog.older, numberedFrom: catalog.latest.count)
                 }
             }
         }
     }
 
-    @ViewBuilder private var header: some View {
-        HStack(spacing: 8) {
-            if let provider {
-                ProviderLogo(provider: provider, size: 13)
-                Text(Provider.named(provider).name)
-                    .font(.system(size: 12, weight: .semibold))
-            } else {
-                Text("Newest from each family")
-                    .font(.system(size: 12, weight: .semibold))
-            }
-            Spacer()
-            Text("per 1M tokens")
-                .font(.system(size: 11))
-                .foregroundStyle(Theme.tertiary)
+    private func rowList(_ entries: [ModelCatalog.Entry], numberedFrom start: Int = 0, showProvider: Bool = false) -> some View {
+        ForEach(Array(entries.enumerated()), id: \.element.id) { offset, entry in
+            let number = start + offset + 1
+            ModelRow(
+                entry: entry,
+                showProvider: showProvider,
+                shortcut: number <= 9 ? number : nil,
+                isCurrent: entry.model.id == current?.id,
+                isHighlighted: entry.id == highlighted,
+                isFavourite: favourites.contains(entry.id),
+                pick: { pick(entry.model) },
+                point: { highlighted = entry.id },
+                toggleFavourite: toggleFavourite.map { toggle in { toggle(entry.model) } }
+            )
+            .equatable()
+            .id(entry.id)
         }
-        .foregroundStyle(Theme.nav)
-        .padding(.horizontal, 10)
+    }
+
+    private func sectionLabel(_ text: String, icon: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Theme.tertiary)
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 13))
+            .foregroundStyle(Theme.secondary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 12)
+    }
+
+    private func moreToggle(count: Int) -> some View {
+        MoreToggle(isOpen: showOlder, count: count) {
+            withAnimation(.snappy(duration: 0.2)) { showOlder.toggle() }
+        }
         .padding(.top, 2)
-        .padding(.bottom, 4)
     }
 
     private func connectPrompt(_ id: String) -> some View {
@@ -525,7 +559,7 @@ struct ModelPanel: View {
                 }
             }
         }
-        .padding(14)
+        .padding(12)
     }
 
     private func save(_ id: String) {
@@ -539,6 +573,74 @@ struct ModelPanel: View {
         } catch {
             connectError = error.localizedDescription
         }
+    }
+
+    // MARK: Details
+
+    /// Reasoning for the chat's model on top; below, what the model you're
+    /// pointing at can do.
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Text(thinkingLevels.count > 1 ? "Reasoning" : "Model")
+                    .font(.system(size: 14))
+                    .foregroundStyle(Theme.secondary)
+                Spacer(minLength: 4)
+                if let current, thinkingLevels.count > 1 {
+                    Text(Self.shortName(current))
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.tertiary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 46)
+            .overlay(alignment: .bottom) { Theme.hairline.frame(height: 1).padding(.horizontal, 10) }
+
+            if thinkingLevels.count > 1 {
+                VStack(spacing: 2) {
+                    ForEach(Array(thinkingLevels.enumerated()), id: \.element) { index, level in
+                        LevelRow(
+                            title: Self.levelName(level), step: index, steps: thinkingLevels.count,
+                            isSelected: level == thinkingLevel
+                        ) {
+                            pickThinking(level)
+                        }
+                    }
+                }
+                .padding(6)
+            }
+
+            Spacer(minLength: 8)
+
+            if let entry = highlighted.flatMap({ index.entries[$0] }) ?? current.flatMap({ index.entries[$0.id] }) {
+                ModelFacts(entry: entry)
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 14)
+                    .id(entry.id)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: highlighted)
+    }
+
+    static func levelName(_ level: String) -> String {
+        switch level {
+        case "xhigh": "Extra high"
+        default: level.capitalized
+        }
+    }
+
+    // MARK: Data
+
+    private var index: ModelIndex { ModelIndex.of(models) }
+
+    private var connectedProviders: [String] { index.providers }
+
+    private var otherProviders: [String] {
+        let connected = Set(connectedProviders)
+        return Provider.known.map(\.id).filter { !connected.contains($0) }
     }
 
     private var favouriteEntries: [ModelCatalog.Entry] {
@@ -559,122 +661,6 @@ struct ModelPanel: View {
         }
         .prefix(5)
         .map { $0 }
-    }
-
-    private func sectionLabel(_ text: String, icon: String) -> some View {
-        Label(text, systemImage: icon)
-            .font(.system(size: 11.5, weight: .medium))
-            .foregroundStyle(Theme.tertiary)
-            .padding(.horizontal, 12)
-            .padding(.top, 12)
-            .padding(.bottom, 4)
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 13))
-            .foregroundStyle(Theme.secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 12)
-    }
-
-    private func row(_ entry: ModelCatalog.Entry, detailed: Bool, showLogo: Bool, showProvider: Bool = false) -> some View {
-        ModelRow(
-            entry: entry,
-            showLogo: showLogo,
-            showProvider: showProvider,
-            isCurrent: entry.model.id == current?.id,
-            isHighlighted: entry.id == highlighted,
-            isFavourite: favourites.contains(entry.id),
-            pick: { pick(entry.model) },
-            toggleFavourite: toggleFavourite.map { toggle in { toggle(entry.model) } }
-        )
-        .equatable()
-        .id(entry.id)
-    }
-
-    private func moreToggle(count: Int) -> some View {
-        Button {
-            withAnimation(.snappy(duration: 0.2)) { showOlder.toggle() }
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "archivebox")
-                    .font(.system(size: 11))
-                Text(showOlder ? "Hide older models" : "\(count) older models")
-                Spacer()
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .bold))
-                    .rotationEffect(.degrees(showOlder ? 180 : 0))
-            }
-            .font(.system(size: 12.5))
-            .foregroundStyle(Theme.secondary)
-            .padding(.horizontal, 10)
-            .frame(height: 32)
-            .contentShape(.rect)
-        }
-        .buttonStyle(PressableStyle())
-        .padding(.top, 2)
-    }
-
-    private var footer: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                if thinkingLevels.count > 1 {
-                    Label("Thinking", systemImage: "lightbulb")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.secondary)
-                    ThinkingSlider(levels: thinkingLevels, selected: thinkingLevel) { level in
-                        pickThinking(level)
-                    }
-                    .padding(.leading, 8)
-                }
-                Spacer(minLength: 0)
-                if options != nil {
-                    Button {
-                        withAnimation(.snappy(duration: 0.18)) { showOptions.toggle() }
-                    } label: {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(showOptions ? Theme.text : Theme.secondary)
-                            .frame(width: 28, height: 28)
-                            .background(showOptions ? Theme.selected : .clear, in: .rect(cornerRadius: Radius.row, style: .continuous))
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(PressableStyle())
-                    .help("Chat options")
-                    .accessibilityLabel("Chat options")
-                }
-            }
-            .padding(.leading, 14)
-            .padding(.trailing, 10)
-            .frame(height: 48)
-
-            if showOptions, let options {
-                options
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 10)
-                    .transition(.opacity)
-            }
-        }
-        .background(Theme.ink.opacity(0.025))
-    }
-
-    static func levelName(_ level: String) -> String {
-        switch level {
-        case "xhigh": "Extra high"
-        default: level.capitalized
-        }
-    }
-
-    // MARK: Data
-
-    private var index: ModelIndex { ModelIndex.of(models) }
-
-    private var connectedProviders: [String] { index.providers }
-
-    private var otherProviders: [String] {
-        let connected = Set(connectedProviders)
-        return Provider.known.map(\.id).filter { !connected.contains($0) }
     }
 
     /// The catalog for a provider (or all), with the model in use moved up
@@ -700,6 +686,7 @@ struct ModelPanel: View {
         if provider == Self.favouritesKey {
             return favouriteEntries + recentEntries
         }
+        if provider == Self.connectKey { return [] }
         if let provider, !connectedProviders.contains(provider) { return [] }
         let scoped = catalog(for: provider)
         return scoped.latest + (showOlder ? scoped.older : [])
@@ -718,31 +705,37 @@ struct ModelPanel: View {
         return counts.map { ($0.key, $0.value) }.sorted { ($1.count, $0.provider) < ($0.count, $1.provider) }
     }
 
-    private var providerFilter: some View {
+    @ViewBuilder private var providerFilter: some View {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         let counts = providerCounts(q)
-        let total = counts.reduce(0) { $0 + $1.count }
-        return ScrollView(.horizontal) {
-            HStack(spacing: 4) {
-                FilterChip(title: "All", count: total, provider: nil, isOn: searchScope == nil) { searchScope = nil }
-                ForEach(counts, id: \.provider) { item in
-                    FilterChip(title: Provider.named(item.provider).name, count: item.count, provider: item.provider,
-                               isOn: searchScope == item.provider) {
-                        searchScope = searchScope == item.provider ? nil : item.provider
+        // One provider among the matches: nothing to narrow.
+        if counts.count > 1 {
+            let total = counts.reduce(0) { $0 + $1.count }
+            ScrollView(.horizontal) {
+                HStack(spacing: 4) {
+                    FilterChip(title: "All", count: total, provider: nil, isOn: searchScope == nil) { searchScope = nil }
+                    ForEach(counts, id: \.provider) { item in
+                        FilterChip(title: Provider.named(item.provider).name, count: item.count, provider: item.provider,
+                                   isOn: searchScope == item.provider) {
+                            searchScope = searchScope == item.provider ? nil : item.provider
+                        }
                     }
                 }
+                .padding(.horizontal, 2)
             }
-            .padding(.horizontal, 2)
+            .scrollIndicators(.never)
+            .padding(.bottom, 4)
         }
-        .scrollIndicators(.never)
-        .padding(.bottom, 4)
     }
+
+    // MARK: Keys
 
     private func move(_ step: Int) {
         let rows = visibleRows()
         guard !rows.isEmpty else { return }
         let index = rows.firstIndex { $0.id == highlighted } ?? -step
         highlighted = rows[min(max(index + step, 0), rows.count - 1)].id
+        scrollTarget = highlighted
     }
 
     private func pickHighlighted() {
@@ -750,31 +743,31 @@ struct ModelPanel: View {
         if let entry = rows.first(where: { $0.id == highlighted }) ?? rows.first { pick(entry.model) }
     }
 
+    private func pickNumbered(_ number: Int) {
+        let rows = visibleRows()
+        guard rows.indices.contains(number - 1) else { return }
+        pick(rows[number - 1].model)
+    }
+
+    /// Esc clears the search first; a second Esc closes the picker.
+    private func escape() {
+        if query.isEmpty {
+            close()
+        } else {
+            query = ""
+            searchScope = nil
+        }
+    }
+
     private func pick(_ option: PiModel) {
         pickModel(option)
         close()
     }
 
-    private func helpText(_ model: PiModel) -> String {
-        var parts = [model.modelID]
-        if let window = model.contextWindow {
-            parts.append(window >= 1_000_000 ? "\(window / 1_000_000)M context" : "\(window / 1000)K context")
-        }
-        if let price = Self.price(model) { parts.append("\(price) per 1M tokens in · out") }
-        return parts.joined(separator: " · ")
-    }
-
-    /// "$4 · $20": input and output price per million tokens.
-    static func price(_ model: PiModel) -> String? {
-        guard let input = model.costInput, let output = model.costOutput else { return nil }
-        func format(_ value: Double) -> String {
-            value >= 1 ? "$\(value.formatted(.number.precision(.fractionLength(0...2))))"
-                : "$\(value.formatted(.number.precision(.fractionLength(2))))"
-        }
-        return "\(format(input)) · \(format(output))"
-    }
+    // MARK: Formatting
 
     static let favouritesKey = "★favourites"
+    static let connectKey = "+connect"
 
     /// "1M" or "200K".
     static func contextSize(_ model: PiModel) -> String? {
@@ -782,13 +775,7 @@ struct ModelPanel: View {
         return window >= 1_000_000 ? "\(window / 1_000_000)M" : "\(window / 1000)K"
     }
 
-    /// "$2 input / $10 output", per million tokens.
-    static func pricing(_ model: PiModel) -> String? {
-        guard let input = model.costInput, let output = model.costOutput else { return nil }
-        return "\(money(input)) input / \(money(output)) output"
-    }
-
-    private static func money(_ value: Double) -> String {
+    static func money(_ value: Double) -> String {
         value >= 1 || value == 0
             ? "$\(value.formatted(.number.precision(.fractionLength(0...2))))"
             : "$\(value.formatted(.number.precision(.fractionLength(2))))"
@@ -799,41 +786,197 @@ struct ModelPanel: View {
     }
 }
 
-/// A provider row in the rail: logo, name, and a dot for the one you're in.
-private struct RailButton<Icon: View>: View {
+/// One spot on the rail: a logo or symbol, with a bar on the rail's edge
+/// for the one you're in. The name shows on hover.
+private struct RailIcon<Icon: View>: View {
     let title: String
     let isSelected: Bool
-    var dimmed = false
     @ViewBuilder var icon: () -> Icon
     let action: () -> Void
     @ViewState private var hovered = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                icon()
+            icon()
+                .foregroundStyle(isSelected || hovered ? Theme.text : Theme.secondary)
+                .frame(width: 40, height: 40)
+                .hoverFill(hovered, selected: isSelected)
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressableStyle(scale: 0.94))
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .trailing) {
+            Capsule()
+                .fill(Theme.text)
+                .frame(width: 3, height: isSelected ? 20 : 0)
+                .opacity(isSelected ? 1 : 0)
+                .offset(x: 1.5)
+        }
+        .animation(.snappy(duration: 0.18), value: isSelected)
+        .onHover { hovered = $0 }
+        .help(title)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// A provider that isn't connected yet, listed behind the rail's plus.
+private struct ProviderChoice: View {
+    let provider: String
+    let action: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        let info = Provider.named(provider)
+        Button(action: action) {
+            HStack(spacing: 11) {
+                ProviderLogo(provider: provider, size: 16)
+                    .foregroundStyle(hovered ? Theme.text : Theme.secondary)
                     .frame(width: 18)
-                Text(title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                if isSelected {
-                    Circle().fill(Theme.text).frame(width: 5, height: 5)
-                        .transition(.scale.combined(with: .opacity))
-                }
+                Text(info.name)
+                    .font(.system(size: 14))
+                    .foregroundStyle(hovered ? Theme.ink : Theme.nav)
+                Spacer(minLength: 8)
+                Text("Connect")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.tertiary)
+                    .opacity(hovered ? 1 : 0)
             }
-            .foregroundStyle(isSelected || hovered ? Theme.text : dimmed ? Theme.tertiary : Theme.nav)
-            .opacity(dimmed && !isSelected && !hovered ? 0.7 : 1)
-            .padding(.horizontal, 10)
-            .frame(height: 34)
+            .padding(.horizontal, 12)
+            .frame(height: 36)
             .hoverFill(hovered)
             .contentShape(.rect)
-            .animation(.easeOut(duration: 0.15), value: isSelected)
         }
-        .buttonStyle(PressableStyle(scale: 0.98))
+        .buttonStyle(PressableStyle(scale: 0.985))
         .onHover { hovered = $0 }
-        .help(dimmed ? "\(title), not connected" : title)
+        .help("Connect \(info.name)")
+    }
+}
+
+/// "Show more" under a provider's newest models.
+private struct MoreToggle: View {
+    let isOpen: Bool
+    let count: Int
+    let action: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 11) {
+                Image(systemName: isOpen ? "chevron.up" : "ellipsis")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 18)
+                Text(isOpen ? "Show fewer" : "Show \(count) more")
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 14))
+            .foregroundStyle(hovered ? Theme.text : Theme.tertiary)
+            .padding(.horizontal, 12)
+            .frame(height: 36)
+            .hoverFill(hovered)
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressableStyle(scale: 0.985))
+        .onHover { hovered = $0 }
+    }
+}
+
+/// A reasoning level: a small meter that fills with the level, its name,
+/// and a check on the one in use.
+private struct LevelRow: View {
+    let title: String
+    let step: Int
+    let steps: Int
+    let isSelected: Bool
+    let action: () -> Void
+    @ViewState private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 11) {
+                LevelMeter(filled: step, steps: steps, lit: isSelected || hovered)
+                Text(title)
+                    .font(.system(size: 14, weight: isSelected ? .medium : .regular))
+                    .foregroundStyle(isSelected || hovered ? Theme.ink : Theme.nav)
+                Spacer(minLength: 4)
+                Image(systemName: "checkmark")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .opacity(isSelected ? 1 : 0)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 36)
+            .hoverFill(hovered)
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressableStyle(scale: 0.985))
+        .onHover { hovered = $0 }
+        .accessibilityLabel("Reasoning \(title)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Bars rising left to right; as many filled as the level is deep.
+private struct LevelMeter: View {
+    let filled: Int
+    let steps: Int
+    let lit: Bool
+
+    var body: some View {
+        let bars = max(1, steps - 1)
+        HStack(alignment: .bottom, spacing: 1.5) {
+            ForEach(0..<bars, id: \.self) { bar in
+                RoundedRectangle(cornerRadius: 1, style: .continuous)
+                    .fill(bar < filled ? (lit ? Theme.text : Theme.secondary) : Theme.ink.opacity(0.14))
+                    .frame(width: 2.5, height: 4 + CGFloat(bar) * (10 / CGFloat(max(1, bars - 1))))
+            }
+        }
+        .frame(width: 18, height: 14, alignment: .bottomLeading)
+        .accessibilityHidden(true)
+    }
+}
+
+/// What the model you're pointing at can do: context, vision and price,
+/// each led by its icon.
+private struct ModelFacts: View {
+    let entry: ModelCatalog.Entry
+
+    var body: some View {
+        let model = entry.model
+        let vision = model.input.contains("image")
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 7) {
+                ProviderLogo(provider: model.provider, size: 13)
+                Text(entry.title)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .foregroundStyle(Theme.text)
+            .padding(.bottom, 2)
+            if let size = ModelPanel.contextSize(model) {
+                fact("\(size) context", icon: "text.alignleft")
+                    .help("Holds about \(size) tokens of conversation")
+            }
+            fact(vision ? "Sees images" : "Text only", icon: vision ? "eye" : "eye.slash")
+            if let input = model.costInput, let output = model.costOutput {
+                fact("\(ModelPanel.money(input)) in · \(ModelPanel.money(output)) out", icon: "dollarsign.circle")
+                    .help("Price per million tokens")
+            }
+        }
+        .font(.system(size: 12))
+        .monospacedDigit()
+        .foregroundStyle(Theme.meta)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func fact(_ text: String, icon: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: icon)
+                .font(.system(size: 11))
+                .frame(width: 13)
+            Text(text).lineLimit(1)
+        }
     }
 }
 
@@ -862,43 +1005,6 @@ private struct FavouriteStar: View {
     }
 }
 
-/// The line under a model's name: context window, whether it has vision,
-/// and price per million tokens. Each fact leads with its icon.
-private struct ModelFacts: View {
-    let model: PiModel
-
-    var body: some View {
-        let vision = model.input.contains("image")
-        HStack(spacing: 14) {
-            if let size = ModelPanel.contextSize(model) {
-                fact(size, icon: "text.alignleft")
-                    .help("\(size) token context window")
-            }
-            fact(vision ? "Vision" : "Text only", icon: vision ? "eye" : "eye.slash")
-                .opacity(vision ? 1 : 0.75)
-                .help(vision ? "Can see images you paste or attach" : "Only reads text; images won't be sent")
-            if let price = ModelPanel.pricing(model) {
-                Text(price)
-                    .help("Price per million tokens")
-            }
-        }
-        .font(.system(size: 12))
-        .monospacedDigit()
-        .foregroundStyle(Theme.meta)
-        .lineLimit(1)
-    }
-
-    private func fact(_ text: String, icon: String) -> some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.system(size: 10.5))
-            Text(text)
-        }
-    }
-}
-
-/// One model in the picker. Hover is kept here, so pointing at a row
-/// redraws that row and nothing else.
 /// One provider in the search filter: its logo, name and how many match.
 private struct FilterChip: View {
     let title: String
@@ -933,51 +1039,51 @@ private struct FilterChip: View {
     }
 }
 
+/// One model: logo, name, a star, and its ⌘ number. Pointing at a row
+/// highlights it, the same highlight the arrow keys move.
 private struct ModelRow: View, Equatable {
     let entry: ModelCatalog.Entry
-    let showLogo: Bool
     /// In search results, which provider the model comes through.
     var showProvider = false
+    /// ⌘1–⌘9 for the first nine rows.
+    let shortcut: Int?
     let isCurrent: Bool
-    /// Chosen with the arrow keys.
     let isHighlighted: Bool
     let isFavourite: Bool
     let pick: () -> Void
+    let point: () -> Void
     let toggleFavourite: (() -> Void)?
-    @ViewState private var hovered = false
 
     nonisolated static func == (a: ModelRow, b: ModelRow) -> Bool {
-        a.entry.id == b.entry.id && a.showLogo == b.showLogo && a.showProvider == b.showProvider && a.isCurrent == b.isCurrent
-            && a.isHighlighted == b.isHighlighted && a.isFavourite == b.isFavourite
+        a.entry.id == b.entry.id && a.showProvider == b.showProvider && a.shortcut == b.shortcut
+            && a.isCurrent == b.isCurrent && a.isHighlighted == b.isHighlighted && a.isFavourite == b.isFavourite
             && (a.toggleFavourite == nil) == (b.toggleFavourite == nil)
     }
 
     var body: some View {
-        let lit = hovered || isHighlighted
         // The star sits beside the row's button, not inside it, so starring
         // never picks the model.
         HStack(spacing: 4) {
             Button(action: pick) {
-                HStack(spacing: 10) {
-                    if showLogo {
-                        ProviderLogo(provider: entry.model.provider, size: 15)
-                            .foregroundStyle(isCurrent ? Theme.text : Theme.secondary)
-                            .frame(width: 18)
+                HStack(spacing: 11) {
+                    ProviderLogo(provider: entry.model.provider, size: 16)
+                        .foregroundStyle(isCurrent || isHighlighted ? Theme.text : Theme.secondary)
+                        .frame(width: 18)
+                    Text(entry.title)
+                        .font(.system(size: 14, weight: isCurrent ? .semibold : .regular))
+                        .foregroundStyle(isCurrent || isHighlighted ? Theme.ink : Theme.nav)
+                        .lineLimit(1)
+                    if showProvider {
+                        Text(Provider.named(entry.model.provider).name)
+                            .font(.system(size: 12))
+                            .foregroundStyle(Theme.tertiary)
+                            .lineLimit(1)
                     }
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 7) {
-                            Text(entry.title)
-                                .font(.system(size: 13.5, weight: isCurrent ? .semibold : .regular))
-                                .foregroundStyle(isCurrent || lit ? Theme.ink : Theme.nav)
-                                .lineLimit(1)
-                            if showProvider {
-                                Text(Provider.named(entry.model.provider).name)
-                                    .font(.system(size: 11.5))
-                                    .foregroundStyle(Theme.tertiary)
-                                    .lineLimit(1)
-                            }
-                        }
-                        ModelFacts(model: entry.model)
+                    if isCurrent {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.secondary)
+                            .accessibilityHidden(true)
                     }
                     Spacer(minLength: 8)
                 }
@@ -990,20 +1096,22 @@ private struct ModelRow: View, Equatable {
             .accessibilityAddTraits(isCurrent ? .isSelected : [])
 
             if let toggleFavourite {
-                FavouriteStar(isOn: isFavourite, visible: lit || isFavourite, toggle: toggleFavourite)
+                FavouriteStar(isOn: isFavourite, visible: isHighlighted || isFavourite, toggle: toggleFavourite)
             }
-            Image(systemName: "checkmark")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(Theme.text)
-                .opacity(isCurrent ? 1 : 0)
-                .frame(width: 14)
-                .padding(.trailing, 12)
+            Text(shortcut.map { "⌘\($0)" } ?? "")
+                .font(.system(size: 11.5, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(Theme.tertiary)
+                .frame(width: 30, height: 22)
+                .background(shortcut == nil ? .clear : Theme.ink.opacity(0.06),
+                            in: .rect(cornerRadius: Radius.mark, style: .continuous))
+                .padding(.trailing, 8)
                 .accessibilityHidden(true)
         }
-        .frame(height: 48)
-        .hoverFill(lit)
+        .frame(height: 36)
+        .hoverFill(isHighlighted)
         .contentShape(.rect)
-        .onHover { hovered = $0 }
+        .onHover { if $0 { point() } }
         .help(entry.model.modelID)
     }
 }
