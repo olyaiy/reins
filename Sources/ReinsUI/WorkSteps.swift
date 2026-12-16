@@ -226,7 +226,11 @@ private struct FoldedLine: View {
                     .foregroundStyle(hovered ? Theme.secondary : Theme.tertiary)
                     .rotationEffect(.degrees(expanded ? 90 : 0))
             }
-            .frame(height: 24)
+            // A quiet tag: a faint fill around the line, a little more on hover.
+            .padding(.leading, 4)
+            .padding(.trailing, 10)
+            .frame(height: 28)
+            .background(Theme.ink.opacity(hovered ? 0.07 : 0.04), in: .rect(cornerRadius: Radius.row, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

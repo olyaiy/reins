@@ -121,6 +121,9 @@ struct ChatWell: View {
             // Every row at its natural height, as in a SwiftUI scroll view:
             // never squeezed to fit a proposed height.
             .fixedSize(horizontal: false, vertical: true)
+            // SF Rounded for the whole conversation: friendly, still grown-up.
+            // Code keeps its monospaced face.
+            .fontDesign(.rounded)
             .padding(.horizontal, 28)
             .padding(.top, 18)
             // Room for the last reply's copy button, which hangs below it.
@@ -356,18 +359,12 @@ private struct MessageRow: View, Equatable {
         // Not selectable: a double-click opens it for editing instead, and
         // Copy is in its menu.
         OutgoingMessage.text(bubbleText, servers: sent.servers)
-            .font(.system(size: 15))
+            .font(.system(size: DesignValues.shared.number("chat.textSize")))
+            .foregroundStyle(Theme.body)
             .lineSpacing(3)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
-            .background(
-                Theme.bubble,
-                in: UnevenRoundedRectangle(
-                    topLeadingRadius: Radius.well, bottomLeadingRadius: Radius.well,
-                    bottomTrailingRadius: Radius.mark, topTrailingRadius: Radius.well,
-                    style: .continuous
-                )
-            )
+            .padding(.horizontal, 15)
+            .padding(.vertical, 10)
+            .background(Theme.bubble, in: .rect(cornerRadius: Radius.composer, style: .continuous))
     }
 
     var body: some View {
@@ -630,64 +627,33 @@ private struct Composer: View {
     }
 
     var body: some View {
-        Group {
-            if large {
-                VStack(alignment: .leading, spacing: 4) {
-                    QueuedStrip(chat: chat)
-                    if !attachments.isEmpty {
-                        AttachmentStrip(attachments: Bindable(chat).draftImages, warning: imageWarning)
-                            .padding(.horizontal, 6)
-                            .padding(.top, 6)
-                    }
-                    field(size: 16, lines: 2...12)
-                        .padding(.horizontal, 8)
-                    .padding(.top, 8)
-                    HStack(spacing: 6) {
-                        addMenu
-                        Spacer(minLength: 0)
-                        ModelPickerButton(chat: chat, isOpen: $pickerOpen)
-                        actionButton
-                    }
-                }
-                .padding(10)
-                // A step up from the page, no border; a faint edge only while typing.
-                .background(Theme.composer, in: .rect(cornerRadius: Radius.composer, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: Radius.composer, style: .continuous)
-                        .strokeBorder(Theme.ink.opacity(focused ? 0.06 : 0))
-                )
-                .animation(.easeOut(duration: 0.15), value: focused)
-            } else {
-                // The box holds what you write; the model sits just below it,
-                // out of the way of the text.
-                VStack(alignment: .trailing, spacing: 2) {
-                VStack(alignment: .leading, spacing: 6) {
-                    QueuedStrip(chat: chat)
-                    if !attachments.isEmpty {
-                        AttachmentStrip(attachments: Bindable(chat).draftImages, warning: imageWarning)
-                            .padding(.horizontal, 4)
-                            .padding(.top, 4)
-                    }
-                    HStack(alignment: .bottom, spacing: 6) {
-                        addMenu
-                        field(size: 15, lines: 1...10)
-                            .padding(.vertical, 5)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        actionButton
-                    }
-                }
-                .padding(6)
-                .background(Theme.composer, in: .rect(cornerRadius: Radius.composer, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: Radius.composer, style: .continuous)
-                        .strokeBorder(Theme.ink.opacity(focused ? 0.10 : 0.0))
-                )
-                .animation(.easeOut(duration: 0.15), value: focused)
+        // One box everywhere: what you write on top, then the add button,
+        // the model and send along the bottom. A new chat starts it taller.
+        VStack(alignment: .leading, spacing: 4) {
+            QueuedStrip(chat: chat)
+            if !attachments.isEmpty {
+                AttachmentStrip(attachments: Bindable(chat).draftImages, warning: imageWarning)
+                    .padding(.horizontal, 6)
+                    .padding(.top, 6)
+            }
+            field(size: large ? 16 : 15.5, lines: large ? 2...12 : 1...10)
+                .padding(.horizontal, 8)
+                .padding(.top, large ? 8 : 4)
+            HStack(spacing: 6) {
+                addMenu
+                Spacer(minLength: 0)
                 ModelPickerButton(chat: chat, isOpen: $pickerOpen)
-                    .padding(.trailing, 4)
-                }
+                actionButton
             }
         }
+        .padding(10)
+        // A step up from the page, no border; a faint edge only while typing.
+        .background(Theme.composer, in: .rect(cornerRadius: Radius.composer, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.composer, style: .continuous)
+                .strokeBorder(Theme.ink.opacity(focused ? 0.06 : 0))
+        )
+        .animation(.easeOut(duration: 0.15), value: focused)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("well")) } action: { frameInWell = $0 }
         .overlay(alignment: opensUpward ? .bottomTrailing : .topTrailing) {
@@ -720,7 +686,7 @@ private struct Composer: View {
                     close: { pickerOpen = false }
                 )
                     // 8 pt clear of the composer, right edges aligned.
-                    .offset(x: large ? -48 : -38, y: opensUpward ? -(composerHeight + 6) : composerHeight + 6)
+                    .offset(x: -48, y: opensUpward ? -(composerHeight + 6) : composerHeight + 6)
                     .transition(.scale(scale: 0.97, anchor: opensUpward ? .bottomTrailing : .topTrailing).combined(with: .opacity))
             }
         }
@@ -1037,6 +1003,28 @@ private struct MarkdownBlockView: View, Equatable {
     let block: MarkdownBlock
     /// The block being written gets a live caret.
     let isLast: Bool
+    @Environment(\.proseNote) private var note
+
+    nonisolated static func == (a: MarkdownBlockView, b: MarkdownBlockView) -> Bool {
+        a.block == b.block && a.isLast == b.isLast
+    }
+
+    /// Bold in a reply is drawn semibold and a step brighter, not full bold:
+    /// a paragraph with several bold phrases stays even instead of blotchy.
+    private func softened(_ text: AttributedString) -> AttributedString {
+        let size = DesignValues.shared.number("chat.textSize") - (note ? 2.5 : 0)
+        var text = text
+        for run in text.runs {
+            guard let intent = run.inlinePresentationIntent, intent.contains(.stronglyEmphasized) else { continue }
+            var rest = intent
+            rest.remove(.stronglyEmphasized)
+            text[run.range].inlinePresentationIntent = rest.isEmpty ? nil : rest
+            let font = Font.system(size: size, weight: .semibold, design: .rounded)
+            text[run.range].font = rest.contains(.emphasized) ? font.italic() : font
+            text[run.range].foregroundColor = note ? Theme.body : Theme.text
+        }
+        return text
+    }
 
     var body: some View {
         switch block.kind {
@@ -1053,11 +1041,8 @@ private struct MarkdownBlockView: View, Equatable {
         case .ordered(let indent, let number):
             item(marker: number + ".", indent: indent)
         case .quote:
-            HStack(alignment: .top, spacing: 12) {
-                Capsule().fill(Theme.ink.opacity(0.15)).frame(width: 3)
-                prose(block.inline).foregroundStyle(Theme.secondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            // Usually a draft to send: set in a box of its own, with Copy.
+            DraftBlock(text: block.inline) { prose(block.inline) }
         case .code(let language):
             CodeBlock(language: language, code: block.source)
         case .table:
@@ -1068,7 +1053,8 @@ private struct MarkdownBlockView: View, Equatable {
     }
 
     private func prose(_ text: AttributedString) -> some View {
-        Group {
+        let text = softened(text)
+        return Group {
             if isLast {
                 Text("\(Text(text))\(Text(" ▍").foregroundStyle(Theme.live))")
             } else {
@@ -1089,23 +1075,86 @@ private struct MarkdownBlockView: View, Equatable {
         .padding(.leading, CGFloat(indent) * 20)
     }
 
+    /// No lines and no box: the header row sits on a soft fill, and columns
+    /// of figures line up on the right with even-width digits.
     private var table: some View {
         let rows = block.rows
-        return Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 8) {
+        let numeric = Self.numericColumns(rows)
+        return Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.offset) { index, cells in
                 GridRow {
-                    ForEach(Array(cells.enumerated()), id: \.offset) { _, cell in
+                    ForEach(Array(cells.enumerated()), id: \.offset) { column, cell in
                         Text(cell)
-                            .font(.system(size: 13.5, weight: index == 0 ? .semibold : .regular))
-                            .foregroundStyle(index == 0 ? Theme.text : Theme.body)
+                            .font(.system(size: index == 0 ? 12.5 : DesignValues.shared.number("chat.textSize") - 1.5,
+                                          weight: index == 0 ? .semibold : .regular))
+                            .monospacedDigit()
+                            .foregroundStyle(index == 0 ? Theme.secondary : Theme.body)
+                            .gridColumnAlignment(numeric.contains(column) ? .trailing : .leading)
+                            .padding(.vertical, index == 0 ? 8 : 6)
                     }
                 }
-                if index == 0 { Divider().gridCellUnsizedAxes(.horizontal) }
+                .background {
+                    if index == 0 {
+                        RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+                            .fill(Theme.ink.opacity(0.035))
+                            .padding(.horizontal, -12)
+                    }
+                }
             }
         }
         .textSelection(.enabled)
-        .padding(12)
-        .background(Theme.ink.opacity(0.03), in: .rect(cornerRadius: Radius.control, style: .continuous))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 2)
+    }
+
+    /// Columns where every body cell is a figure: $8,400, 12%, 3.5, Included.
+    private static func numericColumns(_ rows: [[AttributedString]]) -> Set<Int> {
+        guard rows.count > 1 else { return [] }
+        let width = rows.map(\.count).max() ?? 0
+        return Set((1..<max(width, 1)).filter { column in
+            rows.dropFirst().allSatisfy { cells in
+                guard column < cells.count else { return true }
+                let text = String(cells[column].characters).trimmingCharacters(in: .whitespaces)
+                return text.isEmpty || text.range(of: #"^[-+~≈]?[$€£¥]?\s?[\d.,]+\s?(%|[kKmMbB]|x)?$"#, options: .regularExpression) != nil
+            }
+        })
+    }
+}
+
+/// A quoted block in a reply, usually a draft to send: on a sheet a step up
+/// from the page, with a Copy button.
+private struct DraftBlock<Content: View>: View {
+    let text: AttributedString
+    @ViewBuilder var content: () -> Content
+    @ViewState private var copied = false
+    @ViewState private var copyHovered = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Spacer()
+                Button {
+                    copyToPasteboard(String(text.characters))
+                    copied = true
+                } label: {
+                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(copyHovered || copied ? Theme.text : Theme.secondary)
+                        .padding(.horizontal, 8)
+                        .frame(height: 24)
+                        .hoverFill(copyHovered)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .onHover { copyHovered = $0 }
+                .buttonStyle(PressableStyle())
+            }
+            content()
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
+        .padding(.bottom, 14)
+        .background(Theme.code, in: .rect(cornerRadius: Radius.control + 2, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.control + 2, style: .continuous).strokeBorder(Theme.ink.opacity(0.05)))
     }
 }
 

@@ -10,6 +10,11 @@ struct ReinsApp: App {
     @ViewState private var model = AppModel()
 
     init() {
+        // macOS thickens light text on dark backgrounds ("font smoothing"),
+        // which makes ordinary text in the chat look almost bold. Off for
+        // Reins only: an app-level preference, read as the process starts,
+        // so it takes hold from the next launch.
+        UserDefaults.standard.set(0, forKey: "AppleFontSmoothing")
         OverlayScrollers.install()
         ScrollBench.shared.listen(model: model)
         LiveReload.shared.start(
