@@ -36,6 +36,11 @@ struct FloatingPanel<Content: View>: NSViewRepresentable {
         coordinator.close = { isOpen = false }
         guard isOpen else {
             coordinator.hide()
+            // Build the panel once, out of sight, soon after the page
+            // appears, so even the first opening is quick.
+            if FloatingPanelStore.panel == nil {
+                coordinator.warmSoon(AnyView(content().padding(Self.margin)))
+            }
             return
         }
         let root = AnyView(content().padding(Self.margin))
@@ -102,7 +107,7 @@ struct FloatingPanel<Content: View>: NSViewRepresentable {
             parent.addChildWindow(panel, ordered: .above)
             panel.makeKey()
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.12
+                context.duration = 0.07
                 panel.animator().alphaValue = 1
             }
 
@@ -116,6 +121,16 @@ struct FloatingPanel<Content: View>: NSViewRepresentable {
                     MainActor.assumeIsolated { self?.hide(animated: false) }
                 },
             ]
+        }
+
+        private var warming = false
+
+        func warmSoon(_ root: AnyView) {
+            guard !warming else { return }
+            warming = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                FloatingPanelStore.warm(root)
+            }
         }
 
         /// Pins the panel to the anchor: trailing edges lined up, above or below it.
@@ -161,6 +176,22 @@ struct FloatingPanel<Content: View>: NSViewRepresentable {
     static var host: NSHostingController<AnyView>?
     /// Counts openings, so a slow close can't hide a panel that's open again.
     static var generation = 0
+
+    /// Makes the panel and draws it once, invisible and off screen, so its
+    /// views and layout are ready before the first time it's wanted.
+    static func warm(_ root: AnyView) {
+        guard panel == nil else { return }
+        let (panel, host) = make(root)
+        let size = host.sizeThatFits(in: CGSize(width: 4000, height: 4000))
+        panel.alphaValue = 0
+        panel.setFrame(NSRect(x: -20000, y: -20000, width: size.width, height: size.height), display: false)
+        panel.orderFrontRegardless()
+        panel.displayIfNeeded()
+        DispatchQueue.main.async {
+            // Unless it was opened for real meanwhile.
+            if panel.parent == nil { panel.orderOut(nil) }
+        }
+    }
 
     static func make(_ root: AnyView) -> (Panel, NSHostingController<AnyView>) {
         if let panel, let host { return (panel, host) }
