@@ -8,7 +8,10 @@ import SwiftUI
 struct ChatWell: View {
     @Environment(AppModel.self) private var model
     let chat: ChatSession
-    @ViewState private var pickerOpen = false
+    /// Kept in an object the page itself never reads, so opening the
+    /// picker redraws only the composer and the click-catchers, not the
+    /// whole transcript (which re-hosts and re-measures every message).
+    @ViewState private var picker = PickerState()
     @ViewState private var wellHeight: CGFloat = 800
     @ViewState private var dropTargeted = false
 
@@ -175,12 +178,8 @@ struct ChatWell: View {
             .environment(model)
             .environment(\.colorScheme, colorScheme)
         }
-        .overlay {
-            if pickerOpen {
-                // Clicking anywhere above the composer closes the picker.
-                Color.black.opacity(0.001).onTapGesture { pickerOpen = false }
-            }
-        }
+        // Clicking anywhere above the composer closes the picker.
+        .overlay { PickerDismissLayer(picker: picker) }
         // Open on the newest few, which lay out in a frame or two, then add a
         // batch above once they're on screen, without moving the view.
         .task {
@@ -204,7 +203,7 @@ struct ChatWell: View {
                 .frame(maxWidth: columnWidth)
                 .transition(.opacity)
             }
-            Composer(chat: chat, pickerOpen: $pickerOpen, large: chat.messages.isEmpty, wellHeight: wellHeight)
+            Composer(chat: chat, pickerOpen: Bindable(picker).isOpen, large: chat.messages.isEmpty, wellHeight: wellHeight)
         }
         .animation(.snappy(duration: 0.18), value: chat.interruptedAt)
             .frame(maxWidth: columnWidth + 40)
@@ -236,9 +235,7 @@ struct ChatWell: View {
             Spacer().frame(height: wellHeight * 0.12)
         }
         .frame(maxWidth: .infinity)
-        .background {
-            if pickerOpen { Color.black.opacity(0.001).onTapGesture { pickerOpen = false } }
-        }
+        .background { PickerDismissLayer(picker: picker) }
     }
 
     private static func milliseconds(_ duration: Duration) -> Int64 {
@@ -592,10 +589,30 @@ private func copyToPasteboard(_ text: String) {
     NSPasteboard.general.setString(text, forType: .string)
 }
 
+/// Whether the model picker is open, shared by the composer and the
+/// layers that close it.
+@Observable @MainActor final class PickerState {
+    var isOpen = false
+}
+
+/// An invisible layer that closes the picker when clicked, there only while it's open.
+private struct PickerDismissLayer: View {
+    let picker: PickerState
+
+    var body: some View {
+        if picker.isOpen {
+            Color.black.opacity(0.001).onTapGesture { picker.isOpen = false }
+        }
+    }
+}
+
 private struct Composer: View {
     @Environment(AppModel.self) private var model
     let chat: ChatSession
     @Binding var pickerOpen: Bool
+    @Environment(\.colorScheme) private var colorScheme
+    /// How many times the picker has opened, so it starts afresh each time.
+    @ViewState private var pickerOpens = 0
     /// The empty-chat composer: taller, with controls along its bottom edge.
     /// It sits mid-window, so the picker opens below it instead of above.
     var large = false
@@ -699,7 +716,14 @@ private struct Composer: View {
             HStack(spacing: 6) {
                 addMenu
                 Spacer(minLength: 0)
-                ModelPickerButton(chat: chat, isOpen: $pickerOpen)
+                // Counts each opening along with it, so the kept panel
+                // starts afresh in the same update that shows it.
+                ModelPickerButton(chat: chat, isOpen: Binding {
+                    pickerOpen
+                } set: { open in
+                    if open, !pickerOpen { pickerOpens += 1 }
+                    pickerOpen = open
+                })
                 actionButton
             }
         }
@@ -713,8 +737,9 @@ private struct Composer: View {
         .animation(.easeOut(duration: 0.15), value: focused)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("well")) } action: { frameInWell = $0 }
-        .overlay(alignment: opensUpward ? .bottomTrailing : .topTrailing) {
-            if pickerOpen {
+        // In a window of its own, so opening it doesn't redraw the page.
+        .background {
+            FloatingPanel(isOpen: $pickerOpen, upward: opensUpward, trailingInset: 48) {
                 ModelPanel(
                     models: chat.availableModels,
                     current: chat.model,
@@ -740,11 +765,11 @@ private struct Composer: View {
                     favourites: model.preferences.favouriteModels,
                     recents: model.preferences.recentModels,
                     toggleFavourite: { model.preferences.toggleFavourite($0.id) },
+                    opened: pickerOpens,
                     close: { pickerOpen = false }
                 )
-                    // 8 pt clear of the composer, right edges aligned.
-                    .offset(x: -48, y: opensUpward ? -(composerHeight + 6) : composerHeight + 6)
-                    .transition(.scale(scale: 0.97, anchor: opensUpward ? .bottomTrailing : .topTrailing).combined(with: .opacity))
+                .environment(model)
+                .environment(\.colorScheme, colorScheme)
             }
         }
         .overlay(alignment: opensUpward ? .bottomLeading : .topLeading) {
@@ -775,7 +800,9 @@ private struct Composer: View {
         .onChange(of: chat.id) { _, _ in focusSoon() }
         .onChange(of: large) { _, _ in focusSoon() }
         .task { focusSoon() }
-        .onChange(of: pickerOpen) { _, open in if !open { focusSoon() } }
+        .onChange(of: pickerOpen) { _, open in
+            if !open { focusSoon() }
+        }
     }
 
     private func add(_ images: [ImageAttachment]) {

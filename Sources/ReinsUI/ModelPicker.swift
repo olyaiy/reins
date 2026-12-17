@@ -252,6 +252,9 @@ struct ModelPanel: View {
     /// Model ids used lately, newest first; shown under the favourites.
     var recents: [String] = []
     var toggleFavourite: ((PiModel) -> Void)?
+    /// Goes up each time the picker opens. The panel is kept between
+    /// openings, so this is what starts it afresh.
+    var opened = 0
     let close: () -> Void
 
     @ViewState private var query = ""
@@ -319,16 +322,8 @@ struct ModelPanel: View {
         .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
         .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
         .onKeyPress(.escape) { escape(); return .handled }
-        .onAppear {
-            if toggleFavourite != nil, !favouriteEntries.isEmpty || !recentEntries.isEmpty {
-                provider = Self.favouritesKey
-            } else {
-                provider = current.map(\.provider).flatMap { connectedProviders.contains($0) ? $0 : nil }
-                    ?? connectedProviders.first
-            }
-            highlighted = current?.id ?? visibleRows().first?.id
-            DispatchQueue.main.async { searchFocused = true }
-        }
+        .onAppear(perform: reset)
+        .onChange(of: opened) { _, _ in reset() }
         .onChange(of: query) { _, _ in highlighted = visibleRows().first?.id }
         .onChange(of: searchScope) { _, _ in highlighted = visibleRows().first?.id }
         .onChange(of: provider) { _, new in
@@ -339,6 +334,23 @@ struct ModelPanel: View {
             connectError = nil
             highlighted = visibleRows().first?.id
         }
+    }
+
+    /// Back to how it opens: no search, on favourites or the model in use.
+    private func reset() {
+        query = ""
+        searchScope = nil
+        showOlder = false
+        apiKey = ""
+        connectError = nil
+        if toggleFavourite != nil, !favouriteEntries.isEmpty || !recentEntries.isEmpty {
+            provider = Self.favouritesKey
+        } else {
+            provider = current.map(\.provider).flatMap { connectedProviders.contains($0) ? $0 : nil }
+                ?? connectedProviders.first
+        }
+        highlighted = current?.id ?? visibleRows().first?.id
+        DispatchQueue.main.async { searchFocused = true }
     }
 
     /// The footer takes fixed room; the columns get the rest.
