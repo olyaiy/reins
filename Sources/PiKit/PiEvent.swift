@@ -169,7 +169,7 @@ public struct HistoryMessage: Sendable {
     }
 }
 
-public struct PiModel: Hashable, Identifiable, Sendable {
+public struct PiModel: Hashable, Identifiable, Sendable, Codable {
     public var provider: String
     public var modelID: String
     public var name: String

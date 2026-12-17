@@ -2,9 +2,11 @@ import Foundation
 
 /// One long-lived `pi --mode rpc` child process.
 ///
-/// Commands go in as JSON lines on stdin. Records come back on stdout and are
-/// delivered in batches: one batch per pipe read, so a burst of token deltas
-/// costs the consumer a single wake-up.
+/// Commands go in as JSON lines on stdin. Records come back on stdout, are
+/// parsed on the reading thread, and wait in one pending batch. The consumer
+/// is woken once and takes everything that has arrived by the time it runs,
+/// so however fast Pi streams, a busy main thread sees one batch per turn of
+/// its run loop instead of one per pipe read.
 public final class PiProcess: @unchecked Sendable {
     public struct Options: Sendable {
         public var agent = AgentConfig()
@@ -25,20 +27,45 @@ public final class PiProcess: @unchecked Sendable {
         }
     }
 
-    public let events: AsyncStream<[PiEvent]>
+    /// Fires when records are waiting; `drain()` takes them. Several
+    /// arrivals before the consumer runs make a single signal.
+    public let signals: AsyncStream<Void>
+    private let inbox = Inbox()
+
+    /// The records as batches, for a single consumer that doesn't need
+    /// `drain()` itself.
+    public var events: AsyncStream<[PiEvent]> {
+        let signals = signals
+        let inbox = inbox
+        return AsyncStream { continuation in
+            let task = Task {
+                for await _ in signals {
+                    let batch = inbox.drain()
+                    if !batch.isEmpty { continuation.yield(batch) }
+                }
+                let rest = inbox.drain()
+                if !rest.isEmpty { continuation.yield(rest) }
+                continuation.finish()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    /// Everything received since the last call, oldest first.
+    public func drain() -> [PiEvent] { inbox.drain() }
 
     private let process = Process()
     private let stdin = Pipe()
     private let stdout = Pipe()
     private let writeQueue = DispatchQueue(label: "reins.pi.stdin")
-    private let continuation: AsyncStream<[PiEvent]>.Continuation
+    private let continuation: AsyncStream<Void>.Continuation
 
     public init(options: Options = Options()) throws {
         guard let executable = Self.locate(override: options.executablePath) else {
             throw LaunchError.executableNotFound
         }
 
-        (events, continuation) = AsyncStream.makeStream(of: [PiEvent].self, bufferingPolicy: .unbounded)
+        (signals, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
 
         process.executableURL = executable
         var arguments = ["--mode", "rpc"] + options.agent.arguments
@@ -52,6 +79,7 @@ public final class PiProcess: @unchecked Sendable {
 
         let splitter = LineSplitter()
         let continuation = continuation
+        let inbox = inbox
         stdout.fileHandleForReading.readabilityHandler = { handle in
             let chunk = handle.availableData
             if chunk.isEmpty {
@@ -59,10 +87,11 @@ public final class PiProcess: @unchecked Sendable {
                 return
             }
             let batch = splitter.feed(chunk).compactMap(PiEvent.parse(line:))
-            if !batch.isEmpty { continuation.yield(batch) }
+            if !batch.isEmpty, inbox.add(batch) { continuation.yield() }
         }
         process.terminationHandler = { process in
-            continuation.yield([.exited(code: process.terminationStatus)])
+            _ = inbox.add([.exited(code: process.terminationStatus)])
+            continuation.yield()
             continuation.finish()
         }
 
@@ -99,6 +128,30 @@ public final class PiProcess: @unchecked Sendable {
         ].compactMap { $0 }
         candidates += (environment["PATH"] ?? "").split(separator: ":").map { "\($0)/pi" }
         return candidates.first(where: fileManager.isExecutableFile(atPath:)).map(URL.init(fileURLWithPath:))
+    }
+}
+
+/// Parsed records waiting for the consumer.
+private final class Inbox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var pending: [PiEvent] = []
+
+    /// Adds records; true when the consumer needs waking (it had taken
+    /// everything before these arrived).
+    func add(_ events: [PiEvent]) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let wasEmpty = pending.isEmpty
+        pending += events
+        return wasEmpty
+    }
+
+    func drain() -> [PiEvent] {
+        lock.lock()
+        defer { lock.unlock() }
+        let taken = pending
+        pending = []
+        return taken
     }
 }
 

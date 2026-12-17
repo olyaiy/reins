@@ -23,7 +23,12 @@ final class AppModel {
     /// Images the next composer picks up on appear (set by a launch hook).
     var pendingAttachments: [ImageAttachment] = []
     var route: Route = .agentConfig {
-        didSet { if case .chat(let id) = route { lastChatID = id } }
+        didSet {
+            guard case .chat(let id) = route, id != lastChatID else { return }
+            let previous = lastChatID
+            lastChatID = id
+            chatShown(id, previous: previous)
+        }
     }
     var sidebarVisible = true
     var sidebarWidth: CGFloat = 236
@@ -42,8 +47,39 @@ final class AppModel {
     }
 
     /// Every model the harness has credentials for.
-    var availableModels: [PiModel] {
-        chats.lazy.map(\.availableModels).first { !$0.isEmpty } ?? []
+    var availableModels: [PiModel] { ModelCatalog.pi.models }
+
+    // MARK: Sleeping chats
+
+    /// How long a chat sits unused, off screen, before its process is shut
+    /// down. Each Pi process holds 50 to 140 MB; a chat that's asleep holds
+    /// only its transcript, and wakes in about a fifth of a second.
+    static let sleepAfter: Duration = {
+        let seconds = ProcessInfo.processInfo.environment["REINS_SLEEP_AFTER"].flatMap(Double.init) ?? 300
+        return .milliseconds(Int(seconds * 1000))
+    }()
+    @ObservationIgnored private var sleepTimers: [ChatSession.ID: Task<Void, Never>] = [:]
+
+    /// The chat just came on screen: start its process if it was asleep, so
+    /// it's ready by the time you've typed, and let the one before rest.
+    private func chatShown(_ id: ChatSession.ID, previous: ChatSession.ID?) {
+        sleepTimers[id]?.cancel()
+        sleepTimers[id] = nil
+        chats.first { $0.id == id }?.wake()
+        if let previous, let chat = chats.first(where: { $0.id == previous }) { scheduleSleep(chat) }
+    }
+
+    /// Puts the chat to sleep after a while, unless it's on screen or busy
+    /// by then. A run that's still going reschedules when it settles.
+    func scheduleSleep(_ chat: ChatSession) {
+        sleepTimers[chat.id]?.cancel()
+        sleepTimers[chat.id] = Task { [weak self, weak chat] in
+            try? await Task.sleep(for: Self.sleepAfter)
+            guard !Task.isCancelled, let self, let chat else { return }
+            self.sleepTimers[chat.id] = nil
+            guard chat.id != self.lastChatID, self.chats.contains(where: { $0 === chat }) else { return }
+            chat.sleep()
+        }
     }
 
     @ObservationIgnored private var keyMonitor: Any?
@@ -269,14 +305,18 @@ final class AppModel {
         let chat = ChatSession(options: options, title: title(of: saved), lastActivity: saved.active)
         configure(chat)
         chats.insert(chat, at: 0)
-        if show { route = .chat(chat.id) }
+        if show { route = .chat(chat.id) } else { scheduleSleep(chat) }
         return chat
     }
 
     /// Every chat reports when it settles (to refresh the saved list) and
     /// when work starts or stops (to keep the record of work under way).
     private func configure(_ chat: ChatSession) {
-        chat.onSettled = { [weak self] in self?.refreshSaved() }
+        chat.onSettled = { [weak self, weak chat] in
+            guard let self else { return }
+            self.refreshSaved()
+            if let chat, chat.id != self.lastChatID { self.scheduleSleep(chat) }
+        }
         chat.onRunChange = { RunJournal.shared.update($0) }
     }
 
@@ -378,6 +418,8 @@ final class AppModel {
     }
 
     func close(_ chat: ChatSession) {
+        sleepTimers[chat.id]?.cancel()
+        sleepTimers[chat.id] = nil
         chat.close()
         chats.removeAll { $0.id == chat.id }
         if route == .chat(chat.id) {
@@ -402,6 +444,8 @@ final class AppModel {
 
     /// Restarts untouched chats so they pick up new credentials or settings.
     func reloadAgent() {
+        // Sign-ins may have changed which models there are.
+        ModelCatalog.pi.invalidate()
         let fresh = chats.filter { $0.messages.isEmpty }
         for chat in fresh {
             chat.close()

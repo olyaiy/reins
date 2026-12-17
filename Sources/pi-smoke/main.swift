@@ -3,6 +3,13 @@ import PiKit
 
 // Headless check of the Pi RPC client: sends one prompt, prints the stream
 // and the timings. Usage: swift run pi-smoke [prompt]
+// `swift run pi-smoke --sleep-wake` checks that a chat put to sleep (its
+// process shut down) wakes and carries on with its history.
+
+if CommandLine.arguments.contains("--sleep-wake") {
+    await sleepWakeCheck()
+    exit(0)
+}
 
 let arguments = CommandLine.arguments.dropFirst().joined(separator: " ")
 let prompt = arguments.isEmpty ? "Say hello in five words." : arguments
@@ -50,3 +57,42 @@ stream: for await batch in pi.events {
     }
 }
 pi.shutdown()
+
+@MainActor
+func sleepWakeCheck() async {
+    func wait(_ what: String, _ done: () -> Bool) async {
+        for _ in 0..<1200 where !done() { try? await Task.sleep(for: .milliseconds(50)) }
+        if !done() { print("FAIL: timed out waiting for \(what)"); exit(1) }
+    }
+    func piCount() -> Int {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
+        task.arguments = ["-P", String(getpid())]
+        let out = Pipe()
+        task.standardOutput = out
+        try? task.run()
+        task.waitUntilExit()
+        return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            .split(separator: "\n").count
+    }
+    let chat = ChatSession(title: "Reins sleep check")
+    chat.send("Reply with just the word: apple")
+    await wait("first reply") { !chat.isRunning && chat.sessionFile != nil }
+    let model = chat.model
+    print("first reply: \(chat.messages.last?.text ?? "-"), model \(model?.id ?? "-"), processes \(piCount())")
+    chat.sleep()
+    await wait("process to exit") { piCount() == 0 }
+    print("asleep: \(chat.isAsleep), processes \(piCount())")
+    let clock = ContinuousClock()
+    let woke = clock.now
+    chat.send("What word did you just reply with? Reply with just that word.")
+    await wait("second reply") { !chat.isRunning }
+    try? await Task.sleep(for: .milliseconds(300))
+    let answer = chat.messages.last?.text ?? ""
+    print("second reply: \(answer) in \(clock.now - woke), model \(chat.model?.id ?? "-"), processes \(piCount())")
+    let ok = !chat.isAsleep && answer.lowercased().contains("apple") && chat.model == model && chat.status == .ready
+    if let file = chat.sessionFile { try? FileManager.default.trashItem(at: URL(fileURLWithPath: file), resultingItemURL: nil) }
+    chat.close()
+    print(ok ? "PASS" : "FAIL")
+    if !ok { exit(1) }
+}

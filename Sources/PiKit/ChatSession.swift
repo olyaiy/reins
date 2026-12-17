@@ -71,7 +71,8 @@ public final class ChatSession: Identifiable {
     }
     public private(set) var status: Status = .ready
     public private(set) var model: PiModel?
-    public private(set) var availableModels: [PiModel] = []
+    /// Every model this chat's harness can run, shared with its other chats.
+    public var availableModels: [PiModel] { catalog.models }
     public private(set) var thinkingLevel = ""
     public private(set) var thinkingLevels: [String] = []
     /// The session file Pi writes to. Known straight away for a resumed
@@ -105,6 +106,16 @@ public final class ChatSession: Identifiable {
     public private(set) var timeToFirstToken: Duration?
 
     @ObservationIgnored private var pi: PiProcess?
+    /// How this chat's process is started, kept so it can be started again
+    /// after sleeping.
+    @ObservationIgnored private var launchOptions: PiProcess.Options
+    @ObservationIgnored private let catalog = ModelCatalog.pi
+    /// Bumped whenever the process is replaced, so records from one that
+    /// was put to sleep are never mistaken for the new one's.
+    @ObservationIgnored private var generation = 0
+    /// The process was shut down to save memory while the chat sat unused.
+    /// Its transcript and settings stay; the next action starts it again.
+    public private(set) var isAsleep = false
     @ObservationIgnored private var sentAt: ContinuousClock.Instant?
     @ObservationIgnored private var hasCustomTitle = false
     @ObservationIgnored private var appliedDefaultThinking = false
@@ -126,6 +137,7 @@ public final class ChatSession: Identifiable {
     /// Spawns Pi immediately, so startup is paid before the first prompt.
     public init(options: PiProcess.Options = PiProcess.Options(), title: String? = nil, lastActivity: Date = .now) {
         agent = options.agent
+        launchOptions = options
         self.lastActivity = lastActivity
         sessionFile = options.sessionFile
         isResumed = options.sessionFile != nil || options.forkFile != nil
@@ -133,17 +145,24 @@ public final class ChatSession: Identifiable {
             self.title = title
             hasCustomTitle = true
         }
+        start(loadingHistory: options.sessionFile ?? options.forkFile)
+    }
+
+    /// Starts the process and asks it for what the chat shows. With a file,
+    /// the transcript is read straight from it, in milliseconds rather than
+    /// after Pi's startup; Pi is asked only if the file can't be read.
+    private func start(loadingHistory file: String?) {
+        generation += 1
+        let current = generation
         do {
-            let pi = try PiProcess(options: options)
+            let pi = try PiProcess(options: launchOptions)
             self.pi = pi
+            status = .ready
             pi.send(["type": "get_state"])
-            pi.send(["type": "get_available_models"])
+            if catalog.claimRefresh() { pi.send(["type": "get_available_models"]) }
             pi.send(["type": "get_commands"])
             pi.send(["type": "get_available_thinking_levels"])
-            if let file = options.sessionFile ?? options.forkFile {
-                // The transcript straight from the file: shown in milliseconds
-                // rather than after Pi's startup. Pi is asked only if the file
-                // can't be read.
+            if let file {
                 Task.detached(priority: .userInitiated) { [weak self] in
                     let history = SessionFile.history(at: file)
                     let messages = ChatSession.transcript(from: history)
@@ -159,15 +178,57 @@ public final class ChatSession: Identifiable {
                     }
                 }
             }
+            // One wake-up takes everything that arrived meanwhile.
             Task { [weak self] in
-                for await batch in pi.events {
-                    guard let self else { break }
-                    self.handle(batch)
+                for await _ in pi.signals {
+                    guard let self, self.generation == current else { break }
+                    let batch = pi.drain()
+                    if !batch.isEmpty { self.handle(batch) }
                 }
             }
         } catch {
             status = .failed(error.localizedDescription)
         }
+    }
+
+    /// Whether the process can be shut down without losing anything: the
+    /// chat is saved, idle and has nothing waiting.
+    public var canSleep: Bool {
+        pi != nil && !isRunning && queued.isEmpty && pendingEdit == nil && sessionFile != nil && status == .ready
+    }
+
+    /// Shuts the process down. The transcript, model and settings stay on
+    /// screen; `wake()` or any action that needs Pi starts it again.
+    public func sleep() {
+        guard canSleep, let pi else { return }
+        generation += 1
+        self.pi = nil
+        isAsleep = true
+        pi.shutdown()
+    }
+
+    /// Starts a sleeping chat's process again, resuming its session file,
+    /// and puts back the settings it had.
+    public func wake() {
+        guard isAsleep, let file = sessionFile else { return }
+        isAsleep = false
+        launchOptions.sessionFile = file
+        launchOptions.forkFile = nil
+        // The session file remembers its model; don't override it.
+        launchOptions.agent.defaultModel = ""
+        appliedDefaultThinking = true
+        start(loadingHistory: nil)
+        guard let pi else { return }
+        if let model { pi.send(["type": "set_model", "provider": model.provider, "modelId": model.modelID]) }
+        if !thinkingLevel.isEmpty { pi.send(["type": "set_thinking_level", "level": thinkingLevel]) }
+        if !autoCompaction { pi.send(["type": "set_auto_compaction", "enabled": false]) }
+        if !autoRetry { pi.send(["type": "set_auto_retry", "enabled": false]) }
+    }
+
+    /// The process, started again first if the chat was asleep.
+    private var awakePi: PiProcess? {
+        if isAsleep { wake() }
+        return pi
     }
 
     /// While a reply runs, a message either waits for it to finish (queue)
@@ -176,7 +237,7 @@ public final class ChatSession: Identifiable {
 
     public func send(_ text: String, images: [ImageAttachment] = [], mode: SendMode = .queue) {
         let prompt = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty || !images.isEmpty, let pi else { return }
+        guard !prompt.isEmpty || !images.isEmpty, let pi = awakePi else { return }
 
         if messages.isEmpty, !hasCustomTitle {
             // A leading /command isn't what the chat is about; the words are.
@@ -291,7 +352,7 @@ public final class ChatSession: Identifiable {
     /// and continues from the new version. Pi forks the session there, so
     /// the original conversation stays saved as its own chat.
     public func edit(_ message: ChatMessage, text: String, images: [ImageAttachment]) {
-        guard let pi, let position = messages.firstIndex(where: { $0.id == message.id }),
+        guard let pi = awakePi, let position = messages.firstIndex(where: { $0.id == message.id }),
               messages[position].role == .user
         else { return }
         let userIndex = messages[..<position].filter { $0.role == .user }.count
@@ -306,7 +367,7 @@ public final class ChatSession: Identifiable {
     }
 
     public func setModel(_ model: PiModel) {
-        pi?.send(["type": "set_model", "provider": model.provider, "modelId": model.modelID])
+        awakePi?.send(["type": "set_model", "provider": model.provider, "modelId": model.modelID])
     }
 
     // MARK: Sending again after a failure
@@ -355,11 +416,12 @@ public final class ChatSession: Identifiable {
 
     public func setThinkingLevel(_ level: String) {
         thinkingLevel = level
-        pi?.send(["type": "set_thinking_level", "level": level])
+        awakePi?.send(["type": "set_thinking_level", "level": level])
     }
 
     public func setAutoCompaction(_ enabled: Bool) {
         autoCompaction = enabled
+        // Put back on waking; no need to start Pi just for this.
         pi?.send(["type": "set_auto_compaction", "enabled": enabled])
     }
 
@@ -373,12 +435,14 @@ public final class ChatSession: Identifiable {
         guard !name.isEmpty else { return }
         title = name
         hasCustomTitle = true
-        pi?.send(["type": "set_session_name", "name": name])
+        awakePi?.send(["type": "set_session_name", "name": name])
     }
 
     public func close() {
+        generation += 1
         pi?.shutdown()
         pi = nil
+        isAsleep = false
     }
 
     private func handle(_ batch: [PiEvent]) {
@@ -565,7 +629,7 @@ public final class ChatSession: Identifiable {
                     sessionFile = state.sessionFile ?? sessionFile
                     autoCompaction = state.autoCompaction ?? autoCompaction
                 case .models(let models):
-                    availableModels = models
+                    catalog.update(models)
                 case .forkPoints(let points):
                     guard var edit = pendingEdit, !edit.waitingForStop else { break }
                     guard points.indices.contains(edit.userIndex) else {
@@ -633,6 +697,8 @@ public final class ChatSession: Identifiable {
                 finishRun()
                 if pi != nil { status = .failed("The agent process exited (code \(code)).") }
                 pi = nil
+                // If it died before answering, another chat can ask.
+                if !catalog.isFresh { catalog.releaseClaim() }
 
             case .agentStart:
                 break
