@@ -492,8 +492,6 @@ struct ModelPanel: View {
                 point: { highlighted = entry.id },
                 toggleFavourite: toggleFavourite.map { toggle in { toggle(entry.model) } }
             )
-            .equatable()
-            .id(entry.id)
         }
     }
 

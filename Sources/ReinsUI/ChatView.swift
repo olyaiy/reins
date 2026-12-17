@@ -739,7 +739,7 @@ private struct Composer: View {
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("well")) } action: { frameInWell = $0 }
         // In a window of its own, so opening it doesn't redraw the page.
         .background {
-            FloatingPanel(isOpen: $pickerOpen, upward: opensUpward, trailingInset: 48) {
+            FloatingPanel(isOpen: $pickerOpen, upward: opensUpward, trailingInset: 48, content:
                 ModelPanel(
                     models: chat.availableModels,
                     current: chat.model,
@@ -770,7 +770,7 @@ private struct Composer: View {
                 )
                 .environment(model)
                 .environment(\.colorScheme, colorScheme)
-            }
+            )
         }
         .overlay(alignment: opensUpward ? .bottomLeading : .topLeading) {
             if menuOpen {

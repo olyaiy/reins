@@ -17,7 +17,9 @@ struct FloatingPanel<Content: View>: NSViewRepresentable {
     var trailingInset: CGFloat = 0
     /// Room between the anchor and the panel.
     var gap: CGFloat = 6
-    @ViewBuilder var content: () -> Content
+    /// Built by the caller as it draws, so whatever the content reads
+    /// (favourites, the chat's model) redraws it when it changes.
+    var content: Content
 
     /// Clear room around the content for its shadow. Clicks on it fall
     /// through to the window below, since it's fully transparent.
@@ -39,11 +41,11 @@ struct FloatingPanel<Content: View>: NSViewRepresentable {
             // Build the panel once, out of sight, soon after the page
             // appears, so even the first opening is quick.
             if FloatingPanelStore.panel == nil {
-                coordinator.warmSoon(AnyView(content().padding(Self.margin)))
+                coordinator.warmSoon(AnyView(content.padding(Self.margin)))
             }
             return
         }
-        let root = AnyView(content().padding(Self.margin))
+        let root = AnyView(content.padding(Self.margin))
         coordinator.show(root, from: anchor, upward: upward, trailingInset: trailingInset, gap: gap)
     }
 
