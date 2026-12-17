@@ -110,6 +110,9 @@ public struct HistoryMessage: Sendable {
     /// For tool results: which call, what it returned, and whether it failed.
     public var toolCallID: String?
     public var isError = false
+    /// For a reply that failed: the provider's error, and the model that failed.
+    public var failure: String?
+    public var failedModel: PiModel?
 
     init?(_ object: [String: Any]) {
         switch object["role"] as? String {
@@ -154,7 +157,13 @@ public struct HistoryMessage: Sendable {
             self.images = []
             return
         }
-        guard !text.isEmpty || !images.isEmpty || !parts.isEmpty else { return nil }
+        if role == .assistant, object["stopReason"] as? String == "error" {
+            failure = object["errorMessage"] as? String ?? "The reply failed."
+            if let provider = object["provider"] as? String, let id = object["model"] as? String {
+                failedModel = PiModel(["provider": provider, "id": id])
+            }
+        }
+        guard !text.isEmpty || !images.isEmpty || !parts.isEmpty || failure != nil else { return nil }
         self.text = text
         self.images = images
     }

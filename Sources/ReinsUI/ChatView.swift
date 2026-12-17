@@ -149,6 +149,8 @@ struct ChatWell: View {
                                 models: chat.availableModels
                             )
                             .equatable()
+                        } else if message.role == .error {
+                            FailureRow(message: message, chat: chat, isLatest: message.id == lastID)
                         } else {
                             MessageRow(message: message,
                                        showActions: row.endsTurn,

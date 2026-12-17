@@ -11,6 +11,8 @@ public struct ChatMessage: Identifiable, Sendable {
     public var isStreaming = false
     /// Images attached to a user message, as encoded file data.
     public var images: [Data] = []
+    /// For `error` messages: the model that couldn't answer.
+    public var failedModel: PiModel?
     /// The reply as markdown blocks, built up as it streams.
     public var markdown = StreamingMarkdown()
     /// For `work` messages: the steps, in order.
@@ -307,6 +309,50 @@ public final class ChatSession: Identifiable {
         pi?.send(["type": "set_model", "provider": model.provider, "modelId": model.modelID])
     }
 
+    // MARK: Sending again after a failure
+
+    private struct Resend {
+        var failureID: UUID
+    }
+    @ObservationIgnored private var pendingResend: Resend?
+
+    private func appendFailure(_ text: String) {
+        var message = ChatMessage(role: .error, text: text)
+        message.failedModel = model
+        messages.append(message)
+    }
+
+    /// Sends the message a failed reply was for again, after switching to
+    /// another model if one is given. The message and the failure leave the
+    /// transcript, so the new reply sits where the failed one was.
+    public func sendAgain(after failure: ChatMessage, with other: PiModel? = nil) {
+        guard !isRunning, messages.contains(where: { $0.id == failure.id }) else { return }
+        if let other, other.id != model?.id {
+            pendingResend = Resend(failureID: failure.id)
+            setModel(other)
+        } else {
+            resendNow(Resend(failureID: failure.id))
+        }
+    }
+
+    private func resendNow(_ resend: Resend) {
+        guard let end = messages.firstIndex(where: { $0.id == resend.failureID }),
+              let start = messages[..<end].lastIndex(where: { $0.role == .user })
+        else { return }
+        let original = messages[start]
+        messages.removeSubrange(start...end)
+        send(original.text, images: original.images.map { ImageAttachment(data: $0, mimeType: Self.mimeType(of: $0)) })
+    }
+
+    /// Enough of the common image formats to label one for the model.
+    nonisolated static func mimeType(of data: Data) -> String {
+        let head = [UInt8](data.prefix(12))
+        if head.starts(with: [0xFF, 0xD8]) { return "image/jpeg" }
+        if head.starts(with: [0x47, 0x49, 0x46]) { return "image/gif" }
+        if head.count >= 12, head[0...3] == [0x52, 0x49, 0x46, 0x46], head[8...11] == [0x57, 0x45, 0x42, 0x50] { return "image/webp" }
+        return "image/png"
+    }
+
     public func setThinkingLevel(_ level: String) {
         thinkingLevel = level
         pi?.send(["type": "set_thinking_level", "level": level])
@@ -454,7 +500,7 @@ public final class ChatSession: Identifiable {
                     step.duration = duration ?? step.startedAt.map { Date.now.timeIntervalSince($0) }
                 }
 
-            case .assistantMessage(let text, _, let error):
+            case .assistantMessage(let text, let stopReason, let error):
                 flush()
                 if let last = messages.indices.last, messages[last].isStreaming {
                     if text.isEmpty {
@@ -477,7 +523,8 @@ public final class ChatSession: Identifiable {
                     let shown = messages.indices.contains { $0 > lastUser && messages[$0].role == .assistant && messages[$0].text == text }
                     if !shown { messages.append(ChatMessage(role: .assistant, text: text)) }
                 }
-                if let error { messages.append(ChatMessage(role: .error, text: error)) }
+                // A reply you stopped yourself needs no explaining.
+                if let error, stopReason != "aborted" { appendFailure(error) }
 
             case .userMessage(let text):
                 // Pi took a queued or steering message: close the reply so far,
@@ -546,6 +593,10 @@ public final class ChatSession: Identifiable {
                     commands = list.sorted { (rank[$0.source] ?? 3, $0.title) < (rank[$1.source] ?? 3, $1.title) }
                 case .model(let newModel):
                     model = newModel
+                    if let resend = pendingResend {
+                        pendingResend = nil
+                        resendNow(resend)
+                    }
                     // Each model supports its own set of thinking levels.
                     pi?.send(["type": "get_available_thinking_levels"])
                     pi?.send(["type": "get_state"])
@@ -564,7 +615,11 @@ public final class ChatSession: Identifiable {
                 case .none:
                     if !success {
                         flush()
-                        messages.append(ChatMessage(role: .error, text: error ?? "\(command) failed"))
+                        if command == "set_model", pendingResend != nil {
+                            // Couldn't switch: the message stays where it was.
+                            pendingResend = nil
+                        }
+                        appendFailure(error ?? "\(command) failed")
                         if command == "prompt" { finishRun() }
                         if command == "fork" || command == "get_fork_messages" { pendingEdit = nil }
                     }
@@ -606,10 +661,20 @@ public final class ChatSession: Identifiable {
             if messages.last?.role != .work { messages.append(ChatMessage(role: .work, text: "")) }
             return messages.count - 1
         }
-        for item in history {
+        for (position, item) in history.enumerated() {
             switch item.role {
             case .user:
                 messages.append(ChatMessage(role: .user, text: item.text, images: item.images))
+            case .assistant where item.failure != nil:
+                // Sent again straight after failing: show it once, answered.
+                let next = history[(position + 1)...].first { $0.role == .user }
+                if let start = messages.lastIndex(where: { $0.role == .user }), next?.text == messages[start].text {
+                    messages.removeSubrange(start...)
+                } else {
+                    var message = ChatMessage(role: .error, text: item.failure ?? "")
+                    message.failedModel = item.failedModel
+                    messages.append(message)
+                }
             case .assistant:
                 for part in item.parts {
                     switch part {

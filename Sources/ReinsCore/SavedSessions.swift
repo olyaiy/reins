@@ -64,9 +64,10 @@ enum SavedSessions {
     }
     private static let cache = Cache()
 
+    /// Renamed when what's read from a file changes, so old entries are read again.
     private static var indexFile: URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Library/Application Support/Reins/session-index.json")
+            .appending(path: "Library/Application Support/Reins/session-index-2.json")
     }
 
     private static func loadIndex() {
@@ -136,8 +137,11 @@ enum SavedSessions {
             // A message you sent: note when. Big lines (images) are only
             // searched, not parsed.
             if line.contains("\"role\":\"user\""), let time = timestamp(in: line) { lastSent = time }
-            // Skip big lines (images, long replies) without parsing them.
-            guard line.count < 20_000,
+            // Skip big lines (images, long replies) without parsing them,
+            // except the first message you sent, which names the chat even
+            // when it carries an image.
+            let firstSent = firstMessage == nil && line.contains("\"role\":\"user\"")
+            guard line.count < 20_000 || firstSent,
                   let entry = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
             else { continue }
             switch entry["type"] as? String {
