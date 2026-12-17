@@ -91,10 +91,17 @@ struct ContentView: View {
     }
 
     /// The sidebar's right edge can be dragged between 200 and 360 pt.
+    /// Sidebar and page share one shade; a full-height hairline marks the edge,
+    /// a little brighter while it's being dragged.
     private var sidebarHandle: some View {
         Color.clear
             .frame(width: Chrome.inset)
             .frame(maxHeight: .infinity)
+            .overlay {
+                Rectangle()
+                    .fill(Theme.ink.opacity(sidebarDragStart == nil ? 0.07 : 0.16))
+                    .frame(width: 1)
+            }
             .contentShape(.rect)
             .pointerStyle(.columnResize)
             .gesture(
@@ -484,17 +491,12 @@ private struct ChatListRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            if isRunning {
-                Circle()
-                    .fill(Theme.live)
-                    .frame(width: 6, height: 6)
-                    .accessibilityLabel("Running")
+            if isRunning && !(hovered && !isEditing) {
+                // Said in a word, where it's true; no dot.
+                Text("Working")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Theme.secondary)
             } else if hovered && !isEditing {
-                if let date {
-                    Text(date, format: .relative(presentation: .numeric, unitsStyle: .narrow))
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.tertiary)
-                }
                 Menu { menuItems.menuIcons() } label: {
                     Image(systemName: "ellipsis")
                         .foregroundStyle(Theme.secondary)
