@@ -105,11 +105,13 @@ public final class ChatSession: Identifiable {
     /// Time from pressing send to the first visible token of the last reply.
     public private(set) var timeToFirstToken: Duration?
 
-    @ObservationIgnored private var pi: PiProcess?
+    @ObservationIgnored private var pi: AgentProcess?
     /// How this chat's process is started, kept so it can be started again
     /// after sleeping.
     @ObservationIgnored private var launchOptions: PiProcess.Options
-    @ObservationIgnored private let catalog = ModelCatalog.pi
+    /// The agent program this chat runs on.
+    public let harness: Harness
+    @ObservationIgnored private var catalog: HarnessCatalog { harness.catalog }
     /// Bumped whenever the process is replaced, so records from one that
     /// was put to sleep are never mistaken for the new one's.
     @ObservationIgnored private var generation = 0
@@ -137,6 +139,7 @@ public final class ChatSession: Identifiable {
     /// Spawns Pi immediately, so startup is paid before the first prompt.
     public init(options: PiProcess.Options = PiProcess.Options(), title: String? = nil, lastActivity: Date = .now) {
         agent = options.agent
+        harness = options.harness
         launchOptions = options
         self.lastActivity = lastActivity
         sessionFile = options.sessionFile
@@ -155,7 +158,7 @@ public final class ChatSession: Identifiable {
         generation += 1
         let current = generation
         do {
-            let pi = try PiProcess(options: launchOptions)
+            let pi = try harness.launch(launchOptions)
             self.pi = pi
             status = .ready
             pi.send(["type": "get_state"])
@@ -163,8 +166,9 @@ public final class ChatSession: Identifiable {
             pi.send(["type": "get_commands"])
             pi.send(["type": "get_available_thinking_levels"])
             if let file {
+                let harness = harness
                 Task.detached(priority: .userInitiated) { [weak self] in
-                    let history = SessionFile.history(at: file)
+                    let history = harness.history(at: file)
                     let messages = ChatSession.transcript(from: history)
                     await MainActor.run {
                         guard let self else { return }
@@ -226,7 +230,7 @@ public final class ChatSession: Identifiable {
     }
 
     /// The process, started again first if the chat was asleep.
-    private var awakePi: PiProcess? {
+    private var awakePi: AgentProcess? {
         if isAsleep { wake() }
         return pi
     }

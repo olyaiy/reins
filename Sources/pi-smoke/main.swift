@@ -7,7 +7,9 @@ import PiKit
 // process shut down) wakes and carries on with its history.
 
 if CommandLine.arguments.contains("--sleep-wake") {
-    await sleepWakeCheck()
+    // --harness claude-code runs the same check on Claude Code.
+    let name = CommandLine.arguments.firstIndex(of: "--harness").map { CommandLine.arguments[$0 + 1] } ?? "pi"
+    await sleepWakeCheck(harness: Harness(rawValue: name) ?? .pi)
     exit(0)
 }
 
@@ -59,7 +61,7 @@ stream: for await batch in pi.events {
 pi.shutdown()
 
 @MainActor
-func sleepWakeCheck() async {
+func sleepWakeCheck(harness: Harness) async {
     func wait(_ what: String, _ done: () -> Bool) async {
         for _ in 0..<1200 where !done() { try? await Task.sleep(for: .milliseconds(50)) }
         if !done() { print("FAIL: timed out waiting for \(what)"); exit(1) }
@@ -75,11 +77,16 @@ func sleepWakeCheck() async {
         return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
             .split(separator: "\n").count
     }
-    let chat = ChatSession(title: "Reins sleep check")
+    var options = PiProcess.Options()
+    options.harness = harness
+    // The cheapest model, where the harness has a choice.
+    if harness == .claudeCode { options.agent.defaultModel = "haiku" }
+    let chat = ChatSession(options: options, title: "Reins sleep check")
     chat.send("Reply with just the word: apple")
     await wait("first reply") { !chat.isRunning && chat.sessionFile != nil }
     let model = chat.model
-    print("first reply: \(chat.messages.last?.text ?? "-"), model \(model?.id ?? "-"), processes \(piCount())")
+    print("first reply: \(chat.messages.last?.text ?? "-"), model \(model?.id ?? "-"), \(chat.availableModels.count) models, \(chat.commands.count) commands, levels \(chat.thinkingLevels), processes \(piCount())")
+    print("session file: \(chat.sessionFile ?? "-")")
     chat.sleep()
     await wait("process to exit") { piCount() == 0 }
     print("asleep: \(chat.isAsleep), processes \(piCount())")

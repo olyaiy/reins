@@ -47,7 +47,7 @@ final class AppModel {
     }
 
     /// Every model the harness has credentials for.
-    var availableModels: [PiModel] { ModelCatalog.pi.models }
+    var availableModels: [PiModel] { HarnessCatalog.pi.models }
 
     // MARK: Sleeping chats
 
@@ -236,7 +236,7 @@ final class AppModel {
         // Reuse the untouched chat, even while Pi is still starting, unless the
         // configuration changed since it started. Extra untouched chats go.
         let untouched = chats.filter(\.isUntouched)
-        if let reusable = untouched.first(where: { $0.agent == preferences.agent }) {
+        if let reusable = untouched.first(where: { $0.agent == preferences.agent && $0.harness == preferences.harness }) {
             for extra in untouched where extra !== reusable {
                 extra.close()
                 chats.removeAll { $0 === extra }
@@ -252,6 +252,8 @@ final class AppModel {
         }
         var options = PiProcess.Options()
         options.agent = preferences.agent
+        options.harness = preferences.harness
+        options.agent.defaultModel = preferences.startingModel(for: preferences.harness)
         options.executablePath = preferences.executablePath
         if !preferences.workingDirectory.isEmpty {
             options.workingDirectory = URL(fileURLWithPath: preferences.workingDirectory)
@@ -264,6 +266,31 @@ final class AppModel {
         }
         chats.insert(chat, at: 0)
         route = .chat(chat.id)
+    }
+
+    // MARK: Harnesses
+
+    /// Moves the blank new chat to another harness. The model carries over
+    /// if that harness has it; otherwise the one last used there, otherwise
+    /// its default. What's typed in the box stays.
+    func switchHarness(to harness: Harness) {
+        guard harness != preferences.harness else { return }
+        let current = currentChat?.isUntouched == true ? currentChat : nil
+        let models = harness.catalog.models
+        let last = preferences.startingModel(for: harness)
+        if let carried = current?.model?.id, models.contains(where: { $0.id == carried }) {
+            preferences.setStartingModel(carried, for: harness)
+        } else if !last.isEmpty, !models.isEmpty, !models.contains(where: { $0.id == last }) {
+            // Gone from that harness since: fall back to its default.
+            preferences.setStartingModel("", for: harness)
+        }
+        preferences.harness = harness
+        newChat()
+    }
+
+    /// A model was picked in a chat: new chats on its harness start there.
+    func rememberModel(_ id: String, for harness: Harness) {
+        preferences.setStartingModel(id, for: harness)
     }
 
     /// True while the window shows the blank new chat.
@@ -294,6 +321,7 @@ final class AppModel {
         }
         var options = PiProcess.Options()
         options.agent = preferences.agent
+        options.harness = saved.harness
         options.executablePath = preferences.executablePath
         options.sessionFile = saved.path
         // Let Pi restore the model the chat was using instead of the default.
@@ -317,7 +345,12 @@ final class AppModel {
             self.refreshSaved()
             if let chat, chat.id != self.lastChatID { self.scheduleSleep(chat) }
         }
-        chat.onRunChange = { RunJournal.shared.update($0) }
+        chat.onRunChange = { chat in
+            RunJournal.shared.update(chat)
+            // Chats on other harnesses live in those harnesses' folders;
+            // note which ones are Reins chats so the sidebar lists them.
+            if chat.harness != .pi, let file = chat.sessionFile { SavedSessions.remember(file, harness: chat.harness) }
+        }
     }
 
     // MARK: Interrupted work
@@ -404,6 +437,7 @@ final class AppModel {
         var options = PiProcess.Options()
         options.agent = preferences.agent
         options.agent.defaultModel = ""
+        options.harness = SavedSessions.harness(of: file)
         options.executablePath = preferences.executablePath
         options.forkFile = file
         if let cwd = workingDirectory, FileManager.default.fileExists(atPath: cwd) {
@@ -445,7 +479,7 @@ final class AppModel {
     /// Restarts untouched chats so they pick up new credentials or settings.
     func reloadAgent() {
         // Sign-ins may have changed which models there are.
-        ModelCatalog.pi.invalidate()
+        HarnessCatalog.pi.invalidate()
         let fresh = chats.filter { $0.messages.isEmpty }
         for chat in fresh {
             chat.close()
@@ -501,6 +535,8 @@ final class Preferences {
         var pinnedChats: [String]?
         var archivedChats: [String]?
         var chatNames: [String: String]?
+        var harness: Harness?
+        var lastModels: [String: String]?
     }
 
     var agent: AgentConfig { didSet { save() } }
@@ -514,6 +550,21 @@ final class Preferences {
     var archivedChats: Set<String> { didSet { save() } }
     /// Names given in Reins, by session file. Pi learns them too when the chat is open.
     var chatNames: [String: String] { didSet { save() } }
+    /// The harness new chats run on.
+    var harness: Harness { didSet { save() } }
+    /// The model last picked on each harness, by harness id.
+    var lastModels: [String: String] { didSet { save() } }
+
+    /// The model a new chat on this harness starts with: the one picked
+    /// there last (for Pi, its default model setting, which picking keeps
+    /// up to date). Empty means the harness's own default.
+    func startingModel(for harness: Harness) -> String {
+        harness == .pi ? agent.defaultModel : lastModels[harness.rawValue] ?? ""
+    }
+
+    func setStartingModel(_ id: String, for harness: Harness) {
+        if harness == .pi { agent.defaultModel = id } else { lastModels[harness.rawValue] = id.isEmpty ? nil : id }
+    }
 
     func noteRecent(_ id: String) {
         var list = recentModels.filter { $0 != id }
@@ -552,6 +603,9 @@ final class Preferences {
         pinnedChats = stored.pinnedChats ?? []
         archivedChats = Set(stored.archivedChats ?? [])
         chatNames = stored.chatNames ?? [:]
+        let saved = stored.harness ?? .pi
+        harness = saved.isInstalled ? saved : .pi
+        lastModels = stored.lastModels ?? [:]
     }
 
     private func save() {
@@ -563,7 +617,9 @@ final class Preferences {
             recentModels: recentModels,
             pinnedChats: pinnedChats,
             archivedChats: archivedChats.sorted(),
-            chatNames: chatNames
+            chatNames: chatNames,
+            harness: harness,
+            lastModels: lastModels
         )
         UserDefaults.standard.set(try? JSONEncoder().encode(stored), forKey: Self.key)
     }

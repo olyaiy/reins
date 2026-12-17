@@ -11,7 +11,10 @@ struct SavedSession: Identifiable, Hashable, Sendable, Codable {
     /// models rewrites the file, so its modified date says nothing about use;
     /// this is what the sidebar sorts by.
     let active: Date
+    /// Which harness saved it; nil (from older indexes) means Pi.
+    var harnessID: String? = nil
     var id: String { path }
+    var harness: Harness { harnessID.flatMap(Harness.init(rawValue:)) ?? .pi }
 }
 
 /// Reads Pi's session folder. Each session is a JSONL file; the title is
@@ -29,6 +32,43 @@ enum SavedSessions {
         return sessions
     }
 
+    // MARK: Other harnesses
+
+    /// Chats Reins ran on harnesses other than Pi, by session file. Their
+    /// folders hold every session made with them, from the terminal too;
+    /// only these are Reins chats.
+    private static var otherHarnessFile: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appending(path: "Library/Application Support/Reins/harness-chats.json")
+    }
+    private nonisolated(unsafe) static var otherHarness: [String: String]?
+    private static let otherLock = NSLock()
+
+    private static func otherHarnessChats() -> [String: String] {
+        otherLock.lock()
+        defer { otherLock.unlock() }
+        if let otherHarness { return otherHarness }
+        let loaded = (try? Data(contentsOf: otherHarnessFile)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+        otherHarness = loaded
+        return loaded
+    }
+
+    static func remember(_ file: String, harness: Harness) {
+        var chats = otherHarnessChats()
+        guard chats[file] != harness.rawValue else { return }
+        chats[file] = harness.rawValue
+        otherLock.lock()
+        otherHarness = chats
+        otherLock.unlock()
+        let url = otherHarnessFile
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let data = try? JSONEncoder().encode(chats) { try? data.write(to: url, options: .atomic) }
+    }
+
+    static func harness(of file: String) -> Harness {
+        otherHarnessChats()[file].flatMap(Harness.init(rawValue:)) ?? .pi
+    }
+
     /// Session files and their modified dates, newest first.
     private static func files(limit: Int) -> [(URL, Date)] {
         let fileManager = FileManager.default
@@ -43,6 +83,11 @@ enum SavedSessions {
                 let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
                 files.append((file, date))
             }
+        }
+        for path in otherHarnessChats().keys {
+            let file = URL(fileURLWithPath: path)
+            guard let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else { continue }
+            files.append((file, date))
         }
         files.sort { $0.1 > $1.1 }
         return Array(files.prefix(limit))
@@ -127,6 +172,8 @@ enum SavedSessions {
     }
 
     private static func read(_ file: URL, modified: Date) -> SavedSession? {
+        let harness = harness(of: file.path)
+        if harness == .claudeCode { return readClaudeCode(file, modified: modified) }
         guard let contents = try? String(contentsOf: file, encoding: .utf8) else { return nil }
         var cwd: String?
         var name: String?
@@ -176,6 +223,34 @@ enum SavedSessions {
             modified: modified,
             active: lastSent ?? started ?? modified
         )
+    }
+
+    /// A Claude Code session: titled by its first message you wrote.
+    private static func readClaudeCode(_ file: URL, modified: Date) -> SavedSession? {
+        guard let contents = try? String(contentsOf: file, encoding: .utf8) else { return nil }
+        var cwd: String?
+        var firstMessage: String?
+        var started: Date?
+        var lastSent: Date?
+        for line in contents.split(separator: "\n") where line.contains("\"type\":\"user\"") {
+            guard !line.contains("\"tool_result\""), !line.contains("\"isMeta\":true"), !line.contains("\"isSidechain\":true"),
+                  let entry = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+                  let message = entry["message"] as? [String: Any]
+            else { continue }
+            let time = (entry["timestamp"] as? String).flatMap(parseDate)
+            started = started ?? time
+            lastSent = time ?? lastSent
+            cwd = cwd ?? entry["cwd"] as? String
+            if firstMessage == nil {
+                let text = (message["content"] as? String)
+                    ?? (message["content"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined()
+                if let text, !text.isEmpty, !text.hasPrefix("<") { firstMessage = text }
+            }
+        }
+        guard let title = firstMessage else { return nil }
+        let oneLine = title.split(whereSeparator: \.isNewline).first.map(String.init) ?? title
+        return SavedSession(path: file.path, title: String(oneLine.prefix(60)), workingDirectory: cwd,
+                            modified: modified, active: lastSent ?? started ?? modified, harnessID: Harness.claudeCode.rawValue)
     }
 
     /// The entry's own `"timestamp":"…"`, the first one on the line.

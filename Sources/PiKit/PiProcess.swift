@@ -17,6 +17,8 @@ public final class PiProcess: @unchecked Sendable {
         public var sessionFile: String?
         /// A saved session to copy into a new one, with its history.
         public var forkFile: String?
+        /// Which agent program runs the chat.
+        public var harness: Harness = .pi
         public init() {}
     }
 
@@ -157,7 +159,7 @@ private final class Inbox: @unchecked Sendable {
 
 /// Splits a byte stream on LF only, as Pi's framing requires. Used from the
 /// pipe's serial read callback, so it needs no locking.
-private final class LineSplitter: @unchecked Sendable {
+final class LineSplitter: @unchecked Sendable {
     private var buffer = Data()
 
     func feed(_ chunk: Data) -> [Data] {

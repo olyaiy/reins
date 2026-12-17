@@ -716,6 +716,7 @@ private struct Composer: View {
             HStack(spacing: 6) {
                 addMenu
                 Spacer(minLength: 0)
+                HarnessChip(chat: chat)
                 // Counts each opening along with it, so the kept panel
                 // starts afresh in the same update that shows it.
                 ModelPickerButton(chat: chat, isOpen: Binding {
@@ -747,8 +748,8 @@ private struct Composer: View {
                     thinkingLevel: chat.thinkingLevel,
                     pickModel: { option in
                         chat.setModel(option)
-                        // New chats start on the model picked last.
-                        model.preferences.agent.defaultModel = option.id
+                        // New chats on this harness start on the model picked last.
+                        model.rememberModel(option.id, for: chat.harness)
                         model.preferences.noteRecent(option.id)
                     },
                     pickThinking: { level in

@@ -9,8 +9,9 @@ import Observation
 /// asked for once per launch, or again when sign-ins change.
 @MainActor
 @Observable
-public final class ModelCatalog {
-    public static let pi = ModelCatalog(name: "pi")
+public final class HarnessCatalog {
+    public static let pi = HarnessCatalog(name: "pi")
+    public static let claudeCode = HarnessCatalog(name: "claude-code")
 
     public private(set) var models: [PiModel] = []
     /// True once a running harness has reported its list this launch.
