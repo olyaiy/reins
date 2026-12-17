@@ -131,10 +131,16 @@ private struct AllChatsRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 10) {
-                Image(systemName: isRunning ? "circle.fill" : "bubble.left")
-                    .font(.system(size: isRunning ? 7 : 12.5))
-                    .foregroundStyle(isRunning ? Theme.live : Theme.tertiary)
-                    .frame(width: 18)
+                Group {
+                    if isRunning {
+                        LiveSpinner()
+                    } else {
+                        Image(systemName: "bubble.left")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(Theme.tertiary)
+                    }
+                }
+                .frame(width: 18)
                 Text(title)
                     .font(.system(size: 13.5))
                     .foregroundStyle(Theme.text)

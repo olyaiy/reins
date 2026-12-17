@@ -492,10 +492,7 @@ private struct ChatListRow: View {
             }
             Spacer(minLength: 0)
             if isRunning && !(hovered && !isEditing) {
-                // Said in a word, where it's true; no dot.
-                Text("Working")
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.secondary)
+                LiveSpinner(size: 11)
             } else if hovered && !isEditing {
                 Menu { menuItems.menuIcons() } label: {
                     Image(systemName: "ellipsis")

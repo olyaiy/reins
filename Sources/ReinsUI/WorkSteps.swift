@@ -157,10 +157,7 @@ private struct LiveHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Circle()
-                .fill(Theme.live)
-                .frame(width: 7, height: 7)
-                .background(Circle().fill(Theme.live.opacity(0.18)).frame(width: 15, height: 15))
+            LiveSpinner(size: 13)
                 .frame(width: 16)
             Text("Working")
                 .font(.system(size: 13, weight: .semibold))
@@ -284,7 +281,7 @@ private struct ThoughtLine: View {
             Button(action: toggle) {
                 HStack(spacing: 8) {
                     ZStack {
-                        if running { Spinner() } else {
+                        if running { LiveSpinner() } else {
                             Image(systemName: "sparkle")
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(Theme.tertiary)
@@ -391,7 +388,7 @@ private struct ToolLine: View {
             Button(action: toggle) {
                 HStack(spacing: 8) {
                     ZStack {
-                        if running { Spinner(size: 11) } else {
+                        if running { LiveSpinner(size: 11) } else {
                             Image(systemName: StepText.icon(step))
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundStyle(failed ? Theme.danger : Theme.tertiary)
@@ -490,24 +487,6 @@ private struct GuideSegment: Shape {
             path.addLine(to: CGPoint(x: 0.5, y: rect.maxY))
         }
         return path
-    }
-}
-
-/// A small amber ring that turns while a step is under way.
-private struct Spinner: View {
-    var size: CGFloat = 12
-    @ViewState private var turning = false
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(Theme.live.opacity(0.22), lineWidth: 1.6)
-            Circle().trim(from: 0, to: 0.28)
-                .stroke(Theme.live, style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-                .rotationEffect(.degrees(turning ? 360 : 0))
-        }
-        .frame(width: size, height: size)
-        .animation(.linear(duration: 0.9).repeatForever(autoreverses: false), value: turning)
-        .onAppear { turning = true }
     }
 }
 

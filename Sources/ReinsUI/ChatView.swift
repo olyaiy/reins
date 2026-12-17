@@ -470,10 +470,8 @@ private struct MessageRow: View, Equatable {
         case .assistant:
             VStack(alignment: .leading, spacing: 0) {
                 if message.text.isEmpty {
-                    Circle()
-                        .fill(Theme.live)
-                        .frame(width: 8, height: 8)
-                        .padding(.vertical, 6)
+                    LiveSpinner(size: 13)
+                        .padding(.vertical, 4)
                         .accessibilityLabel("Waiting for the first token")
                 } else {
                     // Finished blocks never change, so only the block still
