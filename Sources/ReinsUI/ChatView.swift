@@ -348,7 +348,7 @@ private struct MessageRow: View, Equatable {
             }
             TextField("Message", text: $editText, axis: .vertical)
                 .textFieldStyle(.plain)
-                .font(.system(size: 15))
+                .font(.system(size: DesignValues.shared.textSize))
                 .lineSpacing(3)
                 .lineLimit(1...14)
                 .focused($editFocused)
@@ -582,7 +582,7 @@ private struct CodeBlock: View {
             // Long lines wrap rather than scrolling sideways: a scroll area here
             // would catch the chat's scrolling whenever the pointer is over it.
             Text(code)
-                .font(.system(size: 12.5, design: .monospaced))
+                .font(.system(size: DesignValues.shared.textSize - 2, design: .monospaced))
                 .foregroundStyle(Theme.body)
                 .lineSpacing(3)
                 .textSelection(.enabled)
@@ -721,7 +721,7 @@ private struct Composer: View {
                     .padding(.horizontal, 6)
                     .padding(.top, 6)
             }
-            field(size: large ? 16 : 15.5, lines: large ? 2...12 : 1...10)
+            field(size: DesignValues.shared.textSize, lines: large ? 2...12 : 1...10)
                 .padding(.horizontal, 8)
                 .padding(.top, large ? 8 : 4)
             HStack(spacing: 6) {
@@ -1188,7 +1188,7 @@ private struct MarkdownBlockView: View, Equatable {
             prose(block.inline)
         case .heading(let level):
             Text(block.inline)
-                .font(.system(size: [20, 17.5, 16, 15, 14.5, 14.5][min(level, 6) - 1], weight: .semibold))
+                .font(.system(size: DesignValues.shared.textSize + [5.5, 3, 1.5, 0.5, 0, 0][min(level, 6) - 1], weight: .semibold))
                 .foregroundStyle(Theme.text)
                 .textSelection(.enabled)
                 .padding(.top, level <= 2 ? 6 : 2)
@@ -1247,7 +1247,7 @@ private struct MarkdownBlockView: View, Equatable {
                 GridRow {
                     ForEach(Array(cells.enumerated()), id: \.offset) { column, cell in
                         Text(cell)
-                            .font(.system(size: index == 0 ? 12.5 : DesignValues.shared.number("chat.textSize") - 1.5,
+                            .font(.system(size: DesignValues.shared.textSize - (index == 0 ? 2 : 1.5),
                                           weight: index == 0 ? .semibold : .regular))
                             .monospacedDigit()
                             .foregroundStyle(index == 0 ? Theme.secondary : Theme.body)

@@ -69,6 +69,44 @@ struct Grain: View {
 
 // MARK: Page
 
+private struct SizingControls: View {
+    var body: some View {
+        @Bindable var sizes = DesignValues.shared
+        HStack {
+            SectionTitle(text: "Size and spacing")
+            Spacer()
+            if sizes.customSizing {
+                Button { sizes.resetSizing() } label: {
+                    Label("Reset sizes", systemImage: "arrow.counterclockwise")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.secondary)
+                        .padding(.horizontal, 10)
+                        .frame(height: 28)
+                }
+                .buttonStyle(PressableStyle())
+            }
+        }
+        SettingRow(title: "Interface size", subtitle: "Scales the whole window, including chat text") {
+            Stepper(value: $sizes.zoom, in: 90...130, step: 5) {
+                Text("\(sizes.zoom)%").monospacedDigit()
+            }
+            .accessibilityLabel("Interface size")
+        }
+        SettingRow(title: "Chat text size", subtitle: "Prompts, messages and replies") {
+            Stepper(value: $sizes.textSize, in: 12...24, step: 0.5) {
+                Text("\(sizes.textSize, specifier: "%.1f") pt").monospacedDigit()
+            }
+            .accessibilityLabel("Chat text size")
+        }
+        SettingRow(title: "Line spacing", subtitle: "Extra space between lines in replies") {
+            Stepper(value: $sizes.lineSpacing, in: 2...12, step: 0.5) {
+                Text("\(sizes.lineSpacing, specifier: "%.1f") pt").monospacedDigit()
+            }
+            .accessibilityLabel("Line spacing")
+        }
+    }
+}
+
 struct AppearancePage: View {
     private var appearance = Appearance.shared
 
@@ -96,6 +134,8 @@ struct AppearancePage: View {
                     SectionTitle(text: "Mode").padding(.top, 4)
                     ModePicker(mode: $appearance.mode)
                         .padding(.horizontal, 10)
+
+                    SizingControls()
 
                     SectionTitle(text: "Themes")
                     PresetGrid(selection: $appearance.settings)

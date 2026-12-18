@@ -20,11 +20,16 @@ enum Chrome {
 /// lays the title bar out again on resize and full screen, so this
 /// re-applies the position after each of those.
 struct WindowChrome: NSViewRepresentable {
+    let scale: CGFloat
     func makeNSView(context: Context) -> ChromeView { ChromeView() }
-    func updateNSView(_ nsView: ChromeView, context: Context) { nsView.apply() }
+    func updateNSView(_ nsView: ChromeView, context: Context) {
+        nsView.scale = scale
+        nsView.apply()
+    }
 }
 
 final class ChromeView: NSView {
+    var scale: CGFloat = 1
     private weak var watchedContainer: NSView?
     private var applying = false
     private var pending = false
@@ -98,7 +103,7 @@ final class ChromeView: NSView {
             }
         }
 
-        let height = Chrome.lightsCenterY * 2
+        let height = Chrome.lightsCenterY * 2 * scale
         var frame = container.frame
         frame.size.height = height
         frame.origin.y = window.frame.height - height

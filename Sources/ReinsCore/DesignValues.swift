@@ -32,9 +32,51 @@ final class DesignValues {
         "sidebar.itemRowHeight": 32,
     ]
 
-    private init() {}
+    var zoom: Int {
+        didSet { UserDefaults.standard.set(zoom, forKey: "ui.zoomPercent") }
+    }
+    var scale: CGFloat { CGFloat(zoom) / 100 }
+    private var textOverride: Double? {
+        didSet { UserDefaults.standard.set(textOverride, forKey: "chat.textSize") }
+    }
+    private var spacingOverride: Double? {
+        didSet { UserDefaults.standard.set(spacingOverride, forKey: "chat.lineSpacing") }
+    }
+
+    var textSize: Double {
+        get { textOverride ?? base("chat.textSize") }
+        set { textOverride = newValue == base("chat.textSize") ? nil : newValue }
+    }
+    var lineSpacing: Double {
+        get { spacingOverride ?? base("chat.lineSpacing") }
+        set { spacingOverride = newValue == base("chat.lineSpacing") ? nil : newValue }
+    }
+    var customSizing: Bool { zoom != 100 || textOverride != nil || spacingOverride != nil }
+    func resetSizing() {
+        zoom = 100
+        textOverride = nil
+        spacingOverride = nil
+    }
+
+    private init() {
+        let defaults = UserDefaults.standard
+        let percent = defaults.integer(forKey: "ui.zoomPercent")
+        zoom = (90...130).contains(percent) ? percent : 100
+        let size = defaults.double(forKey: "chat.textSize")
+        textOverride = (12...24).contains(size) ? size : nil
+        let spacing = defaults.double(forKey: "chat.lineSpacing")
+        spacingOverride = (2...12).contains(spacing) ? spacing : nil
+    }
 
     func number(_ key: String) -> CGFloat {
+        switch key {
+        case "chat.textSize": return textSize
+        case "chat.lineSpacing": return lineSpacing
+        default: return base(key)
+        }
+    }
+
+    private func base(_ key: String) -> CGFloat {
         if let value = overrides[key] as? Double { return value }
         if let value = overrides[key] as? Int { return CGFloat(value) }
         return Self.defaults[key] ?? 0

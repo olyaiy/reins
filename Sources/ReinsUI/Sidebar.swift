@@ -11,7 +11,11 @@ struct ContentView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            layout(width: geometry.size.width)
+            let scale = DesignValues.shared.scale
+            let width = geometry.size.width / scale
+            layout(width: width)
+                .frame(width: width, height: geometry.size.height / scale)
+                .scaleEffect(scale, anchor: .topLeading)
         }
         .foregroundStyle(Theme.text)
         .preferredColorScheme(Appearance.shared.isDark ? .dark : .light)
@@ -26,7 +30,7 @@ struct ContentView: View {
         }
         .onAppear { Appearance.shared.watchSystemAppearance() }
         .background(WindowBackdrop())
-        .background(WindowChrome())
+        .background(WindowChrome(scale: DesignValues.shared.scale))
         .ignoresSafeArea()
     }
 
