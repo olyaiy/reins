@@ -57,7 +57,24 @@ done
 # Where the live reloader finds the sources and those modules.
 /usr/bin/sed -i '' "s|SOURCE_ROOT|$source_root|; s|BUILD_PRODUCTS|$final/Contents/Resources/LiveModules|" "$app/Contents/Info.plist"
 
-codesign --force --sign - "$app" >/dev/null 2>&1
+# Both developer restarts and release builds must keep the same identity.
+# A configured key must never silently fall back to ad-hoc signing.
+identity_file="$HOME/Library/Application Support/Reins/signing-identity"
+if [ -f "$identity_file" ]; then
+    identity=$(cat "$identity_file")
+    case "$identity" in
+        *[!0-9a-fA-F]*|'') echo "error: Invalid Reins signing fingerprint" >&2; exit 1 ;;
+    esac
+    if [ "${#identity}" -ne 40 ]; then
+        echo "error: Expected a 40-character signing fingerprint" >&2
+        exit 1
+    fi
+    /usr/bin/codesign --force --sign "$identity" --timestamp=none "$app"
+    /usr/bin/codesign --verify --strict -R "=identifier \"local.reins\" and certificate leaf = H\"$identity\"" "$app"
+else
+    # Preserve local builds on Macs that haven't set up a signing identity.
+    /usr/bin/codesign --force --sign - "$app"
+fi
 
 old="$HOME/Applications/.Reins.app.old"
 rm -rf "$old"
