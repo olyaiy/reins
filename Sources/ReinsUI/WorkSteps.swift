@@ -66,6 +66,7 @@ struct WorkGroupView: View, Equatable {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(TraceRail(visible: !insideTurn))
         } else {
             folded(steps)
         }
@@ -100,9 +101,8 @@ struct WorkGroupView: View, Equatable {
                             .transition(.opacity)
                     }
                 }
-                // Opening tools hang straight from the fold or Working line,
-                // the way later tools hang from their thought.
                 .padding(.top, shown.first?.thought == nil ? 4 : 10)
+                .modifier(TraceRail(visible: true))
                 .transition(.opacity)
             }
         }
@@ -234,17 +234,15 @@ private struct GroupView: View {
         VStack(alignment: .leading, spacing: 0) {
             if let thought = group.thought {
                 ThoughtLine(step: thought, isOpen: open.contains(thought.id)) { flip(thought.id) }
+                    .modifier(TraceBranch(visible: true))
             }
             if !group.tools.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(group.tools) { tool in
-                        ToolLine(step: tool, isOpen: open.contains(tool.id), guided: true) { flip(tool.id) }
+                        ToolLine(step: tool, isOpen: open.contains(tool.id)) { flip(tool.id) }
                     }
                 }
-                // Tools before any thought belong to the line above the
-                // outline (the fold or Working line), so they're indented and
-                // guided like any others.
-                .padding(.leading, 22)
+                .padding(.leading, 10)
                 .padding(.top, group.thought == nil ? 0 : 5)
             }
         }
@@ -373,8 +371,6 @@ private struct ToolLine: View {
     private var hasDetail: Bool { !step.text.isEmpty || StepText.input(step) != nil }
     let step: WorkStep
     let isOpen: Bool
-    /// Hangs from its thought's guide line.
-    var guided = false
     let toggle: () -> Void
     @ViewState private var hovered = false
 
@@ -431,14 +427,6 @@ private struct ToolLine: View {
 
             if isOpen && hasDetail { detail.padding(.leading, 22).padding(.top, 2).padding(.bottom, 8) }
         }
-        .background(alignment: .topLeading) {
-            if guided {
-                GuideSegment(curved: running)
-                    .stroke(Theme.ink.opacity(running ? 0.16 : 0.08), lineWidth: 1)
-                    .frame(width: 13)
-                    .offset(x: -16)
-            }
-        }
     }
 
     private var meta: String {
@@ -471,23 +459,38 @@ private struct ToolLine: View {
     }
 }
 
-/// One row's piece of a thought's guide line: straight past finished tools,
-/// curving into the one under way so the eye lands on it.
-private struct GuideSegment: Shape {
-    let curved: Bool
+// Include the inter-message gap in the rail so adjacent rows meet.
+struct TraceRail: ViewModifier {
+    let visible: Bool
+    static let inset: CGFloat = 22
+    static let x: CGFloat = 5
 
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: 0.5, y: 0))
-        if curved {
-            let mid: CGFloat = 12
-            path.addLine(to: CGPoint(x: 0.5, y: mid - 6))
-            path.addQuadCurve(to: CGPoint(x: 6.5, y: mid), control: CGPoint(x: 0.5, y: mid))
-            path.addLine(to: CGPoint(x: rect.maxX, y: mid))
-        } else {
-            path.addLine(to: CGPoint(x: 0.5, y: rect.maxY))
+    func body(content: Content) -> some View {
+        content
+            .padding(.leading, visible ? Self.inset : 0)
+            .background(alignment: .leading) {
+                if visible {
+                    Rectangle().fill(Theme.ink.opacity(0.14))
+                        .frame(width: 1).offset(x: Self.x)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+}
+
+// Attach to the first line, never the centre of an expanded paragraph.
+struct TraceBranch: ViewModifier {
+    let visible: Bool
+
+    func body(content: Content) -> some View {
+        content.background(alignment: .topLeading) {
+            if visible {
+                Rectangle().fill(Theme.ink.opacity(0.18))
+                    .frame(width: 10, height: 1)
+                    .offset(x: TraceRail.x + 1 - TraceRail.inset, y: 11.5)
+                    .allowsHitTesting(false)
+            }
         }
-        return path
     }
 }
 

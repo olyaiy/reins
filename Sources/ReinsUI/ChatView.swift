@@ -162,7 +162,9 @@ struct ChatWell: View {
                             .equatable()
                         }
                     }
+                    .modifier(TraceBranch(visible: fold != nil && message.role == .assistant))
                     .padding(.top, isFoldStart ? 10 : row.gap)
+                    .modifier(TraceRail(visible: fold != nil))
                     }
                 }
             }
