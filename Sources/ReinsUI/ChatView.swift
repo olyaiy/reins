@@ -395,9 +395,8 @@ private struct MessageRow: View, Equatable {
     private var bubbleText: String { sent.body }
 
     private var userBubble: some View {
-        // Not selectable: a double-click opens it for editing instead, and
-        // Copy is in its menu.
         OutgoingMessage.text(bubbleText, servers: sent.servers)
+            .textSelection(.enabled)
             .font(.system(size: DesignValues.shared.number("chat.textSize")))
             .foregroundStyle(Theme.body)
             .lineSpacing(3)
@@ -437,12 +436,7 @@ private struct MessageRow: View, Equatable {
                     }
                     if !bubbleText.isEmpty {
                         userBubble
-                            // Double-click to change what you said.
-                            .onTapGesture(count: 2) { if edit != nil { startEditing() } }
                             .contextMenu {
-                                if edit != nil {
-                                    Button { startEditing() } label: { Label("Edit", systemImage: "pencil") }
-                                }
                                 Button { copyToPasteboard(message.text) } label: { Label("Copy", systemImage: "doc.on.doc") }
                             }
                             .menuIcons()
@@ -1263,16 +1257,11 @@ private struct TurnFold: View {
     }
 
     var body: some View {
-        let failed = steps.contains { $0.status == .failed }
         Button {
             holdTranscript()
             toggle()
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: failed ? "exclamationmark.circle" : "checkmark")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(failed ? Theme.danger.opacity(0.85) : Theme.tertiary)
-                    .frame(width: 16)
                 Text(label)
                     .font(.system(size: 12.5))
                     .foregroundStyle(hovered ? Theme.body : Theme.meta)
@@ -1293,6 +1282,7 @@ private struct TurnFold: View {
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)
+        .modifier(HandCursor())
         .accessibilityHint(open ? "Hides the working-out" : "Shows the working-out")
     }
 }

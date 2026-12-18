@@ -82,6 +82,7 @@ struct WorkGroupView: View, Equatable {
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .modifier(HandCursor())
                 .accessibilityHint(expanded ? "Hides the steps" : "Shows the steps")
             } else {
                 FoldedLine(steps: steps, label: outcome(steps), expanded: expanded) {
@@ -191,17 +192,8 @@ private struct FoldedLine: View {
     @ViewState private var hovered = false
 
     var body: some View {
-        let failed = steps.contains { $0.status == .failed }
         Button(action: toggle) {
             HStack(spacing: 8) {
-                // A finished run: a check, or a mark if a step failed.
-                // The quietest voice in the chat: smaller and greyer than the
-                // notes around it, one mark and no icon strip, so the eye can
-                // skip from note to note and on to the answer.
-                Image(systemName: failed ? "exclamationmark.circle" : "checkmark")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(failed ? Theme.danger.opacity(0.85) : Theme.tertiary)
-                    .frame(width: 16)
                 Text(label)
                     .font(.system(size: 12.5))
                     .foregroundStyle(hovered ? Theme.body : Theme.meta)
@@ -226,6 +218,7 @@ private struct FoldedLine: View {
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)
+        .modifier(HandCursor())
         .accessibilityHint(expanded ? "Hides the steps" : "Shows the steps")
     }
 }
@@ -316,6 +309,7 @@ private struct ThoughtLine: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .modifier(HandCursor())
             .disabled(running || StepText.afterGist(step.text).isEmpty)
             .onHover { hovered = $0 }
 
@@ -439,6 +433,7 @@ private struct ToolLine: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .modifier(HandCursor())
             .disabled(!hasDetail)
             .onHover { hovered = hasDetail && $0 }
 

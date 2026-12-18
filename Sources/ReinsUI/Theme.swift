@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import PiKit
 @testable import ReinsCore
 
@@ -97,6 +98,25 @@ struct ProviderBadge: View {
 }
 
 /// A square icon button with the control radius.
+struct HandCursor: ViewModifier {
+    @Environment(\.isEnabled) private var enabled
+    @ViewState private var inside = false
+    @ViewState private var pushed = false
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { inside = $0; update($0 && enabled) }
+            .onChange(of: enabled) { _, active in update(active && inside) }
+            .onDisappear { inside = false; update(false) }
+    }
+
+    private func update(_ active: Bool) {
+        guard pushed != active else { return }
+        pushed = active
+        if active { NSCursor.pointingHand.push() } else { NSCursor.pop() }
+    }
+}
+
 struct IconButton: View {
     let systemImage: String
     let label: String
@@ -127,6 +147,7 @@ struct PressableStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         PressableBody(configuration: configuration, scale: scale)
+            .modifier(HandCursor())
     }
 }
 
