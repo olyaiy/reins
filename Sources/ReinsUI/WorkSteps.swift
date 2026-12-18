@@ -6,16 +6,13 @@ import AppKit
 
 /// What the agent did between pieces of its reply: thinking and tool calls.
 ///
-/// While it works: a "Working" line with an amber dot, a running clock and
-/// what it's doing now, then an outline. Each thought is one line named by
-/// its first sentence, and the tools it led to hang beneath it on a faint
-/// guide, with what each found on the right. When the run is over it all
-/// folds into one plain line saying what was done; click it to see the
-/// outline again. No boxes anywhere: hovering only brightens text.
+/// Keep the live line at a constant height until the user opens the outline.
 struct WorkGroupView: View, Equatable {
     @Environment(AppModel.self) private var model
     let message: ChatMessage
     let isLive: Bool
+    var insideTurn = false
+    @Environment(\.holdTranscript) private var holdTranscript
     /// What was asked, and what the agent said right after: what the
     /// outcome line is written from.
     var question = ""
@@ -25,12 +22,11 @@ struct WorkGroupView: View, Equatable {
 
     nonisolated static func == (a: WorkGroupView, b: WorkGroupView) -> Bool {
         a.message.id == b.message.id && a.message.revision == b.message.revision && a.isLive == b.isLive
+            && a.insideTurn == b.insideTurn
             && a.after == b.after && a.models.count == b.models.count
     }
 
     @ViewState private var expanded = false
-    /// Thoughts shown while a run is live; earlier ones fold into a count.
-    private static let liveGroups = 3
     @ViewState private var open: Set<String> = []
 
     /// Only the newest thought of a live run can still be thinking. Pi's
@@ -63,7 +59,7 @@ struct WorkGroupView: View, Equatable {
         // Only thinking, no tools: nothing to fold. The thoughts show as they
         // are (each opens to its full text) instead of a fold line that just
         // repeats the first one.
-        if !isLive, !steps.contains(where: { $0.kind != .thinking }) {
+        if insideTurn || (!isLive && !steps.contains(where: { $0.kind != .thinking })) {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(StepGroup.make(steps)) { group in
                     GroupView(group: group, open: $open)
@@ -78,38 +74,34 @@ struct WorkGroupView: View, Equatable {
     private func folded(_ steps: [WorkStep]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if isLive {
-                LiveHeader(steps: steps)
-                    .padding(.bottom, 6)
+                Button {
+                    holdTranscript()
+                    expanded.toggle()
+                } label: {
+                    LiveHeader(steps: steps, expanded: expanded)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(expanded ? "Hides the steps" : "Shows the steps")
             } else {
                 FoldedLine(steps: steps, label: outcome(steps), expanded: expanded) {
-                    withAnimation(.snappy(duration: 0.18)) { expanded.toggle() }
+                    holdTranscript()
+                    expanded.toggle()
                 }
                 .onAppear { requestOutcome(steps) }
                 .onChange(of: after) { _, _ in requestOutcome(steps) }
             }
-            if isLive || expanded {
-                let all = StepGroup.make(steps)
-                // While working, only the latest few thoughts and their tools:
-                // the block stops growing, so it doesn't keep shoving the chat.
-                let shown = isLive && all.count > Self.liveGroups ? Array(all.suffix(Self.liveGroups)) : all
-                let hidden = all.count - shown.count
+            if expanded {
+                let shown = StepGroup.make(steps)
                 VStack(alignment: .leading, spacing: 14) {
-                    if hidden > 0 {
-                        let hiddenSteps = all.prefix(hidden).reduce(0) { $0 + ($1.thought == nil ? 0 : 1) + $1.tools.count }
-                        Text(hiddenSteps == 1 ? "1 earlier step" : "\(hiddenSteps) earlier steps")
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(Theme.tertiary)
-                            .padding(.leading, 24)
-                    }
                     ForEach(shown) { group in
                         GroupView(group: group, open: $open)
                             .transition(.opacity)
                     }
                 }
-                .animation(.easeOut(duration: 0.2), value: steps.count)
                 // Opening tools hang straight from the fold or Working line,
                 // the way later tools hang from their thought.
-                .padding(.top, shown.first?.thought == nil && hidden == 0 ? 4 : (isLive ? 0 : 10))
+                .padding(.top, shown.first?.thought == nil ? 4 : 10)
                 .transition(.opacity)
             }
         }
@@ -143,6 +135,7 @@ struct StepGroup: Identifiable {
 
 private struct LiveHeader: View {
     let steps: [WorkStep]
+    let expanded: Bool
 
     private var started: Date? { steps.compactMap(\.startedAt).min() }
     private var now: String {
@@ -176,6 +169,10 @@ private struct LiveHeader: View {
                 .foregroundStyle(Theme.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 8, weight: .bold))
+                .foregroundStyle(Theme.tertiary)
+                .rotationEffect(.degrees(expanded ? 90 : 0))
         }
         .frame(height: 26)
         .accessibilityElement(children: .combine)
@@ -236,6 +233,7 @@ private struct FoldedLine: View {
 // MARK: Outline
 
 private struct GroupView: View {
+    @Environment(\.holdTranscript) private var holdTranscript
     let group: StepGroup
     @Binding var open: Set<String>
 
@@ -260,9 +258,19 @@ private struct GroupView: View {
     }
 
     private func flip(_ id: String) {
-        withAnimation(.snappy(duration: 0.18)) {
-            if open.contains(id) { open.remove(id) } else { open.insert(id) }
-        }
+        holdTranscript()
+        if open.contains(id) { open.remove(id) } else { open.insert(id) }
+    }
+}
+
+private struct TraceChevron: View {
+    let open: Bool
+    var body: some View {
+        Image(systemName: open ? "chevron.down" : "chevron.right")
+            .font(.system(size: 9, weight: .medium))
+            .foregroundStyle(Theme.tertiary)
+            .frame(width: 12)
+            .accessibilityHidden(true)
     }
 }
 
@@ -290,7 +298,7 @@ private struct ThoughtLine: View {
                     .frame(width: 16)
                     Text(running ? "Thinking" : StepText.gist(step.text))
                         .font(.system(size: 13, weight: running ? .semibold : .regular))
-                        .foregroundStyle(running ? Theme.ink : (hovered ? Theme.ink : Theme.secondary))
+                        .foregroundStyle(running || hovered ? Theme.ink : Theme.ink.opacity(0.85))
                         .lineLimit(1)
                         .modifier(Pulse(active: running))
                     Spacer(minLength: 8)
@@ -299,6 +307,9 @@ private struct ThoughtLine: View {
                             .font(.system(size: 11.5))
                             .monospacedDigit()
                             .foregroundStyle(Theme.tertiary.opacity(0.8))
+                    }
+                    if !running && !StepText.afterGist(step.text).isEmpty {
+                        TraceChevron(open: isOpen)
                     }
                 }
                 .frame(height: 24)
@@ -316,7 +327,7 @@ private struct ThoughtLine: View {
                 // The title already says the first sentence; the rest follows.
                 Text(StepText.markdown(StepText.afterGist(step.text)))
                     .font(.system(size: 12.5))
-                    .foregroundStyle(Theme.tertiary)
+                    .foregroundStyle(Theme.secondary)
                     .lineSpacing(3)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -373,6 +384,7 @@ private struct ToolOutput: View {
 
 /// One tool call: icon, verb, what it touched, and what it found.
 private struct ToolLine: View {
+    private var hasDetail: Bool { !step.text.isEmpty || StepText.input(step) != nil }
     let step: WorkStep
     let isOpen: Bool
     /// Hangs from its thought's guide line.
@@ -421,14 +433,16 @@ private struct ToolLine: View {
                             .monospacedDigit()
                             .foregroundStyle(failed ? Theme.danger.opacity(0.85) : Theme.tertiary.opacity(0.8))
                     }
+                    if hasDetail { TraceChevron(open: isOpen) }
                 }
                 .frame(height: 24)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .onHover { hovered = $0 }
+            .disabled(!hasDetail)
+            .onHover { hovered = hasDetail && $0 }
 
-            if isOpen { detail.padding(.leading, 22).padding(.top, 2).padding(.bottom, 8) }
+            if isOpen && hasDetail { detail.padding(.leading, 22).padding(.top, 2).padding(.bottom, 8) }
         }
         .background(alignment: .topLeading) {
             if guided {

@@ -2,6 +2,17 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
+private enum HoldTranscriptKey: EnvironmentKey {
+    static let defaultValue: @MainActor () -> Void = {}
+}
+
+extension EnvironmentValues {
+    var holdTranscript: @MainActor () -> Void {
+        get { self[HoldTranscriptKey.self] }
+        set { self[HoldTranscriptKey.self] = newValue }
+    }
+}
+
 /// A native scroll view around SwiftUI content.
 ///
 /// SwiftUI's ScrollView redraws its content for every scroll offset; an
@@ -40,6 +51,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
             let viewHeight = scroll.contentView.bounds.height
             if abs(controller.rootView.minHeight - viewHeight) > 0.5 {
                 controller.rootView = TranscriptRoot(minHeight: viewHeight, content: controller.rootView.content,
+                                                     hold: controller.rootView.hold,
                                                      heightChanged: controller.rootView.heightChanged)
             }
             let fitted = controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)).height
@@ -149,7 +161,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
             DispatchQueue.main.async { [weak self] in
                 guard let self, let scroll = self.scroll, let document = scroll.documentView else { return }
                 self.glideScheduled = false
-                guard !self.liveScrolling else { return }
+                guard self.pinnedToBottom, !self.liveScrolling else { return }
                 let clip = scroll.contentView
                 let target = max(0, document.frame.height - clip.bounds.height)
                 let distance = target - clip.bounds.minY
@@ -193,7 +205,16 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
 
         // Hosting views are top-down, so content starts at the top.
         let coordinator = context.coordinator
-        let controller = NSHostingController(rootView: TranscriptRoot(minHeight: 0, content: content()) { [weak coordinator] in
+        let controller = NSHostingController(rootView: TranscriptRoot(minHeight: 0, content: content(), hold: { [weak coordinator] in
+            // Keep the clip origin through the disclosure layout, then resume
+            // following only if the reader is still at the bottom.
+            coordinator?.pinnedToBottom = false
+            DispatchQueue.main.async { [weak coordinator] in
+                guard let coordinator, let scroll = coordinator.scroll, let doc = scroll.documentView else { return }
+                scroll.layoutSubtreeIfNeeded()
+                coordinator.pinnedToBottom = scroll.contentView.bounds.maxY >= doc.frame.height - 24
+            }
+        }) { [weak coordinator] in
             coordinator?.contentHeightChanged($0)
         })
         controller.sizingOptions = []
@@ -237,6 +258,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         if growingAbove { coordinator.growingAbove = true }
         if let controller = coordinator.controller {
             controller.rootView = TranscriptRoot(minHeight: controller.rootView.minHeight, content: content(),
+                                                 hold: controller.rootView.hold,
                                                  heightChanged: controller.rootView.heightChanged)
         }
         coordinator.fitHeight()
@@ -253,12 +275,14 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
 struct TranscriptRoot<Content: View>: View {
     var minHeight: CGFloat
     var content: Content
+    var hold: @MainActor () -> Void = {}
     /// The content's natural height, whenever it changes for any reason:
     /// a new message, or something opened inside a row.
     var heightChanged: (CGFloat) -> Void = { _ in }
 
     var body: some View {
         content
+            .environment(\.holdTranscript, hold)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heightChanged($0) }
             .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .bottom)
     }

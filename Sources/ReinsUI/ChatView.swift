@@ -128,9 +128,7 @@ struct ChatWell: View {
                     let isFoldStart = fold != nil && (index == 0 || folds[index - 1] != fold)
                     if let fold, isFoldStart {
                         TurnFold(steps: Self.steps(in: messages, fold: fold, folds: folds), open: openTurns.contains(fold)) {
-                            withAnimation(.snappy(duration: 0.18)) {
-                                if openTurns.contains(fold) { openTurns.remove(fold) } else { openTurns.insert(fold) }
-                            }
+                            if openTurns.contains(fold) { openTurns.remove(fold) } else { openTurns.insert(fold) }
                         }
                         .padding(.top, row.gap)
                     }
@@ -144,6 +142,7 @@ struct ChatWell: View {
                                 // report its end, so it doesn't count).
                                 isLive: (chat.isRunning && message.id == lastID)
                                     || message.steps.contains { $0.status == .running && $0.kind != .thinking },
+                                insideTurn: fold != nil,
                                 question: row.question,
                                 after: row.after,
                                 models: chat.availableModels
@@ -1251,6 +1250,7 @@ private struct DraftBlock<Content: View>: View {
 /// One quiet line standing in for a finished turn's working-out: its
 /// thoughts, its steps and what was said between them. Click to open.
 private struct TurnFold: View {
+    @Environment(\.holdTranscript) private var holdTranscript
     let steps: [WorkStep]
     let open: Bool
     let toggle: () -> Void
@@ -1264,7 +1264,10 @@ private struct TurnFold: View {
 
     var body: some View {
         let failed = steps.contains { $0.status == .failed }
-        Button(action: toggle) {
+        Button {
+            holdTranscript()
+            toggle()
+        } label: {
             HStack(spacing: 8) {
                 Image(systemName: failed ? "exclamationmark.circle" : "checkmark")
                     .font(.system(size: 9.5, weight: .semibold))
