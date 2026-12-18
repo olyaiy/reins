@@ -110,13 +110,16 @@ struct ChatWell: View {
         return result
     }
 
+    @ViewState private var reading = ReadingIntent()
+
     private var transcript: some View {
         let messages = chat.messages
         let layout = TranscriptRow.layout(messages)
         let folds = Self.workingOut(messages, running: chat.isRunning)
         let start = max(0, messages.count - shownCount)
         let lastID = messages.last?.id
-        return TranscriptScroll(version: messages.count, nearTop: start > 0 ? { loadEarlier() } : nil, growingAbove: growingAbove) {
+        return TranscriptScroll(version: messages.count, nearTop: start > 0 ? { loadEarlier() } : nil,
+                                growingAbove: growingAbove, reading: reading, streaming: chat.isRunning) {
             VStack(alignment: .leading, spacing: 0) {
                 if start > 0 {
                     EarlierMessages(count: start) { loadEarlier() }
@@ -179,10 +182,23 @@ struct ChatWell: View {
             .frame(maxWidth: .infinity, alignment: .top)
             // Hosted by AppKit, so pass on what SwiftUI would have.
             .environment(model)
+            .environment(reading)
             .environment(\.colorScheme, colorScheme)
         }
         // Clicking anywhere above the composer closes the picker.
         .overlay { PickerDismissLayer(picker: picker) }
+        .overlay(alignment: .bottom) {
+            if reading.held {
+                Button { reading.resume?() } label: {
+                    Label("Latest", systemImage: "arrow.down")
+                        .font(.system(size: 12, weight: .medium))
+                        .padding(.horizontal, 12).frame(height: 30)
+                        .background(Theme.raised, in: .rect(cornerRadius: Radius.control))
+                }
+                .buttonStyle(PressableStyle())
+                .padding(.bottom, 8)
+            }
+        }
         // Open on the newest few, which lay out in a frame or two, then add a
         // batch above once they're on screen, without moving the view.
         .task {
@@ -1078,10 +1094,60 @@ private struct QueuedAction: View {
     }
 }
 
+private struct StreamingInk: View {
+    let text: AttributedString
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ViewState private var batches: [(end: Int, time: Date)] = []
+    @ViewState private var settled = 0
+
+    var body: some View {
+        let length = text.characters.count
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: batches.isEmpty)) { context in
+            Text(tinted(at: context.date, length: length))
+        }
+        .task(id: length) {
+            guard !reduceMotion else { return }
+            let now = Date()
+            if length < (batches.last?.end ?? settled) {
+                batches.removeAll()
+                settled = length
+            }
+            while let first = batches.first, now.timeIntervalSince(first.time) >= 0.21 {
+                settled = first.end
+                batches.removeFirst()
+            }
+            batches.append((length, now))
+            try? await Task.sleep(for: .milliseconds(220))
+            guard !Task.isCancelled else { return }
+            settled = length
+            batches.removeAll()
+        }
+    }
+
+    private func tinted(at date: Date, length: Int) -> AttributedString {
+        guard !reduceMotion else { return text }
+        var result = text
+        var offset = min(settled, length)
+        var start = result.characters.index(result.startIndex, offsetBy: offset)
+        for batch in batches + [(length, date)] where offset < length {
+            let next = min(length, batch.end)
+            guard next > offset else { continue }
+            let end = result.characters.index(start, offsetBy: next - offset)
+            let age = max(0, date.timeIntervalSince(batch.time))
+            if age < 0.21 {
+                result[start..<end].foregroundColor = Theme.body.opacity(0.54 + 0.46 * age / 0.21)
+            }
+            offset = next
+            start = end
+        }
+        return result
+    }
+}
+
 /// One markdown block. Equatable, so SwiftUI skips it when it hasn't changed.
 private struct MarkdownBlockView: View, Equatable {
     let block: MarkdownBlock
-    /// The block being written gets a live caret.
+    @Environment(ReadingIntent.self) private var reading
     let isLast: Bool
     @Environment(\.proseNote) private var note
 
@@ -1146,12 +1212,18 @@ private struct MarkdownBlockView: View, Equatable {
         let text = softened(text)
         return Group {
             if isLast {
-                Text("\(Text(text))\(Text(" ▍").foregroundStyle(Theme.live))")
+                StreamingInk(text: text)
             } else {
                 Text(text)
             }
         }
         .modifier(ProseStyle())
+        .onContinuousHover { phase in
+            switch phase {
+            case .active: reading.overText()
+            case .ended: reading.cancel()
+            }
+        }
     }
 
     private func item(marker: String, indent: Int) -> some View {

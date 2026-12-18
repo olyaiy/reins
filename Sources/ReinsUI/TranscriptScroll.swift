@@ -23,6 +23,40 @@ extension EnvironmentValues {
 ///   scrolled up to read;
 /// - when earlier messages are added above, keep what you were looking at
 ///   where it was.
+@MainActor @Observable
+final class ReadingIntent {
+    var held = false
+    @ObservationIgnored var resume: (() -> Void)?
+    @ObservationIgnored var streaming = false
+    @ObservationIgnored private var dwell: Task<Void, Never>?
+    @ObservationIgnored private var point = NSEvent.mouseLocation
+
+    func cancel() {
+        dwell?.cancel()
+        dwell = nil
+        point = NSEvent.mouseLocation
+    }
+
+    func overText() {
+        guard streaming, !held, point != NSEvent.mouseLocation else { return }
+        cancel()
+        dwell = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled, let self, self.streaming,
+                  self.point == NSEvent.mouseLocation, NSApp.isActive else { return }
+            self.held = true
+        }
+    }
+}
+
+final class ReplyScrollView: NSScrollView {
+    var wheel: ((CGFloat) -> Void)?
+    override func scrollWheel(with event: NSEvent) {
+        wheel?(event.scrollingDeltaY)
+        super.scrollWheel(with: event)
+    }
+}
+
 struct TranscriptScroll<Content: View>: NSViewRepresentable {
     /// Changes whenever the content does, so it's re-hosted.
     let version: Int
@@ -30,6 +64,8 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
     var nearTop: (@MainActor () -> Void)?
     /// Set just before content is added above what's on screen.
     var growingAbove: Bool
+    let reading: ReadingIntent
+    let streaming: Bool
     @ViewBuilder var content: () -> Content
 
     @MainActor
@@ -74,10 +110,27 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         }
         weak var scroll: NSScrollView?
         var pinnedToBottom = true
-        /// A glide to the bottom is under way; scrolling it causes doesn't
-        /// count as you scrolling away.
-        var gliding = false
-        var glideScheduled = false
+        weak var reading: ReadingIntent?
+        var dragMonitor: Any?
+        var link: CADisplayLink?
+        var direction: CGFloat = 0
+        var reachedBottom = false
+        var startY: CGFloat = 0
+
+        func hold() {
+            reachedBottom = false
+            reading?.cancel()
+            reading?.held = true
+            pinnedToBottom = false
+            stopGlide()
+        }
+
+        func follow() {
+            reading?.cancel()
+            reading?.held = false
+            pinnedToBottom = true
+            glideToBottom()
+        }
         var nearTop: (@MainActor () -> Void)?
         var growingAbove = false
         var lastHeight: CGFloat = 0
@@ -90,6 +143,9 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         var earlierWanted = false
 
         @objc func liveScrollStarted(_ note: Notification) {
+            startY = scroll?.contentView.bounds.minY ?? 0
+            reading?.cancel()
+            stopGlide()
             liveScrolling = true
             ChatScrolling.live = true
             if let scroll { LiveScrollMeter.shared.start(on: scroll) }
@@ -102,7 +158,15 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
             ChatScrolling.lastMoved = CACurrentMediaTime()
             guard let scroll, let document = scroll.documentView else { return }
             let clip = scroll.contentView.bounds
-            pinnedToBottom = clip.maxY >= document.frame.height - 24
+            if reachedBottom || (clip.maxY >= document.frame.height - 12 && (direction < 0 || clip.minY > startY)) {
+                follow()
+            } else if clip.minY < startY || clip.maxY < document.frame.height - 12 {
+                hold()
+            } else if pinnedToBottom {
+                glideToBottom()
+            }
+            direction = 0
+            reachedBottom = false
             if earlierWanted, clip.minY < 400 {
                 earlierWanted = false
                 askedForEarlier = true
@@ -113,7 +177,14 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         @objc func boundsChanged(_ note: Notification) {
             guard let scroll, let document = scroll.documentView else { return }
             let clip = scroll.contentView.bounds
-            if !gliding { pinnedToBottom = clip.maxY >= document.frame.height - 24 }
+            if liveScrolling && clip.minY < startY && pinnedToBottom { hold() }
+            if direction < 0 && clip.maxY >= document.frame.height - 2 {
+                if liveScrolling { reachedBottom = true }
+                else {
+                    direction = 0
+                    follow()
+                }
+            }
             if liveScrolling { ChatScrolling.lastMoved = CACurrentMediaTime() }
             if clip.minY < 400 {
                 if !askedForEarlier, nearTop != nil {
@@ -153,34 +224,39 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
             }
         }
 
-        /// Follows new content with a short, smooth scroll instead of a jump,
-        /// at most once per frame however many updates arrive.
+        // One display clock follows the latest measured height, even during bursts.
         func glideToBottom() {
-            guard !glideScheduled else { return }
-            glideScheduled = true
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let scroll = self.scroll, let document = scroll.documentView else { return }
-                self.glideScheduled = false
-                guard self.pinnedToBottom, !self.liveScrolling else { return }
-                let clip = scroll.contentView
-                let target = max(0, document.frame.height - clip.bounds.height)
-                let distance = target - clip.bounds.minY
-                guard abs(distance) > 0.5 else { return }
-                // A big jump (opening, a long paste) isn't worth animating.
-                if abs(distance) > 900 { return self.scrollToBottom(scroll) }
-                self.gliding = true
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.22
-                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                    context.allowsImplicitAnimation = true
-                    clip.animator().setBoundsOrigin(NSPoint(x: 0, y: target))
-                } completionHandler: { [weak self] in
-                    MainActor.assumeIsolated {
-                        self?.gliding = false
-                        scroll.reflectScrolledClipView(clip)
-                    }
-                }
+            guard link == nil, let scroll, !liveScrolling, pinnedToBottom,
+                  reading?.held != true else { return }
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                scrollToBottom(scroll)
+                return
             }
+            let clock = scroll.displayLink(target: self, selector: #selector(step(_:)))
+            link = clock
+            clock.add(to: .main, forMode: .common)
+        }
+
+        func stopGlide() {
+            link?.invalidate()
+            link = nil
+        }
+
+        @objc func step(_ clock: CADisplayLink) {
+            guard let scroll, let document = scroll.documentView, !liveScrolling,
+                  pinnedToBottom, reading?.held != true else { stopGlide(); return }
+            let clip = scroll.contentView
+            let target = max(0, document.frame.height - clip.bounds.height)
+            let gap = target - clip.bounds.minY
+            if gap <= 1 || gap > 900 {
+                stopGlide()
+                scrollToBottom(scroll)
+                return
+            }
+            let dt = max(0.001, clock.targetTimestamp - clock.timestamp)
+            let distance = max(1, gap * (1 - exp(-dt * 15)))
+            clip.scroll(to: NSPoint(x: 0, y: clip.bounds.minY + distance))
+            scroll.reflectScrolledClipView(clip)
         }
 
         func scrollToBottom(_ scroll: NSScrollView) {
@@ -194,7 +270,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSScrollView()
+        let scroll = ReplyScrollView()
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = false
@@ -205,6 +281,25 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
 
         // Hosting views are top-down, so content starts at the top.
         let coordinator = context.coordinator
+        coordinator.reading = reading
+        reading.resume = { [weak coordinator] in coordinator?.follow() }
+        scroll.wheel = { [weak coordinator] dy in
+            guard let coordinator, dy != 0 else { return }
+            coordinator.direction = dy
+            if dy > 0 { coordinator.hold() }
+            else if let view = coordinator.scroll, let doc = view.documentView,
+                    view.contentView.bounds.maxY >= doc.frame.height - 2 { coordinator.follow() }
+        }
+        coordinator.dragMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseDown]) { [weak coordinator] event in
+            if let coordinator, let view = coordinator.scroll, event.window === view.window,
+               coordinator.reading?.streaming == true,
+               event.type == .leftMouseDragged || event.clickCount >= 2,
+               view.bounds.contains(view.convert(event.locationInWindow, from: nil)),
+               !coordinator.liveScrolling, coordinator.pinnedToBottom {
+                coordinator.hold()
+            }
+            return event
+        }
         let controller = NSHostingController(rootView: TranscriptRoot(minHeight: 0, content: content(), hold: { [weak coordinator] in
             // Keep the clip origin through the disclosure layout, then resume
             // following only if the reader is still at the bottom.
@@ -256,6 +351,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         let coordinator = context.coordinator
         coordinator.nearTop = nearTop
         if growingAbove { coordinator.growingAbove = true }
+        reading.streaming = streaming
         if let controller = coordinator.controller {
             controller.rootView = TranscriptRoot(minHeight: controller.rootView.minHeight, content: content(),
                                                  hold: controller.rootView.hold,
@@ -266,6 +362,9 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
         NotificationCenter.default.removeObserver(coordinator)
+        coordinator.stopGlide()
+        coordinator.reading?.cancel()
+        if let monitor = coordinator.dragMonitor { NSEvent.removeMonitor(monitor) }
     }
 }
 
