@@ -281,14 +281,7 @@ private struct ThoughtLine: View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: toggle) {
                 HStack(spacing: 8) {
-                    ZStack {
-                        if running { LiveSpinner() } else {
-                            Image(systemName: "sparkle")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(Theme.tertiary)
-                        }
-                    }
-                    .frame(width: 16)
+                    if running { LiveSpinner().frame(width: 16) }
                     Text(running ? "Thinking" : StepText.gist(step.text))
                         .font(.system(size: 13, weight: running ? .semibold : .regular))
                         .foregroundStyle(running || hovered ? Theme.ink : Theme.ink.opacity(0.85))
@@ -325,7 +318,6 @@ private struct ThoughtLine: View {
                     .lineSpacing(3)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 24)
                     .padding(.top, 2)
                     .padding(.bottom, 4)
             }
