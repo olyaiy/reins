@@ -107,7 +107,10 @@ struct FloatingPanel<Content: View>: NSViewRepresentable {
             reposition()
             panel.alphaValue = 0
             parent.addChildWindow(panel, ordered: .above)
-            panel.makeKey()
+            // The panel doesn't activate Reins, so only take the keyboard
+            // when Reins is already in front; otherwise typing meant for
+            // another app would land in the picker's search.
+            if NSApp.isActive { panel.makeKey() }
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.07
                 panel.animator().alphaValue = 1

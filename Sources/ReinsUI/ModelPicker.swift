@@ -366,6 +366,10 @@ struct ProviderMark: View {
 /// providers that aren't connected wait behind the plus at its foot.
 /// The search field holds the keys: type to filter, arrows move, Return
 /// picks, ⌘1–⌘9 pick a row outright, Esc clears and then closes.
+///
+/// Drawn like a Finder list: square rows that run edge to edge, 13-point
+/// type, the chosen row told apart by brightness and a check. It opens
+/// where it was left: the same provider, search and scroll position.
 struct ModelPanel: View {
     let models: [PiModel]
     let current: PiModel?
@@ -375,8 +379,6 @@ struct ModelPanel: View {
     var pickThinking: (String) -> Void = { _ in }
     /// Saves an API key for a provider that isn't connected yet; nil hides those providers.
     var connect: ((_ provider: String, _ apiKey: String) throws -> Void)?
-    /// Per-chat settings, shown along the foot of the panel.
-    var options: AnyView?
     /// Height available for the whole panel; the columns shrink to fit.
     var maxHeight: CGFloat = 480
     /// Starred model ids, in the order they were starred.
@@ -401,8 +403,12 @@ struct ModelPanel: View {
     /// Search results narrowed to one provider; nil searches them all.
     @ViewState private var searchScope: String?
     @FocusState private var searchFocused: Bool
+    /// The top row in view, kept outside SwiftUI's state so scrolling never
+    /// rebuilds the panel.
+    @ViewState private var topRow = ScrollPlace()
 
-    private static let footerHeight: CGFloat = 52
+    /// Row height, Finder-like.
+    static let rowHeight: CGFloat = 28
 
     var body: some View {
         let rows = visibleRows()
@@ -416,11 +422,13 @@ struct ModelPanel: View {
                     ScrollViewReader { proxy in
                         ScrollView {
                             // Only the rows on screen are built.
-                            LazyVStack(alignment: .leading, spacing: 2) {
+                            LazyVStack(alignment: .leading, spacing: 0) {
                                 content(rows)
                             }
-                            .padding(6)
+                            .scrollTargetLayout()
+                            .padding(.vertical, 4)
                         }
+                        .scrollPosition(id: topRow.binding, anchor: .top)
                         .scrollIndicators(.never)
                         .onChange(of: scrollTarget) { _, id in
                             if let id { withAnimation(.linear(duration: 0.08)) { proxy.scrollTo(id) } }
@@ -430,65 +438,77 @@ struct ModelPanel: View {
                 .frame(maxWidth: .infinity)
                 Theme.hairline.frame(width: 1)
                 details
-                    .frame(width: 214)
+                    .frame(width: 200)
             }
             .frame(height: columnHeight)
-
-            if let options {
-                Theme.hairline.frame(height: 1)
-                HStack(spacing: 6) {
-                    options
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 10)
-                .frame(height: Self.footerHeight)
-            }
         }
-        .frame(width: 660)
-        .background(Theme.panel, in: .rect(cornerRadius: Radius.well, style: .continuous))
-        .clipShape(.rect(cornerRadius: Radius.well, style: .continuous))
+        .frame(width: 640)
+        .background(Theme.panel, in: .rect(cornerRadius: Self.corner, style: .continuous))
+        .clipShape(.rect(cornerRadius: Self.corner, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: Radius.well, style: .continuous)
+            RoundedRectangle(cornerRadius: Self.corner, style: .continuous)
                 .strokeBorder(Theme.ink.opacity(0.08))
         )
-        .shadow(color: .black.opacity(0.35), radius: 6, y: 2)
-        .shadow(color: .black.opacity(0.35), radius: 30, y: 16)
+        .shadow(color: .black.opacity(0.3), radius: 4, y: 1)
+        .shadow(color: .black.opacity(0.3), radius: 18, y: 8)
         .onKeyPress(.escape) { escape(); return .handled }
-        .onAppear(perform: reset)
-        .onChange(of: opened) { _, _ in reset() }
-        .onChange(of: query) { _, _ in highlighted = visibleRows().first?.id }
-        .onChange(of: searchScope) { _, _ in highlighted = visibleRows().first?.id }
+        .onAppear(perform: reopen)
+        .onChange(of: opened) { _, _ in reopen() }
+        .onDisappear(perform: remember)
+        .onChange(of: query) { _, _ in highlighted = visibleRows().first?.id; remember() }
+        .onChange(of: searchScope) { _, _ in highlighted = visibleRows().first?.id; remember() }
+        .onChange(of: showOlder) { _, _ in remember() }
         .onChange(of: provider) { _, new in
+            if topRow.restoring { topRow.restoring = false; return }
             // Choosing a provider in the rail while searching narrows the search.
             if !query.isEmpty { searchScope = new.flatMap { connectedProviders.contains($0) ? $0 : nil } }
             showOlder = false
             apiKey = ""
             connectError = nil
             highlighted = visibleRows().first?.id
+            remember()
         }
     }
 
-    /// Back to how it opens: no search, on favourites or the model in use.
-    private func reset() {
-        query = ""
-        searchScope = nil
-        showOlder = false
+    private static let corner: CGFloat = 10
+
+    /// Opens where it was left: the same provider, search and scroll
+    /// position. The first time, on favourites or the model in use.
+    private func reopen() {
         apiKey = ""
         connectError = nil
-        if toggleFavourite != nil, !favouriteEntries.isEmpty || !recentEntries.isEmpty {
-            provider = Self.favouritesKey
+        let place = PickerPlace.shared
+        if let saved = place.provider, saved == Self.favouritesKey ? toggleFavourite != nil : (connectedProviders.contains(saved) || saved == Self.connectKey) {
+            if provider != saved { topRow.restoring = true }
+            provider = saved
+            query = place.query
+            searchScope = place.searchScope.flatMap { connectedProviders.contains($0) ? $0 : nil }
+            showOlder = place.showOlder
+            topRow.id = place.topRow
         } else {
-            provider = current.map(\.provider).flatMap { connectedProviders.contains($0) ? $0 : nil }
-                ?? connectedProviders.first
+            query = ""
+            searchScope = nil
+            showOlder = false
+            if toggleFavourite != nil, !favouriteEntries.isEmpty || !recentEntries.isEmpty {
+                provider = Self.favouritesKey
+            } else {
+                provider = current.map(\.provider).flatMap { connectedProviders.contains($0) ? $0 : nil }
+                    ?? connectedProviders.first
+            }
         }
-        highlighted = current?.id ?? visibleRows().first?.id
+        let rows = visibleRows()
+        highlighted = rows.contains { $0.id == current?.id } ? current?.id : rows.first?.id
         DispatchQueue.main.async { searchFocused = true }
     }
 
-    /// The footer takes fixed room; the columns get the rest.
+    /// Notes where the panel is, for the next time it opens.
+    private func remember() {
+        PickerPlace.shared.save(provider: provider, query: query, searchScope: searchScope,
+                                showOlder: showOlder, topRow: topRow.id)
+    }
+
     private var columnHeight: CGFloat {
-        let fixed: CGFloat = options != nil ? Self.footerHeight + 1 : 0
-        return min(400, max(220, maxHeight - fixed))
+        min(340, max(220, maxHeight))
     }
 
     // MARK: Search
@@ -500,7 +520,7 @@ struct ModelPanel: View {
                 .foregroundStyle(Theme.tertiary)
             TextField(searchScope.map { "Search \(Provider.named($0).name)" } ?? "Search models", text: $query)
                 .textFieldStyle(.plain)
-                .font(.system(size: 14))
+                .font(.system(size: 13))
                 .focused($searchFocused)
                 .onSubmit(pickHighlighted)
                 .onKeyPress(.downArrow) { move(1); return .handled }
@@ -520,12 +540,11 @@ struct ModelPanel: View {
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: 46)
+        .frame(height: 40)
         .overlay(alignment: .bottom) {
             // The underline wakes up while you type.
             (searchFocused && !query.isEmpty ? Theme.secondary : Theme.hairline)
                 .frame(height: 1)
-                .padding(.horizontal, 10)
                 .animation(.easeOut(duration: 0.15), value: query.isEmpty)
         }
     }
@@ -533,19 +552,19 @@ struct ModelPanel: View {
     // MARK: Rail
 
     private var rail: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 0) {
             if toggleFavourite != nil {
                 RailIcon(title: "Favourites and recent", isSelected: provider == Self.favouritesKey) {
-                    Image(systemName: provider == Self.favouritesKey ? "star.fill" : "star")
-                        .font(.system(size: 15, weight: .medium))
+                    Image(systemName: "star")
+                        .font(.system(size: 13, weight: .medium))
                 } action: { choose(Self.favouritesKey) }
-                Theme.hairline.frame(width: 24, height: 1).padding(.vertical, 4)
+                Theme.hairline.frame(height: 1).padding(.vertical, 4)
             }
             ScrollView {
-                VStack(spacing: 4) {
+                VStack(spacing: 0) {
                     ForEach(connectedProviders, id: \.self) { id in
                         RailIcon(title: Provider.named(id).name, isSelected: provider == id) {
-                            ProviderLogo(provider: id, size: 18)
+                            ProviderLogo(provider: id, size: 15)
                         } action: { choose(id) }
                     }
                 }
@@ -553,12 +572,12 @@ struct ModelPanel: View {
             .scrollIndicators(.never)
             if connect != nil, !otherProviders.isEmpty {
                 RailIcon(title: "Connect a provider", isSelected: isConnecting) {
-                    Image(systemName: "plus").font(.system(size: 15, weight: .regular))
+                    Image(systemName: "plus").font(.system(size: 13, weight: .regular))
                 } action: { choose(Self.connectKey) }
             }
         }
-        .padding(.vertical, 8)
-        .frame(width: 56)
+        .padding(.vertical, 4)
+        .frame(width: 48)
     }
 
     private var isConnecting: Bool {
@@ -628,27 +647,26 @@ struct ModelPanel: View {
     }
 
     private func sectionLabel(_ text: String, icon: String) -> some View {
-        Label(text, systemImage: icon)
-            .font(.system(size: 12, weight: .medium))
+        Text(text)
+            .font(.system(size: 11.5))
             .foregroundStyle(Theme.tertiary)
-            .padding(.horizontal, 12)
-            .padding(.top, 12)
-            .padding(.bottom, 4)
+            .padding(.horizontal, 14)
+            .padding(.top, 10)
+            .padding(.bottom, 3)
     }
 
     private func note(_ text: String) -> some View {
         Text(text)
             .font(.system(size: 13))
             .foregroundStyle(Theme.secondary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
     }
 
     private func moreToggle(count: Int) -> some View {
         MoreToggle(isOpen: showOlder, count: count) {
             withAnimation(.snappy(duration: 0.2)) { showOlder.toggle() }
         }
-        .padding(.top, 2)
     }
 
     private func connectPrompt(_ id: String) -> some View {
@@ -701,7 +719,7 @@ struct ModelPanel: View {
                 }
             }
         }
-        .padding(12)
+        .padding(14)
     }
 
     private func save(_ id: String) {
@@ -723,25 +741,8 @@ struct ModelPanel: View {
     /// pointing at can do.
     private var details: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Text(thinkingLevels.count > 1 ? "Reasoning" : "Model")
-                    .font(.system(size: 14))
-                    .foregroundStyle(Theme.secondary)
-                Spacer(minLength: 4)
-                if let current, thinkingLevels.count > 1 {
-                    Text(Self.shortName(current))
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Theme.tertiary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 46)
-            .overlay(alignment: .bottom) { Theme.hairline.frame(height: 1).padding(.horizontal, 10) }
-
             if thinkingLevels.count > 1 {
-                VStack(spacing: 2) {
+                VStack(spacing: 0) {
                     ForEach(Array(thinkingLevels.enumerated()), id: \.element) { index, level in
                         LevelRow(
                             title: Self.levelName(level), step: index, steps: thinkingLevels.count,
@@ -751,7 +752,7 @@ struct ModelPanel: View {
                         }
                     }
                 }
-                .padding(6)
+                .padding(.vertical, 4)
             }
 
             Spacer(minLength: 8)
@@ -928,8 +929,8 @@ struct ModelPanel: View {
     }
 }
 
-/// One spot on the rail: a logo or symbol, with a bar on the rail's edge
-/// for the one you're in. The name shows on hover.
+/// One spot on the rail: a logo or symbol on a square band that runs the
+/// rail's width, filled for the one you're in. The name shows on hover.
 private struct RailIcon<Icon: View>: View {
     let title: String
     let isSelected: Bool
@@ -940,21 +941,13 @@ private struct RailIcon<Icon: View>: View {
     var body: some View {
         Button(action: action) {
             icon()
-                .foregroundStyle(isSelected || hovered ? Theme.text : Theme.secondary)
-                .frame(width: 40, height: 40)
-                .hoverFill(hovered, selected: isSelected)
+                .foregroundStyle(isSelected || hovered ? Theme.text : Theme.tertiary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 34)
+                .hoverFill(hovered, selected: isSelected, radius: 0)
                 .contentShape(.rect)
         }
-        .buttonStyle(PressableStyle(scale: 0.94))
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .trailing) {
-            Capsule()
-                .fill(Theme.text)
-                .frame(width: 3, height: isSelected ? 20 : 0)
-                .opacity(isSelected ? 1 : 0)
-                .offset(x: 1.5)
-        }
-        .animation(.snappy(duration: 0.18), value: isSelected)
+        .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .help(title)
         .accessibilityLabel(title)
@@ -976,7 +969,7 @@ private struct ProviderChoice: View {
                     .foregroundStyle(hovered ? Theme.text : Theme.secondary)
                     .frame(width: 18)
                 Text(info.name)
-                    .font(.system(size: 14))
+                    .font(.system(size: 13))
                     .foregroundStyle(hovered ? Theme.ink : Theme.nav)
                 Spacer(minLength: 8)
                 Text("Connect")
@@ -984,12 +977,12 @@ private struct ProviderChoice: View {
                     .foregroundStyle(Theme.tertiary)
                     .opacity(hovered ? 1 : 0)
             }
-            .padding(.horizontal, 12)
-            .frame(height: 36)
-            .hoverFill(hovered)
+            .padding(.horizontal, 14)
+            .frame(height: ModelPanel.rowHeight)
+            .hoverFill(hovered, radius: 0)
             .contentShape(.rect)
         }
-        .buttonStyle(PressableStyle(scale: 0.985))
+        .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .help("Connect \(info.name)")
     }
@@ -1006,19 +999,19 @@ private struct MoreToggle: View {
         Button(action: action) {
             HStack(spacing: 11) {
                 Image(systemName: isOpen ? "chevron.up" : "ellipsis")
-                    .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 18)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .frame(width: 16)
                 Text(isOpen ? "Show fewer" : "Show \(count) more")
                 Spacer(minLength: 0)
             }
-            .font(.system(size: 14))
+            .font(.system(size: 13))
             .foregroundStyle(hovered ? Theme.text : Theme.tertiary)
-            .padding(.horizontal, 12)
-            .frame(height: 36)
-            .hoverFill(hovered)
+            .padding(.horizontal, 14)
+            .frame(height: ModelPanel.rowHeight)
+            .hoverFill(hovered, radius: 0)
             .contentShape(.rect)
         }
-        .buttonStyle(PressableStyle(scale: 0.985))
+        .buttonStyle(.plain)
         .onHover { hovered = $0 }
     }
 }
@@ -1035,23 +1028,23 @@ private struct LevelRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 11) {
+            HStack(spacing: 10) {
                 LevelMeter(filled: step, steps: steps, lit: isSelected || hovered)
                 Text(title)
-                    .font(.system(size: 14, weight: isSelected ? .medium : .regular))
+                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
                     .foregroundStyle(isSelected || hovered ? Theme.ink : Theme.nav)
                 Spacer(minLength: 4)
                 Image(systemName: "checkmark")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Theme.text)
                     .opacity(isSelected ? 1 : 0)
             }
-            .padding(.horizontal, 10)
-            .frame(height: 36)
-            .hoverFill(hovered)
+            .padding(.horizontal, 14)
+            .frame(height: ModelPanel.rowHeight)
+            .hoverFill(hovered, selected: isSelected, radius: 0)
             .contentShape(.rect)
         }
-        .buttonStyle(PressableStyle(scale: 0.985))
+        .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .accessibilityLabel("Reasoning \(title)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -1066,14 +1059,14 @@ private struct LevelMeter: View {
 
     var body: some View {
         let bars = max(1, steps - 1)
-        HStack(alignment: .bottom, spacing: 1.5) {
+        HStack(alignment: .bottom, spacing: 2) {
             ForEach(0..<bars, id: \.self) { bar in
                 RoundedRectangle(cornerRadius: 1, style: .continuous)
                     .fill(bar < filled ? (lit ? Theme.text : Theme.secondary) : Theme.ink.opacity(0.14))
-                    .frame(width: 2.5, height: 4 + CGFloat(bar) * (10 / CGFloat(max(1, bars - 1))))
+                    .frame(width: 2, height: 3 + CGFloat(bar) * (9 / CGFloat(max(1, bars - 1))))
             }
         }
-        .frame(width: 18, height: 14, alignment: .bottomLeading)
+        .frame(width: 16, height: 12, alignment: .bottomLeading)
         .accessibilityHidden(true)
     }
 }
@@ -1090,7 +1083,7 @@ private struct ModelFacts: View {
             HStack(spacing: 7) {
                 ProviderLogo(provider: model.provider, size: 13)
                 Text(entry.title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -1106,7 +1099,7 @@ private struct ModelFacts: View {
                     .help("Price per million tokens")
             }
         }
-        .font(.system(size: 12))
+        .font(.system(size: 11.5))
         .monospacedDigit()
         .foregroundStyle(Theme.meta)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1132,14 +1125,12 @@ private struct FavouriteStar: View {
     var body: some View {
         Button(action: toggle) {
             Image(systemName: isOn ? "star.fill" : "star")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(isOn ? Theme.live : hovered ? Theme.text : Theme.tertiary)
-                .frame(width: 26, height: 26)
-                .hoverFill(hovered)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(hovered ? Theme.text : Theme.tertiary)
+                .frame(width: 24, height: 22)
                 .contentShape(.rect)
-                .symbolEffect(.bounce, value: isOn)
         }
-        .buttonStyle(PressableStyle(scale: 0.85))
+        .buttonStyle(.plain)
         .opacity(visible ? 1 : 0)
         .onHover { hovered = $0 }
         .help(isOn ? "Remove from favourites" : "Add to favourites")
@@ -1181,8 +1172,9 @@ private struct FilterChip: View {
     }
 }
 
-/// One model: logo, name, a star, and its ⌘ number. Pointing at a row
-/// highlights it, the same highlight the arrow keys move.
+/// One model: logo, name and a star, on a square row that runs the list's
+/// width. Pointing at a row highlights it, the same highlight the arrow keys
+/// move. ⌘1–⌘9 still pick the first nine rows; the numbers aren't drawn.
 private struct ModelRow: View, Equatable {
     let entry: ModelCatalog.Entry
     /// In search results, which provider the model comes through.
@@ -1205,55 +1197,120 @@ private struct ModelRow: View, Equatable {
     var body: some View {
         // The star sits beside the row's button, not inside it, so starring
         // never picks the model.
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             Button(action: pick) {
-                HStack(spacing: 11) {
-                    ProviderLogo(provider: entry.model.provider, size: 16)
+                HStack(spacing: 10) {
+                    ProviderLogo(provider: entry.model.provider, size: 14)
                         .foregroundStyle(isCurrent || isHighlighted ? Theme.text : Theme.secondary)
-                        .frame(width: 18)
+                        .frame(width: 16)
                     Text(entry.title)
-                        .font(.system(size: 14, weight: isCurrent ? .semibold : .regular))
+                        .font(.system(size: 13, weight: isCurrent ? .medium : .regular))
                         .foregroundStyle(isCurrent || isHighlighted ? Theme.ink : Theme.nav)
                         .lineLimit(1)
                     if showProvider {
                         Text(Provider.named(entry.model.provider).name)
-                            .font(.system(size: 12))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(Theme.tertiary)
                             .lineLimit(1)
                     }
+                    Spacer(minLength: 8)
                     if isCurrent {
                         Image(systemName: "checkmark")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Theme.secondary)
+                            .foregroundStyle(Theme.text)
                             .accessibilityHidden(true)
                     }
-                    Spacer(minLength: 8)
                 }
-                .padding(.leading, 12)
+                .padding(.leading, 14)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
             }
-            .buttonStyle(PressableStyle(scale: 0.985))
+            .buttonStyle(.plain)
             .accessibilityLabel(entry.model.name)
             .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            .accessibilityHint(shortcut.map { "Command \($0)" } ?? "")
 
             if let toggleFavourite {
                 FavouriteStar(isOn: isFavourite, visible: isHighlighted || isFavourite, toggle: toggleFavourite)
             }
-            Text(shortcut.map { "⌘\($0)" } ?? "")
-                .font(.system(size: 11.5, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(Theme.tertiary)
-                .frame(width: 30, height: 22)
-                .background(shortcut == nil ? .clear : Theme.ink.opacity(0.06),
-                            in: .rect(cornerRadius: Radius.mark, style: .continuous))
-                .padding(.trailing, 8)
-                .accessibilityHidden(true)
         }
-        .frame(height: 36)
-        .hoverFill(isHighlighted)
+        .padding(.trailing, 8)
+        .frame(height: ModelPanel.rowHeight)
+        .hoverFill(isHighlighted, selected: isCurrent, radius: 0)
         .contentShape(.rect)
         .onHover { if $0 { point() } }
         .help(entry.model.modelID)
+    }
+}
+
+/// The panel's top visible row, held by reference: the scroll view writes
+/// it as it scrolls without SwiftUI rebuilding anything.
+final class ScrollPlace {
+    var id: String?
+    /// Set while reopening, so putting the saved provider back doesn't
+    /// clear the search and "show more" that came with it.
+    var restoring = false
+    var binding: Binding<String?> {
+        Binding(get: { self.id }, set: { self.id = $0; PickerPlace.shared.scrolled(to: $0) })
+    }
+}
+
+/// Where the model picker was when it last closed, kept for every chat
+/// and across launches.
+@MainActor
+final class PickerPlace {
+    static let shared = PickerPlace()
+    private static let key = "modelPicker.place"
+
+    private(set) var provider: String?
+    private(set) var query = ""
+    private(set) var searchScope: String?
+    private(set) var showOlder = false
+    private(set) var topRow: String?
+
+    private struct Stored: Codable {
+        var provider: String?
+        var query: String
+        var searchScope: String?
+        var showOlder: Bool
+        var topRow: String?
+    }
+
+    private init() {
+        guard let data = UserDefaults.standard.data(forKey: Self.key),
+              let stored = try? JSONDecoder().decode(Stored.self, from: data) else { return }
+        provider = stored.provider
+        query = stored.query
+        searchScope = stored.searchScope
+        showOlder = stored.showOlder
+        topRow = stored.topRow
+    }
+
+    /// Scrolling only notes the row; it's written with the next save, or
+    /// shortly after scrolling stops.
+    func scrolled(to row: String?) {
+        guard row != topRow else { return }
+        topRow = row
+        pendingWrite?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.write() }
+        pendingWrite = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+    }
+    private var pendingWrite: DispatchWorkItem?
+
+    private func write() {
+        let stored = Stored(provider: provider, query: query, searchScope: searchScope, showOlder: showOlder, topRow: topRow)
+        UserDefaults.standard.set(try? JSONEncoder().encode(stored), forKey: Self.key)
+    }
+
+    func save(provider: String?, query: String, searchScope: String?, showOlder: Bool, topRow: String?) {
+        guard provider != self.provider || query != self.query || searchScope != self.searchScope
+                || showOlder != self.showOlder || topRow != self.topRow else { return }
+        self.provider = provider
+        self.query = query
+        self.searchScope = searchScope
+        self.showOlder = showOlder
+        self.topRow = topRow
+        write()
     }
 }
