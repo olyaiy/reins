@@ -18,12 +18,26 @@ def build(s):
         return f'''<div style="height:{s["row"]}px;margin:0 {s["inset"]}px;border-radius:{s["r"]}px;{sel_style}display:flex;align-items:center;gap:{s["gap"]}px;padding:0 {s["pad"]}px">
   <span style="color:{s["hi"] if sel else s["mid"]};display:inline-flex;opacity:{1 if sel else s["iconDim"]}">{L(lg, s["icon"])}</span>
   <span style="font-family:{s.get("nameFont", f)};font-size:{s["size"]}px;color:{s["hi"] if sel else s["text"]};font-weight:{s["selW"] if sel else s["w"]};letter-spacing:{s["track"]}px">{name}</span>
-  <span style="flex:1"></span>{star(True, s["star"]) if starred else ""}</div>'''
+  <span style="flex:1"></span>{starmark() if starred else ""}{selmark() if sel else ""}</div>'''
+    def starmark():
+        c = s.get("starColor")
+        if not c: return star(True, s["star"])
+        return f'<span style="color:{c};display:inline-flex"><svg width="{s["star"]}" height="{s["star"]}" viewBox="0 0 24 24">{STARF}</svg></span>'
+    def selmark():
+        if not s.get("selCheck"): return ""
+        return f'<span style="color:{s["hi"]};display:inline-flex;margin-left:10px">{icon(CHECK, 12, 2)}</span>'
+    def lvcheck(n):
+        if n != 3 or not s.get("selCheck"): return ""
+        return '<span style="margin-left:auto;display:inline-flex">' + icon(CHECK, 12, 2) + '</span>'
     def strip(n, on):
+        if s.get("thinBars"):
+            out = ''.join(f'<span style="width:2px;height:{3 + k * 3}px;border-radius:1px;background:{(s["hi"] if on else s["low"]) if k < n else s["off"]}"></span>' for k in range(4))
+            return f'<span style="display:inline-flex;align-items:flex-end;gap:2px;height:12px;width:14px">{out}</span>'
+        if s.get("noBars"): return ""
         return '<span style="display:inline-flex;gap:2px">' + ''.join(
             f'<span style="width:{s["bw"]}px;height:{s["bh"]}px;border-radius:{s["br"]}px;background:{(s["hi"] if on else s["low"]) if k < n else s["off"]}"></span>' for k in range(4)) + '</span>'
     rail = ''.join(f'<span style="width:{s["tile"]}px;height:{s["tile"]}px;display:flex;align-items:center;justify-content:center;color:{s["hi"]};opacity:{s["railDim"]}">{L(n, s["railIcon"])}</span>' for n in RAIL)
-    lv = ''.join(f'<div style="height:{s["row"]}px;margin:0 {s["inset"]}px;border-radius:{s["r"]}px;display:flex;align-items:center;gap:{s["gap"]+1}px;padding:0 {s["pad"]}px;font-family:{f};font-size:{s["size"]}px;letter-spacing:{s["track"]}px;{(sel_bg + "color:" + s["hi"] + ";font-weight:" + str(s["selW"]) + ";") if n==3 else "color:" + s["text"] + ";"}">{strip(n, n==3)}{nm}</div>' for nm, n in LEVELS)
+    lv = ''.join(f'<div style="height:{s["row"]}px;margin:0 {s["inset"]}px;border-radius:{s["r"]}px;display:flex;align-items:center;gap:{s["gap"]+1}px;padding:0 {s["pad"]}px;font-family:{f};font-size:{s["size"]}px;letter-spacing:{s["track"]}px;{(sel_bg + "color:" + s["hi"] + ";font-weight:" + str(s["selW"]) + ";") if n==3 else "color:" + s["text"] + ";"}">{strip(n, n==3)}{nm}{lvcheck(n)}</div>' for nm, n in LEVELS)
     div = f'<div style="width:1px;background:{s["line"]};margin:{s["lineInset"]}px 0"></div>'
     return f'''<div style="border-radius:{s["R"]}px;background:{s["bg"]};box-shadow:inset 0 1px 0 rgba(255,255,255,{s["highlight"]}),inset 0 0 0 1px {s["edge"]},{s["shadow"]};overflow:hidden;height:{s["h"]}px;display:flex;font-family:{f}">
   <div style="width:{s["railW"]}px;display:flex;flex-direction:column;align-items:center;padding-top:{s["top"]}px;gap:{s["railGap"]}px">
@@ -75,6 +89,28 @@ VARIANTS = [
      "Names stay in SF Pro; the numbers (context, price) switch to SF Mono, so facts read as facts. Logos and unchosen rows recede further, the chosen row is a fainter wash, and the reasoning blocks get squarer."),
 ]
 
+ROUND = sys.argv[2] if len(sys.argv) > 2 else "1"
+if ROUND == "2":
+    FLAT = dict(R=10, r=6, selW=500, track=0, star=10, starColor="#8A8A8A", thinBars=True, highlight=0.04, edge="rgba(255,255,255,0.07)",
+                shadow="0 10px 28px rgba(0,0,0,0.45)", railDim=0.38, iconDim=0.75, icon=14, railIcon=15, tile=30, bg="#232323")
+    VARIANTS = [
+        ("PickFlatBright.dc.html", "Brightness, not weight",
+         dict(FLAT, size=13, w=400, selW=500, row=31, inset=6, pad=10, gap=10, sel="background:rgba(255,255,255,0.05);", text="#A8A8A8",
+              mid="#A0A0A0", hi="#F4F4F4", h=286, searchH=42, labelPad="9px 16px 3px", selCheck=True),
+         "The chosen row is told apart by brightness alone: white text at medium weight on a barely-there wash, everything else a soft grey. Corners drop to 6, stars go grey and small, reasoning bars go back to the original thin ones."),
+        ("PickFlatFinder.dc.html", "Finder rows",
+         dict(FLAT, size=13, row=28, inset=0, pad=14, gap=10, r=0, sel="background:rgba(255,255,255,0.08);", text="#D0D0D0", h=268,
+              searchH=40, lineInset=0, labelPad="8px 14px 3px", R=9),
+         "Rows run edge to edge with square ends, like a Finder list or System Settings, instead of rounded pills floating in the column. 28-point rows, 13-point type, dividers full height. The least decorated of the four."),
+        ("PickFlatCheck.dc.html", "No fills, just a check",
+         dict(FLAT, size=13, row=30, sel="", selCheck=True, selW=500, text="#B4B4B4", hi="#FFFFFF", h=280, searchH=42,
+              labelPad="9px 17px 3px", tileBg="rgba(255,255,255,0.08)"),
+         "No highlighted rows at all. What's chosen is white with a small check, the rest grey, the way a native Mac menu marks its current item. The panel is flat: no top highlight, a plain hairline edge."),
+        ("PickFlatLight.dc.html", "Lighter type",
+         dict(FLAT, font="-apple-system, 'SF Pro Text', sans-serif", size=13, w=300, selW=400, track=0.05, row=31, text="#C4C4C4", hi="#FFFFFF",
+              sel="background:rgba(255,255,255,0.06);", h=286, searchH=42, label=11, labelTrack=0.2, labelPad="9px 16px 3px", lab="#6E6E6E", fact=11),
+         "Everything a weight lighter: light for the list, regular for what's chosen, with a touch more letter spacing. It reads calmer and more expensive, and the panel's edge and shadow are kept to a minimum."),
+    ]
 boards = []
 for name, title, over, why in VARIANTS:
     s = dict(BASE, **over)
@@ -82,5 +118,5 @@ for name, title, over, why in VARIANTS:
 
 for name, title, body, why in boards:
     open(os.path.join(OUT, name), "w").write(page(title, W, H, "", body))
-json.dump({b[0]: [b[1], b[3]] for b in boards}, open(os.path.join(OUT, "..", "style-why.json"), "w"))
+json.dump({b[0]: [b[1], b[3]] for b in boards}, open(os.path.join(OUT, "..", "style-why.json" if ROUND == "1" else "flat-why.json"), "w"))
 print("\n".join(b[0] for b in boards))
