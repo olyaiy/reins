@@ -20,7 +20,7 @@ struct FailureRow: View {
     /// The failed model as the catalog knows it, for its proper name.
     private var failed: PiModel? {
         guard let failed = message.failedModel else { return nil }
-        return chat.availableModels.first { $0.id == failed.id } ?? failed
+        return chat.availableModel(id: failed.id) ?? failed
     }
     private var modelName: String { failed.map(ModelPanel.shortName) ?? "the model" }
     private var providerName: String { failed.map { Provider.named($0.provider).name } ?? "The provider" }
@@ -56,7 +56,7 @@ struct FailureRow: View {
 
     // MARK: Which model to send with
 
-    private func available(_ id: String) -> PiModel? { chat.availableModels.first { $0.id == id } }
+    private func available(_ id: String) -> PiModel? { chat.availableModel(id: id) }
 
     /// A model that could answer instead: not the one that failed, nor, when
     /// the whole account is the trouble, another from the same provider.

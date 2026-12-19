@@ -159,18 +159,51 @@ private final class Inbox: @unchecked Sendable {
 
 /// Splits a byte stream on LF only, as Pi's framing requires. Used from the
 /// pipe's serial read callback, so it needs no locking.
+///
+/// Each byte is looked at once. A long record, such as the model list
+/// (over half a megabyte, arriving in a dozen pieces), is collected by
+/// appending and never searched or copied again as more of it arrives.
 final class LineSplitter: @unchecked Sendable {
-    private var buffer = Data()
+    /// The start of a record whose end hasn't arrived.
+    private var partial = Data()
 
     func feed(_ chunk: Data) -> [Data] {
-        buffer.append(chunk)
-        var lines: [Data] = []
-        var start = buffer.startIndex
-        while let newline = buffer[start...].firstIndex(of: 0x0A) {
-            if newline > start { lines.append(buffer[start..<newline]) }
-            start = buffer.index(after: newline)
+        let newlines = Self.newlines(in: chunk)
+        guard let first = newlines.first else {
+            partial.append(chunk)
+            return []
         }
-        buffer = Data(buffer[start...])
+        var lines: [Data] = []
+        lines.reserveCapacity(newlines.count)
+        let base = chunk.startIndex
+        var start = base
+        if !partial.isEmpty {
+            partial.append(chunk[base..<base + first])
+            lines.append(partial)
+            partial = Data()
+            start = base + first + 1
+        }
+        for offset in newlines where base + offset >= start {
+            let end = base + offset
+            if end > start { lines.append(chunk[start..<end]) }
+            start = end + 1
+        }
+        if start < chunk.endIndex { partial = Data(chunk[start...]) }
         return lines
+    }
+
+    /// Offsets of every LF in the chunk, found with memchr.
+    private static func newlines(in chunk: Data) -> [Int] {
+        chunk.withUnsafeBytes { raw -> [Int] in
+            guard let base = raw.baseAddress else { return [] }
+            var found: [Int] = []
+            var from = 0
+            while from < raw.count, let hit = memchr(base + from, 0x0A, raw.count - from) {
+                let offset = base.distance(to: UnsafeRawPointer(hit))
+                found.append(offset)
+                from = offset + 1
+            }
+            return found
+        }
     }
 }

@@ -5,7 +5,9 @@ import SwiftUI
 /// Turns Pi's flat model list into what a person wants to choose from:
 /// the newest model of each family first, everything else one step away.
 struct ModelCatalog {
-    struct Entry: Identifiable, Equatable {
+    /// A class, so the many arrays and lookups that hold entries share one
+    /// copy each instead of copying a dozen strings per move.
+    final class Entry: Identifiable, Equatable {
         let model: PiModel
         /// Name without the "Claude " prefix or a "(latest)" suffix.
         let title: String
@@ -15,29 +17,67 @@ struct ModelCatalog {
         let version: [Int]
         /// Lowercased title, id and provider, for search.
         let searchText: String
-        var id: String { model.id }
+        let id: String
 
-        static func == (a: Entry, b: Entry) -> Bool { a.model.id == b.model.id }
+        init(model: PiModel, title: String, family: String, summary: String?, version: [Int], searchText: String) {
+            self.model = model
+            self.title = title
+            self.family = family
+            self.summary = summary
+            self.version = version
+            self.searchText = searchText
+            id = model.id
+        }
+
+        static func == (a: Entry, b: Entry) -> Bool { a === b || a.id == b.id }
     }
 
     let latest: [Entry]
     let older: [Entry]
 
+    /// What a model contributes to any catalog, worked out once per model
+    /// and shared by the catalog of everything and each provider's.
+    struct Draft {
+        let entry: Entry
+        /// The name without its "(latest)" suffix or lab prefix.
+        let cleanTitle: String
+        let isAlias: Bool
+    }
+
+    static func drafts(_ models: [PiModel]) -> [Draft] {
+        // Provider names, looked up once per provider rather than per model.
+        var providerText: [String: String] = [:]
+        return models.map { model in
+            let isAlias = model.name.hasSuffix(" (latest)")
+            let title = clean(model.name)
+            let family = family(of: title, provider: model.provider)
+            let short = short(title)
+            let names = providerText[model.provider] ?? {
+                let text = [model.provider, Provider.displayName(model.provider), Provider.named(model.provider).name]
+                    .joined(separator: " ").lowercased()
+                providerText[model.provider] = text
+                return text
+            }()
+            let entry = Entry(
+                model: model, title: short, family: family, summary: summary(for: family),
+                version: version(short),
+                searchText: (short + " " + model.modelID).lowercased() + " " + names
+            )
+            return Draft(entry: entry, cleanTitle: title, isAlias: isAlias)
+        }
+    }
+
     init(models: [PiModel], current: PiModel?) {
+        self.init(drafts: Self.drafts(models), current: current)
+    }
+
+    init(drafts: [Draft], current: PiModel?) {
         // Pi lists both "Sonnet 4.5 (latest)" and the dated "Sonnet 4.5".
         // Keep the alias, which tracks the newest snapshot, and drop the rest.
-        let aliased = Set(models.filter { $0.name.hasSuffix(" (latest)") }.map { Self.clean($0.name) })
-        let entries = models.compactMap { model -> Entry? in
-            let title = Self.clean(model.name)
-            if aliased.contains(title), !model.name.hasSuffix(" (latest)"), model != current { return nil }
-            let family = Self.family(of: title, provider: model.provider)
-            let short = Self.short(title)
-            return Entry(
-                model: model, title: short, family: family, summary: Self.summary(for: family),
-                version: Self.version(short),
-                searchText: [short, model.modelID, model.provider, Provider.displayName(model.provider), Provider.named(model.provider).name]
-                    .joined(separator: " ").lowercased()
-            )
+        let aliased = Set(drafts.lazy.filter(\.isAlias).map(\.cleanTitle))
+        let entries = drafts.compactMap { draft -> Entry? in
+            if !draft.isAlias, aliased.contains(draft.cleanTitle), draft.entry.model != current { return nil }
+            return draft.entry
         }
 
         var newest: [String: Entry] = [:]
@@ -46,8 +86,19 @@ struct ModelCatalog {
             newest[entry.family] = entry
         }
         var latest = newest.values.sorted(by: Self.order)
-        var older = entries.filter { newest[$0.family] != $0 }
-            .sorted { ($0.model.provider, $0.family, $1.version) < ($1.model.provider, $1.family, $0.version) }
+        // By provider, then family, then newest first. Names are ranked once,
+        // so the sort compares integers instead of strings.
+        let rest = entries.filter { newest[$0.family] != $0 }
+        let providerRank = Self.ranks(rest.map(\.model.provider))
+        let familyRank = Self.ranks(rest.map(\.family))
+        var older = rest
+            .map { (provider: providerRank[$0.model.provider]!, family: familyRank[$0.family]!, entry: $0) }
+            .sorted { a, b in
+                if a.provider != b.provider { return a.provider < b.provider }
+                if a.family != b.family { return a.family < b.family }
+                return b.entry.version < a.entry.version
+            }
+            .map(\.entry)
         // The model in use is always one glance away.
         if let current, let index = older.firstIndex(where: { $0.model == current }) {
             latest.insert(older.remove(at: index), at: 0)
@@ -56,12 +107,43 @@ struct ModelCatalog {
         self.older = older
     }
 
+    /// Each distinct name's place in sorted order.
+    private static func ranks(_ names: [String]) -> [String: Int] {
+        Dictionary(uniqueKeysWithValues: Set(names).sorted().enumerated().map { ($1, $0) })
+    }
+
     // MARK: Naming
+    //
+    // Model names are nearly always plain ASCII, where these work on the
+    // bytes, several times quicker than walking characters. Anything else
+    // takes the character path, with the same results.
 
     /// Drops a "(latest)" suffix, and the "Lab: " prefix routers add
     /// ("DeepSeek: DeepSeek V4.1 Flash"): the logo already says whose it is.
     static func clean(_ name: String) -> String {
         var name = name.hasSuffix(" (latest)") ? String(name.dropLast(" (latest)".count)) : name
+        let ascii: Int?? = name.utf8.withContiguousStorageIfAvailable { bytes -> Int? in
+            // The offset just past a lab prefix, or nil when there is none.
+            var index = 0
+            while index + 1 < bytes.count, index <= 24 {
+                let byte = bytes[index]
+                if byte >= 0x80 { return -1 }
+                if byte == UInt8(ascii: ":"), bytes[index + 1] == UInt8(ascii: " ") { return index + 2 }
+                if isDigit(byte) { return nil }
+                index += 1
+            }
+            return nil
+        }
+        switch ascii {
+        case .some(.some(let offset)) where offset >= 0:
+            return String(name.utf8.dropFirst(offset))!
+        case .some(.some):
+            break // Not ASCII: the character path below.
+        case .some(.none):
+            return name
+        case .none:
+            break
+        }
         if let colon = name.range(of: ": "), name.distance(from: name.startIndex, to: colon.lowerBound) <= 24,
            !name[..<colon.lowerBound].contains(where: \.isNumber) {
             name = String(name[colon.upperBound...])
@@ -75,13 +157,59 @@ struct ModelCatalog {
 
     /// "Claude Opus 5.5" → "Claude Opus"; "DeepSeek V4.1 Flash" → "DeepSeek Flash".
     static func family(of name: String, provider: String) -> String {
+        if let fast = name.utf8.withContiguousStorageIfAvailable({ bytes -> String? in
+            guard !bytes.contains(where: { $0 >= 0x80 }) else { return nil }
+            var result = ""
+            var start = 0
+            var hasDigit = false
+            for index in 0...bytes.count {
+                if index == bytes.count || bytes[index] == UInt8(ascii: " ") {
+                    if index > start, !hasDigit {
+                        if !result.isEmpty { result += " " }
+                        result += String(decoding: UnsafeBufferPointer(rebasing: bytes[start..<index]), as: UTF8.self)
+                    }
+                    start = index + 1
+                    hasDigit = false
+                } else if isDigit(bytes[index]) {
+                    hasDigit = true
+                }
+            }
+            return result.isEmpty ? provider : result
+        }), let fast {
+            return fast
+        }
         let words = name.split(separator: " ").filter { !$0.contains(where: \.isNumber) }
         return words.isEmpty ? provider : words.joined(separator: " ")
     }
 
     /// Numbers in the name, compared in order: "5.5" beats "5", "4.6" beats "4.5".
     static func version(_ name: String) -> [Int] {
-        name.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+        if let fast = name.utf8.withContiguousStorageIfAvailable({ bytes -> [Int]? in
+            guard !bytes.contains(where: { $0 >= 0x80 }) else { return nil }
+            var numbers: [Int] = []
+            var index = 0
+            while index < bytes.count {
+                guard isDigit(bytes[index]) else { index += 1; continue }
+                var value = 0
+                var overflow = false
+                while index < bytes.count, isDigit(bytes[index]) {
+                    let (times, o1) = value.multipliedReportingOverflow(by: 10)
+                    let (sum, o2) = times.addingReportingOverflow(Int(bytes[index] - UInt8(ascii: "0")))
+                    overflow = overflow || o1 || o2
+                    value = sum
+                    index += 1
+                }
+                if !overflow { numbers.append(value) }
+            }
+            return numbers
+        }), let fast {
+            return fast
+        }
+        return name.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
+    }
+
+    private static func isDigit(_ byte: UInt8) -> Bool {
+        byte >= UInt8(ascii: "0") && byte <= UInt8(ascii: "9")
     }
 
     static func summary(for family: String) -> String? {
@@ -118,36 +246,40 @@ final class ModelIndex {
     let searchable: [ModelCatalog.Entry]
 
     private init(_ models: [PiModel]) {
-        all = ModelCatalog(models: models, current: nil)
-        var grouped: [String: [PiModel]] = [:]
+        let drafts = ModelCatalog.drafts(models)
+        all = ModelCatalog(drafts: drafts, current: nil)
+        var grouped: [String: [ModelCatalog.Draft]] = [:]
         var order: [String] = []
-        for model in models {
-            if grouped[model.provider] == nil { order.append(model.provider) }
-            grouped[model.provider, default: []].append(model)
+        for draft in drafts {
+            let provider = draft.entry.model.provider
+            if grouped[provider] == nil { order.append(provider) }
+            grouped[provider, default: []].append(draft)
         }
         providers = order
-        byProvider = grouped.mapValues { ModelCatalog(models: $0, current: nil) }
+        byProvider = grouped.mapValues { ModelCatalog(drafts: $0, current: nil) }
         searchable = all.latest + all.older
         entries = Dictionary(searchable.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
-    private static var cache: (key: Int, index: ModelIndex)?
+    /// The list the cached index was built from. Holding it keeps its
+    /// storage alive, so the same storage address always means the same list.
+    private static var cache: (models: [PiModel], index: ModelIndex)?
 
     /// The index for this list of models, built only when the list changes.
+    /// Every redraw passes the catalog's own array, so the check is whether
+    /// it's the same storage: constant time, and never fooled by a change
+    /// that keeps the count.
     static func of(_ models: [PiModel]) -> ModelIndex {
-        // A cheap fingerprint: the count plus a sample of ids. A changed
-        // model list (a provider connected or removed) changes these.
-        var hasher = Hasher()
-        hasher.combine(models.count)
-        for position in stride(from: 0, to: models.count, by: max(1, models.count / 16)) {
-            hasher.combine(models[position].id)
-        }
-        hasher.combine(models.last?.id)
-        let key = hasher.finalize()
-        if let cache, cache.key == key { return cache.index }
+        if let cache, sameStorage(cache.models, models) { return cache.index }
         let index = ModelIndex(models)
-        cache = (key, index)
+        cache = (models, index)
         return index
+    }
+
+    private static func sameStorage(_ a: [PiModel], _ b: [PiModel]) -> Bool {
+        a.count == b.count && a.withUnsafeBufferPointer { pa in
+            b.withUnsafeBufferPointer { pb in pa.baseAddress == pb.baseAddress }
+        }
     }
 }
 

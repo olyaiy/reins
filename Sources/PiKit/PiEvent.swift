@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// The subset of Pi's RPC records the app acts on.
 /// Wire format: docs/json.md and docs/rpc-commands.md in the Pi package.
@@ -184,6 +185,18 @@ public struct PiModel: Hashable, Identifiable, Sendable, Codable {
     /// The "provider/id" form the command line accepts.
     public var id: String { "\(provider)/\(modelID)" }
 
+    init(provider: String, modelID: String, name: String, reasoning: Bool, contextWindow: Int?,
+         input: [String], costInput: Double?, costOutput: Double?) {
+        self.provider = provider
+        self.modelID = modelID
+        self.name = name
+        self.reasoning = reasoning
+        self.contextWindow = contextWindow
+        self.input = input
+        self.costInput = costInput
+        self.costOutput = costOutput
+    }
+
     init?(_ object: [String: Any]?) {
         guard let object, let provider = object["provider"] as? String, let id = object["id"] as? String
         else { return nil }
@@ -208,9 +221,64 @@ public struct SessionState: Sendable {
     public var autoCompaction: Bool?
 }
 
+/// The model list, Pi's largest record by far: over half a megabyte for a
+/// thousand models, most of it settings Reins never reads. It's asked for
+/// whenever Pi's catalog may have changed, which usually it hasn't, so an
+/// answer byte for byte the same as the last one isn't parsed again.
+enum ModelListRecord {
+    private static let marker = Data(#""command":"get_available_models""#.utf8)
+    /// The last answer and what it parsed to. Every Pi process answers
+    /// with the same bytes, so one copy serves them all.
+    private static let last = Mutex<(bytes: Data, models: [PiModel])?>(nil)
+
+    /// The event for a model-list record, or nil for any other record.
+    static func event(_ line: Data) -> PiEvent? {
+        // Nothing else is this long and names the command near its start.
+        guard line.count > 4096, line.prefix(160).range(of: marker) != nil else { return nil }
+        let models: [PiModel]
+        if let cached = last.withLock({ $0.flatMap { $0.bytes == line ? $0.models : nil } }) {
+            models = cached
+        } else {
+            guard let decoded = try? JSONDecoder().decode(Response.self, from: line), decoded.success else { return nil }
+            models = decoded.data.models.map(PiModel.init)
+            last.withLock { $0 = (Data(line), models) }
+        }
+        return .response(command: "get_available_models", success: true, error: nil, payload: .models(models))
+    }
+
+    /// Only the fields Reins shows; the decoder skips the rest unread.
+    private struct Response: Decodable {
+        struct Body: Decodable { let models: [Entry] }
+        let success: Bool
+        let data: Body
+    }
+
+    fileprivate struct Entry: Decodable {
+        struct Cost: Decodable { let input: Double?; let output: Double? }
+        let id: String
+        let provider: String
+        let name: String?
+        let reasoning: Bool?
+        let contextWindow: Int?
+        let input: [String]?
+        let cost: Cost?
+    }
+}
+
+extension PiModel {
+    fileprivate init(_ entry: ModelListRecord.Entry) {
+        self.init(
+            provider: entry.provider, modelID: entry.id, name: entry.name ?? entry.id,
+            reasoning: entry.reasoning ?? false, contextWindow: entry.contextWindow,
+            input: entry.input ?? ["text"], costInput: entry.cost?.input, costOutput: entry.cost?.output
+        )
+    }
+}
+
 extension PiEvent {
     /// Parses one JSONL record. Returns nil for records the app ignores.
     static func parse(line: Data) -> PiEvent? {
+        if let models = ModelListRecord.event(line) { return models }
         guard let object = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
               let type = object["type"] as? String
         else { return nil }

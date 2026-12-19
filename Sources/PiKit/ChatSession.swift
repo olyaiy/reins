@@ -73,6 +73,8 @@ public final class ChatSession: Identifiable {
     public private(set) var model: PiModel?
     /// Every model this chat's harness can run, shared with its other chats.
     public var availableModels: [PiModel] { catalog.models }
+    /// One of them by its "provider/id", without a search.
+    public func availableModel(id: String) -> PiModel? { catalog.model(id: id) }
     public private(set) var thinkingLevel = ""
     public private(set) var thinkingLevels: [String] = []
     /// The session file Pi writes to. Known straight away for a resumed
@@ -163,6 +165,8 @@ public final class ChatSession: Identifiable {
             status = .ready
             pi.send(["type": "get_state"])
             if catalog.claimRefresh() { pi.send(["type": "get_available_models"]) }
+            // Asked again when the harness's catalog changes while it runs.
+            catalog.register(self) { [weak pi] in pi?.send(["type": "get_available_models"]) }
             pi.send(["type": "get_commands"])
             pi.send(["type": "get_available_thinking_levels"])
             if let file {
@@ -208,6 +212,7 @@ public final class ChatSession: Identifiable {
         generation += 1
         self.pi = nil
         isAsleep = true
+        catalog.unregister(self)
         pi.shutdown()
     }
 
@@ -444,6 +449,7 @@ public final class ChatSession: Identifiable {
 
     public func close() {
         generation += 1
+        catalog.unregister(self)
         pi?.shutdown()
         pi = nil
         isAsleep = false
@@ -701,6 +707,7 @@ public final class ChatSession: Identifiable {
                 finishRun()
                 if pi != nil { status = .failed("The agent process exited (code \(code)).") }
                 pi = nil
+                catalog.unregister(self)
                 // If it died before answering, another chat can ask.
                 if !catalog.isFresh { catalog.releaseClaim() }
 

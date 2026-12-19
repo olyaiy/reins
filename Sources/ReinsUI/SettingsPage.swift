@@ -144,7 +144,7 @@ private struct ModelsSettings: View {
                 ProviderRow(
                     provider: provider,
                     isConnected: provider.ids.contains(where: connected.contains),
-                    modelCount: model.availableModels.filter { provider.ids.contains($0.provider) }.count,
+                    modelCount: provider.ids.reduce(0) { $0 + (HarnessCatalog.pi.countsByProvider[$1] ?? 0) },
                     isOpen: Binding(
                         get: { openRow == provider.id },
                         set: { open in withAnimation(.snappy(duration: 0.2)) { openRow = open ? provider.id : nil } }
@@ -215,7 +215,7 @@ private struct ModelsSettings: View {
 
     private var defaultModelButton: some View {
         let models = model.availableModels
-        let current = models.first { $0.id == model.preferences.agent.defaultModel }
+        let current = HarnessCatalog.pi.model(id: model.preferences.agent.defaultModel)
             ?? model.currentChat?.model
         return Button {
             pickerOpen.toggle()
