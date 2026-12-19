@@ -111,15 +111,36 @@ struct ChatWell: View {
     }
 
     @ViewState private var reading = ReadingIntent()
+    /// Where each laid-out row starts, for saving and finding a reading place.
+    @ViewState private var rowTops = RowTops()
+    /// Set once the chat has been put back where you were reading.
+    @ViewState private var restoredPlace = false
+
+    /// The place to open at, until it has been put back.
+    private var placeToRestore: ReadingPosition? {
+        guard !restoredPlace, let place = chat.readingPosition, place.message < chat.messages.count else { return nil }
+        return place
+    }
 
     private var transcript: some View {
         let messages = chat.messages
         let layout = TranscriptRow.layout(messages)
         let folds = Self.workingOut(messages, running: chat.isRunning)
-        let start = max(0, messages.count - shownCount)
+        let restore = placeToRestore
+        // Opening somewhere earlier lays out from that message down.
+        let start = min(max(0, messages.count - shownCount), restore?.message ?? .max)
         let lastID = messages.last?.id
         return TranscriptScroll(version: messages.count, nearTop: start > 0 ? { loadEarlier() } : nil,
-                                growingAbove: growingAbove, reading: reading, streaming: chat.isRunning) {
+                                growingAbove: growingAbove, reading: reading, streaming: chat.isRunning,
+                                rowTops: rowTops, restore: restore,
+                                restored: {
+                                    // Keep at least what's laid out now, so nothing above moves.
+                                    shownCount = max(shownCount, messages.count - start)
+                                    restoredPlace = true
+                                },
+                                placeChanged: { place in
+                                    if chat.readingPosition != place { chat.readingPosition = place }
+                                }) {
             VStack(alignment: .leading, spacing: 0) {
                 if start > 0 {
                     EarlierMessages(count: start) { loadEarlier() }
@@ -134,6 +155,7 @@ struct ChatWell: View {
                             if openTurns.contains(fold) { openTurns.remove(fold) } else { openTurns.insert(fold) }
                         }
                         .padding(.top, row.gap)
+                        .modifier(RowTop(index: index, tops: rowTops))
                     }
                     if fold == nil || openTurns.contains(fold!) {
                     Group {
@@ -168,6 +190,7 @@ struct ChatWell: View {
                     .modifier(TraceBranch(visible: fold != nil && message.role == .assistant))
                     .padding(.top, isFoldStart ? 10 : row.gap)
                     .modifier(TraceRail(visible: fold != nil))
+                    .modifier(RowTop(index: isFoldStart ? nil : index, tops: rowTops))
                     }
                 }
             }
@@ -180,6 +203,7 @@ struct ChatWell: View {
             .padding(.bottom, 40)
             .frame(maxWidth: columnWidth)
             .frame(maxWidth: .infinity, alignment: .top)
+            .coordinateSpace(.named(RowTop.space))
             // Hosted by AppKit, so pass on what SwiftUI would have.
             .environment(model)
             .environment(reading)
@@ -772,7 +796,6 @@ private struct Composer: View {
                         // An untouched chat restarts so the new models show up at once.
                         if chat.messages.isEmpty { model.reloadAgent() }
                     },
-                    options: AnyView(ChatOptions(chat: chat)),
                     maxHeight: roomForPanel,
                     favourites: model.preferences.favouriteModels,
                     recents: model.preferences.recentModels,
@@ -855,6 +878,20 @@ private struct Composer: View {
                 Button { add(ImageImport.choose()) } label: { Label("Attach Images…", systemImage: "photo.on.rectangle") }
             }
             .menuIcons()
+            // Per-chat agent settings; they used to sit along the foot of
+            // the model picker.
+            Divider()
+            Group {
+                Toggle(isOn: Binding(get: { chat.autoCompaction }, set: { chat.setAutoCompaction($0) })) {
+                    Label("Compact Long Chats", systemImage: "rectangle.compress.vertical")
+                }
+                .help("Summarise the start of a long chat so it keeps fitting")
+                Toggle(isOn: Binding(get: { chat.autoRetry }, set: { chat.setAutoRetry($0) })) {
+                    Label("Retry When Busy", systemImage: "arrow.clockwise")
+                }
+                .help("Try again when the provider is overloaded")
+            }
+            .menuIcons()
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 14, weight: .medium))
@@ -927,60 +964,6 @@ private struct Composer: View {
     }
 }
 
-/// Per-chat agent settings Pi supports, as pills along the foot of the
-/// model picker. A filled pill is on.
-private struct ChatOptions: View {
-    @Bindable var chat: ChatSession
-
-    var body: some View {
-        HStack(spacing: 6) {
-            OptionPill(title: "Compact long chats", icon: "rectangle.compress.vertical", isOn: chat.autoCompaction,
-                       help: "Summarise the start of a long chat so it keeps fitting") {
-                chat.setAutoCompaction(!chat.autoCompaction)
-            }
-            OptionPill(title: "Retry when busy", icon: "arrow.clockwise", isOn: chat.autoRetry,
-                       help: "Try again when the provider is overloaded") {
-                chat.setAutoRetry(!chat.autoRetry)
-            }
-        }
-    }
-}
-
-private struct OptionPill: View {
-    let title: String
-    let icon: String
-    let isOn: Bool
-    let help: String
-    let action: () -> Void
-    @ViewState private var hovered = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .medium))
-                Text(title)
-                    .font(.system(size: 13))
-            }
-            .foregroundStyle(isOn ? Theme.text : hovered ? Theme.secondary : Theme.tertiary)
-            .padding(.horizontal, 12)
-            .frame(height: 32)
-            .background(isOn ? Theme.selected : hovered ? Theme.hover : .clear,
-                        in: .rect(cornerRadius: Radius.control, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                    .strokeBorder(Theme.ink.opacity(isOn ? 0 : 0.08))
-            )
-            .contentShape(.rect)
-            .animation(.easeOut(duration: 0.12), value: isOn)
-        }
-        .buttonStyle(PressableStyle())
-        .onHover { hovered = $0 }
-        .help(help)
-        .accessibilityLabel(title)
-        .accessibilityValue(isOn ? "On" : "Off")
-    }
-}
 
 /// Two lines above the new-chat composer: a greeting for the time of day,
 /// then the question, a step quieter.

@@ -32,6 +32,9 @@ struct WindowState: Codable, Equatable {
     var wasHidden: Bool?
     /// Unsent messages, by session file; "new" is the blank new chat.
     var drafts: [String: Draft]?
+    /// Where you were reading in chats not at their latest message, by
+    /// session file.
+    var places: [String: ReadingPosition]?
 
     struct Draft: Codable, Equatable {
         var text: String

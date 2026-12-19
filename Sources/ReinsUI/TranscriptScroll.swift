@@ -1,4 +1,5 @@
 import AppKit
+import PiKit
 import QuartzCore
 import SwiftUI
 
@@ -57,6 +58,47 @@ final class ReplyScrollView: NSScrollView {
     }
 }
 
+/// Where each laid-out row of a transcript starts, by message position, in
+/// the transcript's own coordinates. Written as rows lay out (not as you
+/// scroll, which moves layers SwiftUI never hears about) and read only when
+/// a reading place is saved or put back, so nothing redraws for it.
+@MainActor
+final class RowTops {
+    var tops: [Int: CGFloat] = [:]
+
+    /// The row at or above a point: the one a reading place is measured from.
+    func row(atOrAbove y: CGFloat) -> (index: Int, top: CGFloat)? {
+        var best: (index: Int, top: CGFloat)?
+        for (index, top) in tops where top <= y + 0.5 {
+            if best == nil || top > best!.top || (top == best!.top && index > best!.index) { best = (index, top) }
+        }
+        return best
+    }
+
+    /// The row for a message, or the nearest laid out before it (one folded
+    /// away into its turn's summary, say).
+    func row(atOrBefore message: Int) -> (index: Int, top: CGFloat)? {
+        tops.filter { $0.key <= message }.max { $0.key < $1.key }.map { ($0.key, $0.value) }
+    }
+}
+
+/// Reports where a row starts into `RowTops`.
+struct RowTop: ViewModifier {
+    static let space = "transcript"
+    let index: Int?
+    let tops: RowTops
+
+    func body(content: Content) -> some View {
+        if let index {
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.space)).minY } action: { tops.tops[index] = $0 }
+                .onDisappear { tops.tops[index] = nil }
+        } else {
+            content
+        }
+    }
+}
+
 struct TranscriptScroll<Content: View>: NSViewRepresentable {
     /// Changes whenever the content does, so it's re-hosted.
     let version: Int
@@ -66,6 +108,13 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
     var growingAbove: Bool
     let reading: ReadingIntent
     let streaming: Bool
+    var rowTops = RowTops()
+    /// Where to open instead of the bottom.
+    var restore: ReadingPosition?
+    /// The place has been put back.
+    var restored: @MainActor () -> Void = {}
+    /// Where you're reading now (nil at the bottom), once scrolling settles.
+    var placeChanged: @MainActor (ReadingPosition?) -> Void = { _ in }
     @ViewBuilder var content: () -> Content
 
     @MainActor
@@ -117,6 +166,95 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         var reachedBottom = false
         var startY: CGFloat = 0
 
+        var rowTops = RowTops()
+        var restore: ReadingPosition?
+        var restored: @MainActor () -> Void = {}
+        var placeChanged: @MainActor (ReadingPosition?) -> Void = { _ in }
+        /// Putting a reading place back: nothing is reported until it's done.
+        var restoring = false
+        var lastPlace: ReadingPosition??
+        var placeCheck: DispatchWorkItem?
+
+        /// Opens at the saved place. Rows report where they start as they
+        /// lay out, which can trail the first frame, so it tries again each
+        /// frame for up to a second before settling for the bottom, keeping
+        /// the saved place for next time.
+        func applyRestore(_ place: ReadingPosition, attempts: Int = 60) {
+            guard let scroll, let document = scroll.documentView else { return }
+            let exact = rowTops.tops[place.message]
+            guard let row = exact.map({ (place.message, $0) }) ?? (attempts < 50 ? rowTops.row(atOrBefore: place.message) : nil) else {
+                if attempts > 0 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak self] in
+                        self?.applyRestore(place, attempts: attempts - 1)
+                    }
+                } else {
+                    finishRestore(atBottom: true, forget: false)
+                }
+                return
+            }
+            let bottom = max(0, document.frame.height - scroll.contentView.bounds.height)
+            let y = min(max(0, row.1 + (row.0 == place.message ? place.offset : 0)), bottom)
+            if y >= bottom - 2 {
+                finishRestore(atBottom: true)
+                return
+            }
+            pinnedToBottom = false
+            reading?.held = true
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: y))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            lastPlace = .some(place)
+            finishRestore(atBottom: false)
+        }
+
+        /// `forget`: the place turned out to be the bottom anyway.
+        private func finishRestore(atBottom: Bool, forget: Bool = true) {
+            restoring = false
+            if atBottom, let scroll {
+                pinnedToBottom = true
+                scrollToBottom(scroll)
+                // Either way, being at the bottom isn't reported again; only
+                // when the bottom is the real place is the saved one dropped.
+                lastPlace = .some(nil)
+                if forget { placeChanged(nil) }
+            }
+            restored()
+        }
+
+        /// The place you're reading: the row at the top of the view and how
+        /// far into it. Nil when at the bottom.
+        func currentPlace() -> ReadingPosition? {
+            guard let scroll, let document = scroll.documentView else { return nil }
+            let clip = scroll.contentView.bounds
+            if clip.maxY >= document.frame.height - 12 { return nil }
+            // Moved off the bottom by something other than the wheel or a
+            // drag (the scroll bar's keys, accessibility): you're reading.
+            if pinnedToBottom {
+                guard link == nil else { return nil }
+                pinnedToBottom = false
+                reading?.held = true
+            }
+            guard let row = rowTops.row(atOrAbove: clip.minY) else { return nil }
+            return ReadingPosition(message: row.index, offset: Double(clip.minY - row.top))
+        }
+
+        /// Reports the place once scrolling has been still for a moment.
+        /// Scrolling only reschedules a check; it never measures.
+        func placeMayHaveChanged() {
+            // Gliding to the latest: nothing to check until it gets there.
+            guard !restoring, link == nil else { return }
+            placeCheck?.cancel()
+            let check = DispatchWorkItem { [weak self] in
+                guard let self, !self.restoring, !self.liveScrolling else { return }
+                let place = self.currentPlace()
+                if self.lastPlace != .some(place) {
+                    self.lastPlace = .some(place)
+                    self.placeChanged(place)
+                }
+            }
+            placeCheck = check
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: check)
+        }
+
         func hold() {
             reachedBottom = false
             reading?.cancel()
@@ -129,6 +267,10 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
             reading?.cancel()
             reading?.held = false
             pinnedToBottom = true
+            if !restoring, lastPlace != .some(nil) {
+                lastPlace = .some(nil)
+                placeChanged(nil)
+            }
             glideToBottom()
         }
         var nearTop: (@MainActor () -> Void)?
@@ -167,6 +309,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
             }
             direction = 0
             reachedBottom = false
+            placeMayHaveChanged()
             if earlierWanted, clip.minY < 400 {
                 earlierWanted = false
                 askedForEarlier = true
@@ -186,6 +329,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
                 }
             }
             if liveScrolling { ChatScrolling.lastMoved = CACurrentMediaTime() }
+            placeMayHaveChanged()
             if clip.minY < 400 {
                 if !askedForEarlier, nearTop != nil {
                     if liveScrolling {
@@ -209,7 +353,13 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
             if !didFirstLayout {
                 guard height > 0 else { return }
                 didFirstLayout = true
-                scrollToBottom(scroll)
+                if let restore {
+                    restoring = true
+                    pinnedToBottom = false
+                    DispatchQueue.main.async { [weak self] in self?.applyRestore(restore) }
+                } else {
+                    scrollToBottom(scroll)
+                }
                 return
             }
             let grew = height - lastHeight
@@ -328,6 +478,10 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
         clip.postsFrameChangedNotifications = true
 
         coordinator.controller = controller
+        coordinator.rowTops = rowTops
+        coordinator.restore = restore
+        coordinator.restored = restored
+        coordinator.placeChanged = placeChanged
         coordinator.scroll = scroll
         coordinator.height = height
         coordinator.nearTop = nearTop
@@ -350,6 +504,8 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         let coordinator = context.coordinator
         coordinator.nearTop = nearTop
+        coordinator.restored = restored
+        coordinator.placeChanged = placeChanged
         if growingAbove { coordinator.growingAbove = true }
         reading.streaming = streaming
         if let controller = coordinator.controller {
@@ -362,6 +518,7 @@ struct TranscriptScroll<Content: View>: NSViewRepresentable {
 
     static func dismantleNSView(_ scroll: NSScrollView, coordinator: Coordinator) {
         NotificationCenter.default.removeObserver(coordinator)
+        coordinator.placeCheck?.cancel()
         coordinator.stopGlide()
         coordinator.reading?.cancel()
         if let monitor = coordinator.dragMonitor { NSEvent.removeMonitor(monitor) }

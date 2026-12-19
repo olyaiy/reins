@@ -159,13 +159,21 @@ final class AppModel {
                 text: chat.draft, images: chat.draftImages.map { .init(id: $0.id, mimeType: $0.mimeType) })
             pictures += chat.draftImages
         }
+        // Places in chats that aren't open are kept for when they're opened.
+        var places = savedPlaces
+        for chat in chats {
+            guard !chat.isUntouched, let file = chat.sessionFile else { continue }
+            places[file] = chat.readingPosition
+        }
+        savedPlaces = places
         let state = WindowState(
             chats: files, current: current, page: page,
             sidebarVisible: sidebarVisible, sidebarWidth: sidebarWidth,
             panelOpen: panelOpen, panelWidth: panelWidth,
             frame: window.map { NSStringFromRect($0.frame) }, wasActive: NSApp.isActive,
             windowNumber: window?.windowNumber, wasHidden: NSApp.isHidden,
-            drafts: drafts.isEmpty ? nil : drafts
+            drafts: drafts.isEmpty ? nil : drafts,
+            places: places.isEmpty ? nil : places
         )
         return (state, pictures)
     }
@@ -184,6 +192,8 @@ final class AppModel {
     }
 
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    /// Reading places by session file, for chats opened later.
+    @ObservationIgnored private var savedPlaces: [String: ReadingPosition] = [:]
 
     /// Follows what the saved state is made of: which chats are open, the
     /// page, the sidebar and panel, drafts. Each change (re)starts a short
@@ -200,6 +210,7 @@ final class AppModel {
                 _ = chat.sessionFile
                 _ = chat.draft
                 _ = chat.draftImages.count
+                _ = chat.readingPosition
             }
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -237,6 +248,8 @@ final class AppModel {
                         windowNumber: state.windowNumber, hidden: state.wasHidden ?? false, model: self)
         sidebarVisible = state.sidebarVisible
         sidebarWidth = state.sidebarWidth
+        // Only for chats that still exist.
+        savedPlaces = (state.places ?? [:]).filter { FileManager.default.fileExists(atPath: $0.key) }
         panelOpen = state.panelOpen ?? panelOpen
         panelWidth = state.panelWidth ?? panelWidth
         func images(_ draft: WindowState.Draft) -> [ImageAttachment] {
@@ -397,6 +410,7 @@ final class AppModel {
         }
         // Keep its place in the sidebar: it hasn't been used just by opening it.
         let chat = ChatSession(options: options, title: title(of: saved), lastActivity: saved.active)
+        chat.readingPosition = savedPlaces[saved.path]
         configure(chat)
         chats.insert(chat, at: 0)
         if show { route = .chat(chat.id) } else { scheduleSleep(chat) }

@@ -52,6 +52,19 @@ public struct ImageAttachment: Identifiable, Sendable, Codable {
     }
 }
 
+/// A place in a transcript: the message at the top of the view, by its
+/// position in the chat, and how far into it the view starts. Messages
+/// come from the chat's file in the same order every time, so it holds
+/// across launches.
+public struct ReadingPosition: Codable, Equatable, Sendable {
+    public var message: Int
+    public var offset: Double
+    public init(message: Int, offset: Double) {
+        self.message = message
+        self.offset = offset
+    }
+}
+
 /// One chat: owns a Pi process and the transcript the UI shows.
 @MainActor
 @Observable
@@ -99,6 +112,10 @@ public final class ChatSession: Identifiable {
     /// leaving the chat and coming back finds it as it was.
     public var draft = ""
     public var draftImages: [ImageAttachment] = []
+    /// Where you were reading, when it wasn't the latest message; nil
+    /// means at the bottom. Kept so coming back, in this launch or the
+    /// next, opens the chat at the same place.
+    public var readingPosition: ReadingPosition?
     /// Skills and commands picked from the slash menu for the next message.
     public var draftCommands: [PiCommand] = []
     /// What this chat's Pi can run with a slash: skills, prompt templates,
