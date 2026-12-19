@@ -89,10 +89,12 @@ final class AppModel {
         _ = Appearance.shared
         LiveReload.shared.attach(self)
         addHermesIfOpenRouter()
-        newChat()
         installShortcuts()
         refreshSaved()
         let environment = ProcessInfo.processInfo.environment
+        // Open where it was last time, unless a script asks for a given state.
+        let scripted = environment["REINS_INITIAL_PROMPT"] != nil || environment["REINS_INITIAL_PAGE"] != nil
+        if scripted || !restoreState() { newChat() }
         // Hooks that let scripts open the app in a given state.
         if let prompt = environment["REINS_INITIAL_PROMPT"] {
             chats.first?.send(prompt)
@@ -111,10 +113,14 @@ final class AppModel {
         if let width = environment["REINS_PANEL_WIDTH"].flatMap(Double.init) {
             panelWidth = min(max(width, 320), 960)
         }
-        restoreAfterRestart()
         resumeInterruptedWork()
+        followState()
+        followWindow()
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { [weak self] _ in
-            MainActor.assumeIsolated { self?.saveWorkBeforeQuitting() }
+            MainActor.assumeIsolated {
+                self?.saveForRestart()
+                self?.saveWorkBeforeQuitting()
+            }
         }
     }
 
@@ -127,95 +133,132 @@ final class AppModel {
         }
     }
 
-    // MARK: Restart
+    // MARK: Keeping its place
 
-    private struct RestoreState: Codable {
-        var chats: [String]
-        var current: String?
-        var page: String?
-        var sidebarVisible: Bool
-        var sidebarWidth: Double
-        /// The window's frame and whether Reins was frontmost, so a new copy
-        /// can take over exactly in place.
-        var frame: String?
-        var wasActive: Bool?
-        /// The old window's number, so the new one can take its place in the
-        /// window stack instead of jumping in front.
-        var windowNumber: Int?
-        /// Reins was hidden (⌘H): the new copy stays hidden too.
-        var wasHidden: Bool?
-        /// Unsent messages, by session file; "new" is the blank new chat.
-        var drafts: [String: Draft]?
-    }
-
-    private struct Draft: Codable {
-        var text: String
-        var images: [ImageAttachment]
-    }
-
-    private static let restoreKey = "restoreAfterRestart"
-
-    /// Remembers the open chats and the page, so a rebuilt app comes back
-    /// where this one was.
-    func saveForRestart() {
+    /// The state as it is now. `window` adds the window's frame and stacking,
+    /// which nothing observable reports.
+    private func windowState() -> (WindowState, [ImageAttachment]) {
         let files = chats.filter { !$0.isUntouched }.compactMap(\.sessionFile)
         var current: String?
         var page: String?
         switch route {
-        case .chat(let id): current = chats.first { $0.id == id }?.sessionFile
+        case .chat(let id):
+            // The blank new chat has a file name before it has a file.
+            current = chats.first { $0.id == id && !$0.isUntouched }?.sessionFile
         case .agentConfig: page = "agent-config"
         case .appearance: page = "appearance"
         case .settings: page = "settings"
         case .allChats: page = "all-chats"
         }
-        // The chat window, not the menu bar icon's tiny window or a panel.
-        let window = NSApp.windows
-            .filter { $0.isVisible && $0.contentView != nil && !($0 is NSPanel) && $0.frame.width >= 600 }
-            .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
-        var drafts: [String: Draft] = [:]
+        let window = Self.mainWindow()
+        var drafts: [String: WindowState.Draft] = [:]
+        var pictures: [ImageAttachment] = []
         for chat in chats where !chat.draft.isEmpty || !chat.draftImages.isEmpty {
             guard let key = chat.isUntouched ? "new" : chat.sessionFile else { continue }
-            drafts[key] = Draft(text: chat.draft, images: chat.draftImages)
+            drafts[key] = WindowState.Draft(
+                text: chat.draft, images: chat.draftImages.map { .init(id: $0.id, mimeType: $0.mimeType) })
+            pictures += chat.draftImages
         }
-        let state = RestoreState(
-            chats: files, current: current, page: page, sidebarVisible: sidebarVisible, sidebarWidth: sidebarWidth,
+        let state = WindowState(
+            chats: files, current: current, page: page,
+            sidebarVisible: sidebarVisible, sidebarWidth: sidebarWidth,
+            panelOpen: panelOpen, panelWidth: panelWidth,
             frame: window.map { NSStringFromRect($0.frame) }, wasActive: NSApp.isActive,
-            windowNumber: window?.windowNumber,
-            wasHidden: NSApp.isHidden,
+            windowNumber: window?.windowNumber, wasHidden: NSApp.isHidden,
             drafts: drafts.isEmpty ? nil : drafts
         )
-        UserDefaults.standard.set(try? JSONEncoder().encode(state), forKey: Self.restoreKey)
+        return (state, pictures)
     }
 
-    private func restoreAfterRestart() {
-        guard let data = UserDefaults.standard.data(forKey: Self.restoreKey),
-              let state = try? JSONDecoder().decode(RestoreState.self, from: data)
-        else { return }
-        UserDefaults.standard.removeObject(forKey: Self.restoreKey)
+    /// The chat window, not the menu bar icon's tiny window or a panel.
+    static func mainWindow() -> NSWindow? {
+        NSApp.windows
+            .filter { $0.isVisible && $0.contentView != nil && !($0 is NSPanel) && $0.frame.width >= 600 }
+            .max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
+    }
+
+    /// Written right away, before a rebuilt copy takes over.
+    func saveForRestart() {
+        let (state, pictures) = windowState()
+        WindowStateStore.shared.saveNow(state, pictures: pictures)
+    }
+
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+
+    /// Follows what the saved state is made of: which chats are open, the
+    /// page, the sidebar and panel, drafts. Each change (re)starts a short
+    /// wait; once things settle the state is saved, if it changed at all.
+    /// Streaming replies aren't followed, so they cost nothing here.
+    private func followState() {
+        withObservationTracking {
+            _ = route
+            _ = sidebarVisible
+            _ = sidebarWidth
+            _ = panelOpen
+            _ = panelWidth
+            for chat in chats {
+                _ = chat.sessionFile
+                _ = chat.draft
+                _ = chat.draftImages.count
+            }
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.followState()
+                self?.scheduleSave()
+            }
+        }
+    }
+
+    private func scheduleSave() {
+        pendingSave?.cancel()
+        pendingSave = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, let self else { return }
+            let (state, pictures) = self.windowState()
+            WindowStateStore.shared.save(state, pictures: pictures)
+        }
+    }
+
+    /// Moving or resizing the window changes nothing observable.
+    private func followWindow() {
+        for name in [NSWindow.didMoveNotification, NSWindow.didEndLiveResizeNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                guard let window = note.object as? NSWindow, window.frame.width >= 600, !(window is NSPanel) else { return }
+                MainActor.assumeIsolated { self?.scheduleSave() }
+            }
+        }
+    }
+
+    /// Puts back the chats and page from last time. Returns false when
+    /// there's nothing saved.
+    private func restoreState() -> Bool {
+        guard let (state, pictures) = WindowStateStore.shared.load() else { return false }
         Handoff.receive(frame: state.frame.map(NSRectFromString), activate: state.wasActive ?? false,
                         windowNumber: state.windowNumber, hidden: state.wasHidden ?? false, model: self)
         sidebarVisible = state.sidebarVisible
         sidebarWidth = state.sidebarWidth
+        panelOpen = state.panelOpen ?? panelOpen
+        panelWidth = state.panelWidth ?? panelWidth
+        func images(_ draft: WindowState.Draft) -> [ImageAttachment] {
+            draft.images.compactMap { picture in
+                guard let data = pictures[picture.id] else { return nil }
+                var image = ImageAttachment(data: data, mimeType: picture.mimeType)
+                image.id = picture.id
+                return image
+            }
+        }
         // Reopen only the chat on screen and any with an unsent draft. Every
         // open chat runs its own Pi process; the rest stay in the sidebar
         // and open in milliseconds when clicked.
-        let wanted = Set([state.current].compactMap { $0 } + (state.drafts ?? [:]).keys.filter { $0 != "new" })
+        let drafts = state.drafts ?? [:]
+        let wanted = Set([state.current].compactMap { $0 } + drafts.keys.filter { $0 != "new" })
         for file in state.chats.reversed() where wanted.contains(file) {
             if let saved = SavedSessions.session(at: file) { open(saved, show: false) }
         }
-        for (file, draft) in state.drafts ?? [:] where file != "new" {
+        for (file, draft) in drafts where file != "new" {
             if let chat = chats.first(where: { $0.sessionFile == file }) {
                 chat.draft = draft.text
-                chat.draftImages = draft.images
-            }
-        }
-        defer {
-            if let draft = state.drafts?["new"] {
-                if !chats.contains(where: \.isUntouched) { let page = route; newChat(); route = page }
-                if let blank = chats.first(where: \.isUntouched) {
-                    blank.draft = draft.text
-                    blank.draftImages = draft.images
-                }
+                chat.draftImages = images(draft)
             }
         }
         switch state.page {
@@ -226,13 +269,36 @@ final class AppModel {
         default:
             if let current = state.current, let chat = chats.first(where: { $0.sessionFile == current }) {
                 route = .chat(chat.id)
-            } else {
-                newChat()
             }
         }
+        // The blank new chat is needed now if it was on screen, held a draft,
+        // or sits behind a page; otherwise it's made once launch has settled.
+        let onChat = if case .chat = route { true } else { false }
+        if let draft = drafts["new"] {
+            let page = route
+            newChat()
+            if onChat || state.page != nil { route = page }
+            if let blank = chats.first(where: \.isUntouched) {
+                blank.draft = draft.text
+                blank.draftImages = images(draft)
+            }
+        } else if !onChat {
+            // Behind a page, the chat last on screen is the blank one, as
+            // at any launch.
+            let page = route
+            newChat()
+            if state.page != nil { route = page }
+        } else {
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                guard let self, !self.chats.contains(where: \.isUntouched) else { return }
+                self.newChat(show: false)
+            }
+        }
+        return true
     }
 
-    func newChat() {
+    func newChat(show: Bool = true) {
         // Reuse the untouched chat, even while Pi is still starting, unless the
         // configuration changed since it started. Extra untouched chats go.
         let untouched = chats.filter(\.isUntouched)
@@ -241,7 +307,7 @@ final class AppModel {
                 extra.close()
                 chats.removeAll { $0 === extra }
             }
-            route = .chat(reusable.id)
+            if show { route = .chat(reusable.id) }
             return
         }
         // The settings changed: start afresh, but keep what was being written.
@@ -265,7 +331,7 @@ final class AppModel {
             chat.draftImages = carried.draftImages
         }
         chats.insert(chat, at: 0)
-        route = .chat(chat.id)
+        if show { route = .chat(chat.id) }
     }
 
     // MARK: Harnesses

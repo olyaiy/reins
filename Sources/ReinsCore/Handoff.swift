@@ -22,15 +22,22 @@ enum Handoff {
 
     /// Called when the restored state is read, before any window exists.
     static func receive(frame: NSRect?, activate: Bool, windowNumber: Int? = nil, hidden: Bool = false, model: AppModel) {
-        guard let token = ProcessInfo.processInfo.environment[environmentKey] else { return }
-        incoming = (token, frame, activate, windowNumber, hidden)
         self.model = model
+        guard let token = ProcessInfo.processInfo.environment[environmentKey] else {
+            // An ordinary launch: only the window's place carries over.
+            launchFrame = frame
+            return
+        }
+        incoming = (token, frame, activate, windowNumber, hidden)
     }
 
     /// Called when the window appears: keep it invisible in the old one's
     /// place until it has something to show.
     static func prepare(_ window: NSWindow) {
-        guard let incoming else { return }
+        guard let incoming else {
+            restoreFrame(window)
+            return
+        }
         window.alphaValue = 0
         // Opening the window can make Reins the active app; if it wasn't
         // before the restart, give focus straight back to what was.
@@ -59,17 +66,40 @@ enum Handoff {
         }
     }
 
+    /// Where the window was when Reins last quit, for an ordinary launch.
+    private static var launchFrame: NSRect?
+
+    /// Puts the first window back where it was, if that's still on a screen
+    /// (a display may have been unplugged since).
+    private static func restoreFrame(_ window: NSWindow) {
+        guard let frame = launchFrame else { return }
+        launchFrame = nil
+        let visible = NSScreen.screens.contains { $0.visibleFrame.intersection(frame).width >= 200 }
+        if visible, frame.width >= 600, frame.height >= 400 { window.setFrame(frame, display: false) }
+        // The reopened chat's transcript is read from its file in the
+        // background, a few milliseconds for even a long chat. Show the
+        // window when it's in, rather than an empty chat a frame before.
+        guard let model, case .chat(let id) = model.route,
+              let chat = model.chats.first(where: { $0.id == id }), chat.messages.isEmpty, !chat.isUntouched
+        else { return }
+        window.alphaValue = 0
+        Task { @MainActor in
+            await waitUntilLoaded(within: 0.5)
+            window.alphaValue = 1
+        }
+    }
+
     /// The open chat's history comes from Pi a moment after launch; showing
     /// the window before then would flash an empty transcript.
-    private static func waitUntilLoaded() async {
-        let deadline = Date().addingTimeInterval(3)
-        try? await Task.sleep(for: .milliseconds(120))
+    private static func waitUntilLoaded(within limit: TimeInterval = 3) async {
+        let deadline = Date().addingTimeInterval(limit)
+        if limit >= 3 { try? await Task.sleep(for: .milliseconds(120)) }
         while Date() < deadline {
             guard let model, case .chat(let id) = model.route,
                   let chat = model.chats.first(where: { $0.id == id })
             else { return }
             if !chat.messages.isEmpty || chat.isUntouched { return }
-            try? await Task.sleep(for: .milliseconds(40))
+            try? await Task.sleep(for: .milliseconds(limit >= 3 ? 40 : 8))
         }
     }
 

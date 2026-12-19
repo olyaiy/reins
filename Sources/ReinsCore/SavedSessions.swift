@@ -164,11 +164,15 @@ enum SavedSessions {
         return session
     }
 
-    /// One saved chat by path, for reopening it after a restart.
+    /// One saved chat by path, for reopening it at launch. Comes from the
+    /// index when the file hasn't changed since it was last read, instead of
+    /// reading what can be megabytes of chat.
     static func session(at path: String) -> SavedSession? {
         let url = URL(fileURLWithPath: path)
-        let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .now
-        return read(url, modified: modified)
+        guard let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+        else { return nil }
+        loadIndex()
+        return cached(url, modified: modified)
     }
 
     private static func read(_ file: URL, modified: Date) -> SavedSession? {
